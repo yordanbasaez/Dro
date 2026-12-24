@@ -1,0 +1,329 @@
+export type ElementType = 'fire' | 'water' | 'earth' | 'air';
+
+export type HeroArchetype = 'rogue' | 'portal_mage' | 'gunslinger' | 'bot' | 'beastmaster' | 'beast_hound' | 'spartan';
+
+export type DragonVariant =
+  | 'fire_drake'
+  | 'fire_boss'
+  | 'water_drake'
+  | 'water_boss'
+  | 'earth_drake'
+  | 'earth_boss'
+  | 'air_drake'
+  | 'air_boss';
+
+export type BiomeType = 'ember' | 'tide' | 'amber' | 'storm';
+
+export type GameScreen = 'title' | 'world' | 'workshop' | 'battle';
+
+export type BattlePhase =
+  | 'player_turn'
+  | 'animating'
+  | 'enemy_turn'
+  | 'stage_clear'
+  | 'victory'
+  | 'defeat';
+
+export type StatusType = 'vulnerable' | 'burn' | 'root' | 'frost' | 'fury';
+
+export interface StatusEffect {
+  type: StatusType;
+  turns: number;
+  value: number;
+  percentCurrentHp?: number;
+}
+
+export interface GridPos {
+  x: number;
+  y: number;
+}
+
+export interface Portal {
+  id: string;
+  order: number;
+  pos: GridPos;
+  ownerId: string;
+}
+
+export interface Bomb {
+  id: string;
+  pos: GridPos;
+  element: ElementType;
+  ownerId: string;
+  createdAt: number;
+  charge: number;
+  hp: number;
+  maxHp: number;
+  bonusDmgPct?: number;
+}
+
+export interface SpartanWall {
+  id: string;
+  pos: GridPos;
+  ownerId: string;
+  element: ElementType;
+}
+
+export interface GlyphTile {
+  pos: GridPos;
+  element: ElementType;
+  damage: number;
+  isDiagonal: boolean;
+  bombIds: [string, string];
+}
+
+export interface GlyphLink {
+  from: Bomb;
+  to: Bomb;
+  element: ElementType;
+  isDiagonal: boolean;
+  tiles: GridPos[];
+}
+
+export type SpellTargetMode = 'enemy' | 'empty' | 'any' | 'self' | 'unit';
+export type SpellAoeType = 'single' | 'diamond1' | 'cross1';
+
+export interface Spell {
+  id: string;
+  name: string;
+  element: ElementType;
+  paCost: number;
+  minRange: number;
+  maxRange: number;
+  linear?: boolean;
+  requiresLos: boolean;
+  targetMode: SpellTargetMode;
+  aoe: SpellAoeType;
+  cooldown?: number;
+  baseDamage?: number;
+  baseHeal?: number;
+  shieldGain?: number;
+  shieldSelfPercent?: number;
+  healSelfPercent?: number;
+  selfKnockback?: number;
+  lifestealRatio?: number;
+  selfDamagePercent?: number;
+  pushDistance?: number;
+  pullDistance?: number;
+  swap?: boolean;
+  swapWithBomb?: boolean;
+  teleport?: boolean;
+  portalAction?: boolean;
+  bombAction?: boolean;
+  bombElement?: ElementType;
+  detonateAction?: boolean;
+  summonBotAction?: boolean;
+  summonBeastAction?: boolean;
+  buffBeastAction?: boolean;
+  fuseBeastAction?: boolean;
+  beastLeapAction?: boolean;
+  spawnWallBehind?: boolean;
+  wavePush?: boolean;
+  spartanBonusLeap?: boolean;
+  shieldOnCollision?: boolean;
+  shieldPercentOnHit?: boolean;
+  botPush?: number;
+  botPull?: number;
+  botExplodeAction?: boolean;
+  botStabilizeAction?: boolean;
+  eagleEyeBuff?: number;
+  pullToCenter?: boolean;
+  pushFromCenter?: boolean;
+  distanceBonus?: boolean;
+  timingShot?: boolean;
+  missingHpBonus?: boolean;
+  infiniteScalePct?: number;
+  statusChance?: number;
+  applyStatus?: StatusEffect;
+  canUsePortal?: boolean;
+  description: string;
+  shortTag: string;
+}
+
+export interface HeroDefinition {
+  id: string;
+  archetype: HeroArchetype;
+  name: string;
+  title: string;
+  role: string;
+  passiveName: string;
+  passiveDesc: string;
+  portrait: string;
+  accent: string;
+  baseHp: number;
+  hpPerLevel: number;
+  baseAtk: number;
+  atkPerLevel: number;
+  basePa: number;
+  basePm: number;
+  spells: Spell[];
+}
+
+export type EquipmentSlot = 'helmet' | 'chest' | 'boots' | 'relic' | 'rune';
+
+export interface Relic {
+  id: string;
+  name: string;
+  slot: EquipmentSlot;
+  element: ElementType | 'neutral';
+  rarity: 'común' | 'raro' | 'runa';
+  description: string;
+  bonusHp: number;
+  bonusAtk: number;
+  bonusPa: number;
+  bonusPm: number;
+  bonusShield: number;
+  bonusPushDmg?: number;
+  cost: number;
+  dropOnly?: boolean;
+}
+
+export type HeroEquipment = Record<EquipmentSlot, string | null>;
+
+export interface HeroProgression {
+  level: number;
+  xp: number;
+  relicId: string | null;
+  equipment: HeroEquipment;
+}
+
+export interface ProgressionState {
+  gold: number;
+  selectedHeroId: string;
+  heroes: Record<string, HeroProgression>;
+  ownedRelics: string[];
+  clearedDungeons: Record<string, number>; // dungeonId -> clear count
+  muted: boolean;
+}
+
+export interface Unit {
+  id: string;
+  name: string;
+  title: string;
+  team: 'player' | 'enemy';
+  archetype?: HeroArchetype;
+  dragonVariant?: DragonVariant;
+  isBoss?: boolean;
+  isSummon?: boolean;
+  ownerId?: string;
+  element: ElementType;
+  pos: GridPos;
+  facing: 'left' | 'right';
+  hp: number;
+  maxHp: number;
+  shield: number;
+  pa: number;
+  maxPa: number;
+  pm: number;
+  maxPm: number;
+  atk: number;
+  level: number;
+  portrait?: string;
+  statuses: StatusEffect[];
+  cooldowns: Record<string, number>;
+  alive: boolean;
+  hitFlash?: number;
+  attackAnim?: number;
+  hopAnim?: number;
+  beastFormTurns?: number;
+  beastBuffPa?: number;
+  beastBuffPm?: number;
+  beastBuffTurns?: number;
+  bonusLeapCharges?: number;
+  pushDmg?: number;
+  spellStacks?: Record<string, number>;
+  eagleEyeTurns?: number;
+}
+
+export interface StageDefinition {
+  name: string;
+  subtitle: string;
+  obstacles: GridPos[];
+  playerSpawns: GridPos[];
+  enemies: Array<{
+    variant: DragonVariant;
+    name: string;
+    title: string;
+    element: ElementType;
+    isBoss?: boolean;
+    hp: number;
+    atk: number;
+    pm: number;
+    pos: GridPos;
+  }>;
+}
+
+export interface DungeonDefinition {
+  id: string;
+  name: string;
+  biome: BiomeType;
+  element: ElementType;
+  recommendedLevel: number;
+  bossName: string;
+  bossPortrait?: string;
+  description: string;
+  goldReward: number;
+  xpReward: number;
+  relicDropId: string | null;
+  stages: StageDefinition[];
+}
+
+export interface FloatingPopup {
+  id: string;
+  pos: GridPos;
+  text: string;
+  kind: 'damage' | 'crit' | 'heal' | 'shield' | 'portal' | 'status' | 'collision';
+}
+
+export type VfxKind =
+  | 'slash'
+  | 'beam'
+  | 'lightning'
+  | 'storm'
+  | 'arrow'
+  | 'bullet'
+  | 'portal_burst'
+  | 'explosion'
+  | 'quake'
+  | 'frost'
+  | 'wind'
+  | 'heal'
+  | 'shield'
+  | 'breath';
+
+export interface ActiveVfx {
+  id: string;
+  kind: VfxKind;
+  element: ElementType;
+  from: GridPos;
+  to: GridPos;
+  via?: GridPos[];
+}
+
+export interface CombatLogEntry {
+  id: string;
+  text: string;
+  element?: ElementType;
+  tone: 'neutral' | 'player' | 'enemy' | 'portal' | 'reward';
+}
+
+export interface PortalRedirectResult {
+  usedPortal: boolean;
+  entryPortal: Portal | null;
+  exitPortal: Portal | null;
+  chain: Portal[];
+  targetPos: GridPos;
+  damageMultiplier: number;
+  hops: number;
+}
+
+export type TimingZone = 'miss' | 'red' | 'green' | 'yellow';
+
+export interface TimingShotState {
+  casterId: string;
+  spell: Spell;
+  targetPos: GridPos;
+  locked: boolean;
+  lockedValue: number | null;
+  lockedZone: TimingZone | null;
+}

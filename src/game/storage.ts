@@ -1,0 +1,93 @@
+import { EMPTY_EQUIPMENT, getRelicById } from './data';
+import { HeroProgression, ProgressionState } from './types';
+
+const STORAGE_KEY = 'drakoa_progression_v1';
+
+const defaultHero = (): HeroProgression => ({
+  level: 1,
+  xp: 0,
+  relicId: null,
+  equipment: { ...EMPTY_EQUIPMENT },
+});
+
+export const DEFAULT_PROGRESSION: ProgressionState = {
+  gold: 120,
+  selectedHeroId: 'rax',
+  heroes: {
+    rax: defaultHero(),
+    lira: defaultHero(),
+    vex: defaultHero(),
+    torin: defaultHero(),
+    leonidas: defaultHero(),
+  },
+  ownedRelics: [],
+  clearedDungeons: {},
+  muted: false,
+};
+
+export function xpForNextLevel(level: number): number {
+  return 80 + (level - 1) * 55;
+}
+
+function normalizeHeroProg(raw?: Partial<HeroProgression> | null): HeroProgression {
+  const base = defaultHero();
+  if (!raw) return base;
+  const equipment = {
+    helmet: raw.equipment?.helmet ?? null,
+    chest: raw.equipment?.chest ?? null,
+    boots: raw.equipment?.boots ?? null,
+    relic: raw.equipment?.relic ?? null,
+    rune: raw.equipment?.rune ?? null,
+  };
+  // Migrate legacy single relicId slot cleanly to rune or relic slot
+  if (raw.relicId && !equipment.relic && !equipment.rune) {
+    const item = getRelicById(raw.relicId);
+    if (item?.slot === 'rune') equipment.rune = item.id;
+    else if (item?.slot === 'relic') equipment.relic = item.id;
+  }
+  return {
+    level: typeof raw.level === 'number' && raw.level >= 1 ? raw.level : 1,
+    xp: typeof raw.xp === 'number' && raw.xp >= 0 ? raw.xp : 0,
+    relicId: equipment.rune ?? equipment.relic ?? null,
+    equipment,
+  };
+}
+
+export function loadProgression(): ProgressionState {
+  if (typeof window === 'undefined') return DEFAULT_PROGRESSION;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return DEFAULT_PROGRESSION;
+    const parsed = JSON.parse(raw) as Partial<ProgressionState>;
+    const validIds = ['rax', 'lira', 'vex', 'torin', 'leonidas'];
+    const rawSelected = parsed.selectedHeroId === 'kael' ? 'rax' : parsed.selectedHeroId;
+    return {
+      gold: typeof parsed.gold === 'number' ? parsed.gold : DEFAULT_PROGRESSION.gold,
+      selectedHeroId:
+        typeof rawSelected === 'string' && validIds.includes(rawSelected)
+          ? rawSelected
+          : DEFAULT_PROGRESSION.selectedHeroId,
+      heroes: {
+        rax: normalizeHeroProg(parsed.heroes?.rax ?? parsed.heroes?.kael),
+        lira: normalizeHeroProg(parsed.heroes?.lira),
+        vex: normalizeHeroProg(parsed.heroes?.vex),
+        torin: normalizeHeroProg(parsed.heroes?.torin),
+        leonidas: normalizeHeroProg(parsed.heroes?.leonidas),
+      },
+      ownedRelics: Array.isArray(parsed.ownedRelics) ? parsed.ownedRelics : [],
+      clearedDungeons: parsed.clearedDungeons ?? {},
+      muted: Boolean(parsed.muted),
+    };
+  } catch {
+    return DEFAULT_PROGRESSION;
+  }
+}
+
+export function saveProgression(state: ProgressionState): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota errors
+  }
+}

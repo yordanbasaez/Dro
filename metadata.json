@@ -1,0 +1,6 @@
+{
+  "name": "Drakoa: Crónicas Tácticas",
+  "description": "Juego táctico por turnos inspirado en Waven y Dofus Touch con tres héroes, portales dimensionales, 15 hechizos elementales y mazmorras de dragones.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,3560 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ChevronRight,
+  Coins,
+  Footprints,
+  Heart,
+  RotateCcw,
+  ScrollText,
+  Shield,
+  Sparkles,
+  Swords,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import { IsometricBoard } from './components/IsometricBoard';
+import { SpellGlyph } from './components/SpellIcons';
+import { ElementIcon } from './components/UnitSprites';
+import { WorkshopView } from './components/WorkshopView';
+import { WorldEncounter, WorldMapView, WorldZoneId } from './components/WorldMapView';
+import { ELEMENT_META, GAME_ASSETS } from './game/assets';
+import { BEAST_HOUND_DEF, DRAGON_BOSS_DROP_IDS, DRAGON_GEAR_DROP_IDS, DUNGEONS, getDungeonById, getHeroDef, getRelicById, HEROES, RELICS, SPARTAN_BONUS_LEAP_SPELL, sumEquipmentStats, TORIN_BEAST_FORM_SPELLS, TYMABOT_DEF } from './game/data';
+import { setSoundMuted, sfx } from './game/sound';
+import { loadProgression, saveProgression, xpForNextLevel } from './game/storage';
+import {
+  bombAt,
+  chooseDragonAction,
+  computeBombGlyphs,
+  computeDamage,
+  computeReachableTiles,
+  computeSpellTargetTiles,
+  evaluateTimingShot,
+  getActivePortals,
+  getAoeTiles,
+  getWavePushTiles,
+  inBounds,
+  isObstacle,
+  manhattan,
+  neighbors4,
+  portalAt,
+  posKey,
+  resolveBombPushPull,
+  resolvePortalTarget,
+  resolvePushPull,
+  unitAt,
+  wallAt,
+} from './game/tactics';
+import {
+  ActiveVfx,
+  BattlePhase,
+  Bomb,
+  CombatLogEntry,
+  DungeonDefinition,
+  EquipmentSlot,
+  FloatingPopup,
+  GameScreen,
+  GridPos,
+  Portal,
+  ProgressionState,
+  SpartanWall,
+  Spell,
+  StatusEffect,
+  TimingShotState,
+  TimingZone,
+  Unit,
+  VfxKind,
+} from './game/types';
+
+let uidCounter = 1;
+const nextId = (prefix: string) => `${prefix}_${uidCounter++}`;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function applyGlyphWeaken(statuses: StatusEffect[]): StatusEffect[] {
+  const idx = statuses.findIndex((s) => s.type === 'frost');
+  const next: StatusEffect = { type: 'frost', turns: 2, value: 15 };
+  if (idx >= 0) {
+    if (statuses[idx].value > 15) return statuses;
+    const copy = [...statuses];
+    copy[idx] = next;
+    return copy;
+  }
+  return [...statuses, next];
+}
+
+function buildHeroUnits(progression: ProgressionState, spawns: GridPos[]): Unit[] {
+  const def = getHeroDef(progression.selectedHeroId);
+  const p = progression.heroes[def.id];
+  const eqBonus = sumEquipmentStats(p?.equipment);
+  // Solo hero boost so 1-hero Waven-style runs are balanced and tactical
+  const rawHp = def.baseHp + ((p?.level ?? 1) - 1) * def.hpPerLevel + eqBonus.bonusHp;
+  const maxHp = Math.round(rawHp * 1.35);
+  const maxPa = def.basePa + 1 + eqBonus.bonusPa;
+  const maxPm = def.basePm + eqBonus.bonusPm;
+  const atk = def.baseAtk + ((p?.level ?? 1) - 1) * def.atkPerLevel + eqBonus.bonusAtk;
+  const shield = eqBonus.bonusShield + 25;
+  const spawn = spawns[1] ?? spawns[0] ?? { x: 1, y: 3 };
+
+  return [
+    {
+      id: def.id,
+      name: def.name,
+      title: def.title,
+      team: 'player',
+      archetype: def.archetype,
+      element: def.archetype === 'rogue' ? 'fire' : def.archetype === 'portal_mage' ? 'air' : 'earth',
+      pos: { ...spawn },
+      facing: 'right',
+      hp: maxHp,
+      maxHp,
+      shield,
+      pa: maxPa,
+      maxPa,
+      pm: maxPm,
+      maxPm,
+      atk,
+      pushDmg: eqBonus.bonusPushDmg,
+      level: p.level,
+      portrait: def.portrait,
+      statuses: [],
+      cooldowns: {},
+      spellStacks: {},
+      alive: true,
+    },
+  ];
+}
+
+function buildEnemyUnits(dungeon: DungeonDefinition, stageIdx: number): Unit[] {
+  const stage = dungeon.stages[stageIdx];
+  return stage.enemies.map((e, idx) => ({
+    id: `enemy_${stageIdx}_${idx}_${e.variant}`,
+    name: e.name,
+    title: e.title,
+    team: 'enemy',
+    dragonVariant: e.variant,
+    isBoss: e.isBoss,
+    element: e.element,
+    pos: { ...e.pos },
+    facing: 'left',
+    hp: Math.round(e.hp * 2.8),
+    maxHp: Math.round(e.hp * 2.8),
+    shield: e.isBoss ? 25 : 0,
+    pa: 6,
+    maxPa: 6,
+    pm: e.pm,
+    maxPm: e.pm,
+    atk: Math.round(e.atk * 0.85),
+    level: dungeon.recommendedLevel + (e.isBoss ? 1 : 0),
+    portrait: e.isBoss ? dungeon.bossPortrait : undefined,
+    statuses: [],
+    cooldowns: {},
+    alive: true,
+  }));
+}
+
+interface RewardSummary {
+  gold: number;
+  xp: number;
+  relicName: string | null;
+  drops: Array<{ name: string; label: string }>;
+  levelUps: string[];
+  dungeonName: string;
+}
+
+export default function App() {
+  const [progression, setProgression] = useState<ProgressionState>(() => {
+    const loaded = loadProgression();
+    setSoundMuted(loaded.muted);
+    return loaded;
+  });
+
+  const [screen, setScreen] = useState<GameScreen>('title');
+  const [activeDungeonId, setActiveDungeonId] = useState<string>(DUNGEONS[0].id);
+  const [stageIdx, setStageIdx] = useState<number>(0);
+
+  const [units, setUnits] = useState<Unit[]>([]);
+  const [turnOrder, setTurnOrder] = useState<string[]>([]);
+  const [turnCursor, setTurnCursor] = useState<number>(0);
+  const [round, setRound] = useState<number>(1);
+  const [portals, setPortals] = useState<Portal[]>([]);
+  const [bombs, setBombs] = useState<Bomb[]>([]);
+  const [spartanWalls, setSpartanWalls] = useState<SpartanWall[]>([]);
+  const [phase, setPhase] = useState<BattlePhase>('player_turn');
+  const [selectedSpellId, setSelectedSpellId] = useState<string | null>(null);
+  const [hoveredSpellId, setHoveredSpellId] = useState<string | null>(null);
+  const [hoverPos, setHoverPos] = useState<GridPos | null>(null);
+  const [timingShot, setTimingShot] = useState<TimingShotState | null>(null);
+  const [popups, setPopups] = useState<FloatingPopup[]>([]);
+  const [vfxList, setVfxList] = useState<ActiveVfx[]>([]);
+  const [shaking, setShaking] = useState<boolean>(false);
+  const [combatLog, setCombatLog] = useState<CombatLogEntry[]>([]);
+  const [showLog, setShowLog] = useState<boolean>(false);
+  const [rewardSummary, setRewardSummary] = useState<RewardSummary | null>(null);
+
+  // Open-world Mundo 1 state (defeated dragons respawn 40s after combat ends)
+  const [worldZoneId, setWorldZoneId] = useState<WorldZoneId>('map_west');
+  const [worldPlayerPos, setWorldPlayerPos] = useState<{ x: number; y: number }>({ x: 755, y: 485 });
+  const [worldRespawnAt, setWorldRespawnAt] = useState<Record<string, number>>({});
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [activeWorldEncounter, setActiveWorldEncounter] = useState<WorldEncounter | null>(null);
+
+  const worldDefeatedIds = useMemo(
+    () =>
+      Object.entries(worldRespawnAt)
+        .filter(([, at]) => at === -1 || at > nowMs)
+        .map(([id]) => id),
+    [worldRespawnAt, nowMs]
+  );
+
+  useEffect(() => {
+    const hasTimed = Object.values(worldRespawnAt).some((at) => at > 0);
+    if (!hasTimed) return;
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      setNowMs(now);
+      setWorldRespawnAt((prev) => {
+        let changed = false;
+        const next: Record<string, number> = {};
+        for (const [k, at] of Object.entries(prev)) {
+          if (at === -1 || at > now) {
+            next[k] = at;
+          } else {
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [worldRespawnAt]);
+
+  const unitsRef = useRef<Unit[]>(units);
+  const portalsRef = useRef<Portal[]>(portals);
+  const bombsRef = useRef<Bomb[]>(bombs);
+  const spartanWallsRef = useRef<SpartanWall[]>(spartanWalls);
+  const turnOrderRef = useRef<string[]>(turnOrder);
+  const turnCursorRef = useRef<number>(turnCursor);
+  const roundRef = useRef<number>(round);
+  const phaseRef = useRef<BattlePhase>(phase);
+  const battleTokenRef = useRef<number>(0);
+  const timingShotRef = useRef<TimingShotState | null>(timingShot);
+  const timingValueRef = useRef<number>(0);
+  const activeWorldEncounterRef = useRef<WorldEncounter | null>(activeWorldEncounter);
+  const progressionRef = useRef<ProgressionState>(progression);
+  const stageIdxRef = useRef<number>(stageIdx);
+
+  useEffect(() => { unitsRef.current = units; }, [units]);
+  useEffect(() => { portalsRef.current = portals; }, [portals]);
+  useEffect(() => { bombsRef.current = bombs; }, [bombs]);
+  useEffect(() => { spartanWallsRef.current = spartanWalls; }, [spartanWalls]);
+  useEffect(() => { turnOrderRef.current = turnOrder; }, [turnOrder]);
+  useEffect(() => { turnCursorRef.current = turnCursor; }, [turnCursor]);
+  useEffect(() => { roundRef.current = round; }, [round]);
+  useEffect(() => { phaseRef.current = phase; }, [phase]);
+  useEffect(() => { timingShotRef.current = timingShot; }, [timingShot]);
+  useEffect(() => { activeWorldEncounterRef.current = activeWorldEncounter; }, [activeWorldEncounter]);
+  useEffect(() => { stageIdxRef.current = stageIdx; }, [stageIdx]);
+
+  useEffect(() => {
+    progressionRef.current = progression;
+    saveProgression(progression);
+    setSoundMuted(progression.muted);
+  }, [progression]);
+
+  const dungeon = getDungeonById(activeDungeonId);
+  const stage = dungeon.stages[stageIdx] ?? dungeon.stages[0];
+  const obstacles = stage.obstacles;
+  const combinedObstacles = useMemo(
+    () => [...obstacles, ...spartanWalls.map((w) => w.pos)],
+    [obstacles, spartanWalls]
+  );
+
+  const activeUnitId = turnOrder[turnCursor] ?? null;
+  const activeUnit = units.find((u) => u.id === activeUnitId && u.alive) ?? null;
+  const activeHeroDef = useMemo(() => {
+    if (!activeUnit || activeUnit.team !== 'player') return null;
+    if (activeUnit.isSummon) {
+      return activeUnit.archetype === 'beast_hound' ? BEAST_HOUND_DEF : TYMABOT_DEF;
+    }
+    const baseDef = getHeroDef(activeUnit.id);
+    if (activeUnit.archetype === 'beastmaster' && activeUnit.beastFormTurns && activeUnit.beastFormTurns > 0) {
+      return {
+        ...baseDef,
+        portrait: GAME_ASSETS.werebeastPortrait,
+        spells: [
+          TORIN_BEAST_FORM_SPELLS[0],
+          TORIN_BEAST_FORM_SPELLS[1],
+          ...baseDef.spells.slice(2),
+        ],
+      };
+    }
+    if (activeUnit.archetype === 'spartan' && (activeUnit.bonusLeapCharges ?? 0) > 0) {
+      return {
+        ...baseDef,
+        spells: [...baseDef.spells, SPARTAN_BONUS_LEAP_SPELL],
+      };
+    }
+    return baseDef;
+  }, [activeUnit]);
+
+  const selectedSpell = useMemo(() => {
+    if (!activeHeroDef || !selectedSpellId) return null;
+    return activeHeroDef.spells.find((s) => s.id === selectedSpellId) ?? null;
+  }, [activeHeroDef, selectedSpellId]);
+
+  const inspectedSpell = useMemo(() => {
+    if (!activeHeroDef) return null;
+    if (hoveredSpellId) return activeHeroDef.spells.find((s) => s.id === hoveredSpellId) ?? null;
+    return selectedSpell;
+  }, [activeHeroDef, hoveredSpellId, selectedSpell]);
+
+  const [showSpellTooltip, setShowSpellTooltip] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!inspectedSpell) {
+      setShowSpellTooltip(false);
+      return;
+    }
+    setShowSpellTooltip(true);
+    const t = window.setTimeout(() => setShowSpellTooltip(false), 3000);
+    return () => window.clearTimeout(t);
+  }, [inspectedSpell?.id]);
+
+  const addLog = useCallback((text: string, tone: CombatLogEntry['tone'] = 'neutral', element?: CombatLogEntry['element']) => {
+    setCombatLog((prev) => [{ id: nextId('log'), text, tone, element }, ...prev].slice(0, 32));
+  }, []);
+
+  const spawnPopup = useCallback((pos: GridPos, text: string, kind: FloatingPopup['kind']) => {
+    const id = nextId('pop');
+    setPopups((prev) => [...prev, { id, pos, text, kind }]);
+    setTimeout(() => {
+      setPopups((prev) => prev.filter((p) => p.id !== id));
+    }, 1260);
+  }, []);
+
+  const spawnVfx = useCallback((kind: VfxKind, element: ActiveVfx['element'], from: GridPos, to: GridPos, via?: GridPos[]) => {
+    const id = nextId('vfx');
+    const duration = kind === 'lightning' || kind === 'storm' ? 660 : kind === 'portal_burst' ? 560 : 500;
+    setVfxList((prev) => [...prev, { id, kind, element, from, to, via }]);
+    setTimeout(() => {
+      setVfxList((prev) => prev.filter((v) => v.id !== id));
+    }, duration);
+  }, []);
+
+  const triggerShake = useCallback(() => {
+    setShaking(true);
+    setTimeout(() => setShaking(false), 260);
+  }, []);
+
+  const flashUnit = useCallback((unitId: string) => {
+    setUnits((prev) => prev.map((u) => (u.id === unitId ? { ...u, hitFlash: Date.now() } : u)));
+    setTimeout(() => {
+      setUnits((prev) => prev.map((u) => (u.id === unitId ? { ...u, hitFlash: 0 } : u)));
+    }, 300);
+  }, []);
+
+  const triggerAttackAnim = useCallback((unitId: string) => {
+    setUnits((prev) => prev.map((u) => (u.id === unitId ? { ...u, attackAnim: Date.now() } : u)));
+    setTimeout(() => {
+      setUnits((prev) => prev.map((u) => (u.id === unitId ? { ...u, attackAnim: 0 } : u)));
+    }, 300);
+  }, []);
+
+  const triggerHopAnim = useCallback((unitId: string) => {
+    setUnits((prev) => prev.map((u) => (u.id === unitId ? { ...u, hopAnim: Date.now() } : u)));
+    setTimeout(() => {
+      setUnits((prev) => prev.map((u) => (u.id === unitId ? { ...u, hopAnim: 0 } : u)));
+    }, 200);
+  }, []);
+
+  const checkBattleOutcome = useCallback(
+    (currentUnits: Unit[], currentDungeon: DungeonDefinition, currentStageIdx: number): 'ongoing' | 'stage_clear' | 'victory' | 'defeat' => {
+      const playersAlive = currentUnits.some((u) => u.team === 'player' && !u.isSummon && u.alive);
+      const enemiesAlive = currentUnits.some((u) => u.team === 'enemy' && u.alive);
+      if (!playersAlive) return 'defeat';
+      if (!enemiesAlive) {
+        if ((!activeWorldEncounterRef.current || activeWorldEncounterRef.current.isDungeon) && currentStageIdx < currentDungeon.stages.length - 1) return 'stage_clear';
+        return 'victory';
+      }
+      return 'ongoing';
+    },
+    []
+  );
+
+  const applyVictoryRewards = useCallback(
+    (completedDungeon: DungeonDefinition) => {
+      const worldEnc = activeWorldEncounterRef.current;
+      const rewardScale = worldEnc ? (worldEnc.isBoss ? 1 : 0.7) : 1;
+      const goldEarned = Math.round(completedDungeon.goldReward * rewardScale);
+      const xpEarned = Math.round(completedDungeon.xpReward * rewardScale);
+      const prev = progressionRef.current;
+      const nextGold = prev.gold + goldEarned;
+      const nextOwned = [...prev.ownedRelics];
+      const levelUps: string[] = [];
+      const drops: Array<{ name: string; label: string }> = [];
+      let relicName: string | null = null;
+
+      if (worldEnc) {
+        const now = Date.now();
+        // Defeated dragons respawn after 40 seconds; dungeons stay cleared until manual reset
+        const respawnTime = worldEnc.isDungeon ? -1 : now + 40_000;
+        setNowMs(now);
+        setWorldRespawnAt((old) => ({ ...old, [worldEnc.id]: respawnTime }));
+      }
+
+      if (
+        (!worldEnc || worldEnc.isBoss) &&
+        completedDungeon.relicDropId &&
+        !nextOwned.includes(completedDungeon.relicDropId)
+      ) {
+        nextOwned.push(completedDungeon.relicDropId);
+        relicName = getRelicById(completedDungeon.relicDropId)?.name ?? null;
+      }
+
+      // Enemies defeated: all stages when clearing a dungeon, current stage for roaming Mundo 1 encounters
+      const defeatedEnemies =
+        worldEnc && !worldEnc.isDungeon
+          ? completedDungeon.stages[stageIdxRef.current]?.enemies ?? []
+          : completedDungeon.stages.flatMap((st) => st.enemies);
+
+      for (const enemy of defeatedEnemies) {
+        if (enemy.isBoss) {
+          // 10% boss drop chance: dragon relic (Escama / Diente) or Runa de Dragón
+          if (Math.random() < 0.1) {
+            const unownedBossDrops = DRAGON_BOSS_DROP_IDS.filter((id) => !nextOwned.includes(id));
+            if (unownedBossDrops.length > 0) {
+              const pickedId = unownedBossDrops[Math.floor(Math.random() * unownedBossDrops.length)];
+              const item = getRelicById(pickedId);
+              if (item) {
+                nextOwned.push(pickedId);
+                drops.push({
+                  name: item.name,
+                  label: item.slot === 'rune' ? 'Runa de Jefe' : 'Reliquia de Jefe',
+                });
+              }
+            }
+          }
+        } else {
+          // 25% non-boss equipment drop chance: helmet, chest, or boots themed to the dragon enemy
+          if (Math.random() < 0.25) {
+            const unownedGear = DRAGON_GEAR_DROP_IDS.filter((id) => !nextOwned.includes(id));
+            if (unownedGear.length > 0) {
+              const matchingElementGear = unownedGear.filter(
+                (id) => getRelicById(id)?.element === enemy.element
+              );
+              const pool = matchingElementGear.length > 0 ? matchingElementGear : unownedGear;
+              const pickedId = pool[Math.floor(Math.random() * pool.length)];
+              const item = getRelicById(pickedId);
+              if (item) {
+                nextOwned.push(pickedId);
+                const slotLabel =
+                  item.slot === 'helmet'
+                    ? 'Casco'
+                    : item.slot === 'chest'
+                      ? 'Pechera / Capa'
+                      : 'Botas';
+                drops.push({ name: item.name, label: `Equipo · ${slotLabel}` });
+              }
+            }
+          }
+        }
+      }
+
+      const nextHeroes: ProgressionState['heroes'] = { ...prev.heroes };
+      const activeHero = getHeroDef(prev.selectedHeroId);
+      const cur = nextHeroes[activeHero.id];
+      let level = cur.level;
+      let xp = cur.xp + xpEarned;
+      while (xp >= xpForNextLevel(level)) {
+        xp -= xpForNextLevel(level);
+        level += 1;
+        levelUps.push(`${activeHero.name} (Niv. ${level})`);
+      }
+      nextHeroes[activeHero.id] = { ...cur, level, xp };
+
+      const nextProgression: ProgressionState = {
+        ...prev,
+        gold: nextGold,
+        ownedRelics: nextOwned,
+        heroes: nextHeroes,
+        clearedDungeons:
+          worldEnc && !worldEnc.isDungeon
+            ? prev.clearedDungeons
+            : {
+                ...prev.clearedDungeons,
+                [completedDungeon.id]: (prev.clearedDungeons[completedDungeon.id] ?? 0) + 1,
+              },
+      };
+
+      progressionRef.current = nextProgression;
+      setProgression(nextProgression);
+
+      if (levelUps.length > 0) sfx.levelUp();
+      else sfx.victory();
+
+      setRewardSummary({
+        gold: goldEarned,
+        xp: xpEarned,
+        relicName,
+        drops,
+        levelUps,
+        dungeonName: worldEnc && !worldEnc.isDungeon ? `Mundo 1 · ${worldEnc.name}` : completedDungeon.name,
+      });
+    },
+    []
+  );
+
+  const setupBattleStage = useCallback(
+    (dungeonId: string, newStageIdx: number, carryHeroes?: Unit[]) => {
+      battleTokenRef.current += 1;
+      const d = getDungeonById(dungeonId);
+      const st = d.stages[newStageIdx];
+      const heroes = carryHeroes
+        ? carryHeroes
+            .filter((h) => !h.isSummon)
+            .map((h, idx) => {
+            const reviveHp = h.alive ? Math.min(h.maxHp, h.hp + Math.round(h.maxHp * 0.42)) : Math.round(h.maxHp * 0.4);
+            return {
+              ...h,
+              pos: st.playerSpawns[idx] ? { ...st.playerSpawns[idx] } : { x: 1, y: 2 + idx },
+              facing: 'right' as const,
+              hp: reviveHp,
+              pa: h.maxPa,
+              pm: h.maxPm,
+              shield: sumEquipmentStats(progression.heroes[h.id]?.equipment).bonusShield,
+              statuses: [],
+              cooldowns: {},
+              alive: true,
+              hitFlash: 0,
+              attackAnim: 0,
+              hopAnim: 0,
+            };
+          })
+        : buildHeroUnits(progression, st.playerSpawns);
+
+      const enemies = buildEnemyUnits(d, newStageIdx);
+      const allUnits = [...heroes, ...enemies];
+      const order: string[] = [];
+      // Interleave heroes & enemies for snappy Waven-like pacing
+      const maxLen = Math.max(heroes.length, enemies.length);
+      for (let i = 0; i < maxLen; i++) {
+        if (heroes[i]) order.push(heroes[i].id);
+        if (enemies[i]) order.push(enemies[i].id);
+      }
+
+      setActiveDungeonId(dungeonId);
+      setStageIdx(newStageIdx);
+      setUnits(allUnits);
+      setTurnOrder(order);
+      setTurnCursor(0);
+      setRound(1);
+      setPortals([]);
+      setBombs([]);
+      setSpartanWalls([]);
+      setSelectedSpellId(null);
+      setHoveredSpellId(null);
+      setHoverPos(null);
+      setTimingShot(null);
+      setPopups([]);
+      setVfxList([]);
+      setCombatLog([
+        {
+          id: nextId('log'),
+          text: `${d.name} — ${st.name}. ¡Comienza la batalla!`,
+          tone: 'neutral',
+        },
+      ]);
+      setRewardSummary(null);
+      setPhase('player_turn');
+      setScreen('battle');
+    },
+    [progression]
+  );
+
+  // Reachable movement tiles & valid spell target tiles
+  const reachableTiles = useMemo(() => {
+    if (phase !== 'player_turn' || !activeUnit || activeUnit.team !== 'player' || selectedSpell) {
+      return new Map<string, { cost: number; path: GridPos[]; viaPortal?: boolean }>();
+    }
+    return computeReachableTiles(activeUnit, units, combinedObstacles, portals, bombs);
+  }, [phase, activeUnit, selectedSpell, units, combinedObstacles, portals, bombs]);
+
+  const spellTargets = useMemo(() => {
+    if (phase !== 'player_turn' || !activeUnit || activeUnit.team !== 'player' || !selectedSpell) {
+      return [];
+    }
+    return computeSpellTargetTiles(
+      activeUnit,
+      selectedSpell,
+      selectedSpell.spartanBonusLeap || selectedSpell.teleport ? obstacles : combinedObstacles,
+      units,
+      portals,
+      bombs,
+      spartanWalls
+    );
+  }, [phase, activeUnit, selectedSpell, obstacles, combinedObstacles, units, portals, bombs, spartanWalls]);
+
+  const advanceTurnRef = useRef<() => void>(() => {});
+
+  const runEnemyTurn = useCallback(
+    async (dragonId: string, token: number) => {
+      setPhase('enemy_turn');
+      await sleep(420);
+      if (battleTokenRef.current !== token) return;
+
+      let localUnits = unitsRef.current.map((u) => ({ ...u, statuses: [...u.statuses] }));
+      const dragonIdx = localUnits.findIndex((u) => u.id === dragonId);
+      if (dragonIdx === -1 || !localUnits[dragonIdx].alive) {
+        advanceTurnRef.current();
+        return;
+      }
+
+      const dragon = localUnits[dragonIdx];
+      const aiObstacles = [...stage.obstacles, ...spartanWallsRef.current.map((w) => w.pos)];
+      const action = chooseDragonAction(dragon, localUnits, aiObstacles, portalsRef.current, bombsRef.current);
+
+      // Step-by-step dragon movement (triggers Tymador straight & diagonal bomb glyphs!)
+      const activeOwnerAtk = localUnits.find((u) => u.archetype === 'rogue' && u.alive)?.atk ?? 10;
+      const glyphs = computeBombGlyphs(bombsRef.current, stage.obstacles, activeOwnerAtk);
+      if (action.movePath.length > 1) {
+        for (let i = 1; i < action.movePath.length; i++) {
+          if (battleTokenRef.current !== token) return;
+          const nextStep = action.movePath[i];
+          const prevX = localUnits.find((u) => u.id === dragonId)?.pos.x ?? nextStep.x;
+          localUnits = localUnits.map((u) =>
+            u.id === dragonId
+              ? {
+                  ...u,
+                  pos: { ...nextStep },
+                  facing: nextStep.x > prevX ? 'right' : nextStep.x < prevX ? 'left' : u.facing,
+                }
+              : u
+          );
+          setUnits(localUnits);
+          triggerHopAnim(dragonId);
+          sfx.step();
+          await sleep(175);
+
+          // Check if the dragon stepped into a Bomb Glyph Wall tile!
+          const gTile = glyphs.tiles.get(posKey(nextStep));
+          if (gTile) {
+            const curDragon = localUnits.find((u) => u.id === dragonId && u.alive);
+            if (curDragon) {
+              const shieldAbs = Math.min(curDragon.shield, gTile.damage);
+              const nextHp = Math.max(0, curDragon.hp - (gTile.damage - shieldAbs));
+              localUnits = localUnits.map((u) =>
+                u.id === dragonId
+                  ? {
+                      ...u,
+                      hp: nextHp,
+                      shield: curDragon.shield - shieldAbs,
+                      alive: nextHp > 0,
+                      statuses: applyGlyphWeaken(u.statuses),
+                    }
+                  : u
+              );
+              setUnits(localUnits);
+              flashUnit(dragonId);
+              triggerShake();
+              if (gTile.element === 'fire') sfx.fire();
+              else sfx.air();
+              spawnVfx(gTile.element === 'fire' ? 'explosion' : 'storm', gTile.element, nextStep, nextStep);
+              spawnPopup(nextStep, `GLIFO -${gTile.damage} · -15%`, 'crit');
+              addLog(
+                `${curDragon.name} cruza un Glifo (${gTile.isDiagonal ? 'diagonal' : 'recto'}) (-${gTile.damage} y -15% daño).`,
+                'player',
+                gTile.element
+              );
+              await sleep(220);
+              if (nextHp <= 0) {
+                const outcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+                if (outcome === 'stage_clear') {
+                  sfx.victory();
+                  setPhase('stage_clear');
+                  return;
+                }
+                if (outcome === 'victory') {
+                  applyVictoryRewards(dungeon);
+                  setPhase('victory');
+                  return;
+                }
+                advanceTurnRef.current();
+                return;
+              }
+            }
+          }
+        }
+      }
+
+      // Dragon attack (on player unit OR on a bomb with HP)
+      if (action.targetBombId) {
+        if (battleTokenRef.current !== token) return;
+        const targetBomb = bombsRef.current.find((b) => b.id === action.targetBombId);
+        const atkDragon = localUnits.find((u) => u.id === dragonId);
+        if (targetBomb && atkDragon) {
+          const facing = targetBomb.pos.x >= atkDragon.pos.x ? 'right' : 'left';
+          localUnits = localUnits.map((u) => (u.id === dragonId ? { ...u, facing } : u));
+          setUnits(localUnits);
+          triggerAttackAnim(atkDragon.id);
+
+          const isBreath = action.attackKind === 'breath';
+          if (atkDragon.isBoss) sfx.dragonRoar();
+          else if (atkDragon.element === 'fire') sfx.fire();
+          else if (atkDragon.element === 'water') sfx.water();
+          else if (atkDragon.element === 'earth') sfx.earth();
+          else sfx.air();
+
+          spawnVfx(isBreath ? 'breath' : 'slash', atkDragon.element, atkDragon.pos, targetBomb.pos);
+          await sleep(165);
+
+          const rawBombDmg = (isBreath ? (atkDragon.isBoss ? 34 : 22) : (atkDragon.isBoss ? 28 : 18)) + Math.round(atkDragon.atk * 0.7);
+          const frost = atkDragon.statuses.find((s) => s.type === 'frost');
+          const bombDmg = Math.max(12, Math.round(rawBombDmg * (frost ? 1 - frost.value / 100 : 1)));
+          const nextBombHp = Math.max(0, targetBomb.hp - bombDmg);
+
+          if (nextBombHp <= 0) {
+            setBombs(bombsRef.current.filter((b) => b.id !== targetBomb.id));
+            spawnVfx('explosion', targetBomb.element, targetBomb.pos, targetBomb.pos);
+            spawnPopup(targetBomb.pos, '¡DESTRUIDA!', 'crit');
+            addLog(`${atkDragon.name} destruye una bomba (-${bombDmg}).`, 'enemy', atkDragon.element);
+          } else {
+            setBombs(bombsRef.current.map((b) => (b.id === targetBomb.id ? { ...b, hp: nextBombHp } : b)));
+            spawnPopup(targetBomb.pos, `-${bombDmg}`, 'damage');
+            addLog(`${atkDragon.name} golpea una bomba (-${bombDmg}, ${nextBombHp}/${targetBomb.maxHp} PV).`, 'enemy', atkDragon.element);
+          }
+          triggerShake();
+          await sleep(360);
+        }
+      } else if (action.targetId) {
+        if (battleTokenRef.current !== token) return;
+        const target = localUnits.find((u) => u.id === action.targetId && u.alive);
+        const atkDragon = localUnits.find((u) => u.id === dragonId);
+        if (target && atkDragon) {
+          const facing = target.pos.x >= atkDragon.pos.x ? 'right' : 'left';
+          localUnits = localUnits.map((u) => (u.id === dragonId ? { ...u, facing } : u));
+          setUnits(localUnits);
+          triggerAttackAnim(atkDragon.id);
+
+          const isBreath = action.attackKind === 'breath';
+          if (atkDragon.isBoss) sfx.dragonRoar();
+          else if (atkDragon.element === 'fire') sfx.fire();
+          else if (atkDragon.element === 'water') sfx.water();
+          else if (atkDragon.element === 'earth') sfx.earth();
+          else sfx.air();
+
+          spawnVfx(isBreath ? 'breath' : 'slash', atkDragon.element, atkDragon.pos, target.pos);
+          await sleep(165);
+
+          const dmgCalc = computeDamage({
+            baseDamage: isBreath ? (atkDragon.isBoss ? 34 : 20) : (atkDragon.isBoss ? 28 : 16),
+            attacker: atkDragon,
+            defender: target,
+            element: atkDragon.element,
+            distance: manhattan(atkDragon.pos, target.pos),
+          });
+
+          const shieldAbsorb = Math.min(target.shield, dmgCalc.amount);
+          const hpDamage = dmgCalc.amount - shieldAbsorb;
+          const nextHp = Math.max(0, target.hp - hpDamage);
+          const nextShield = target.shield - shieldAbsorb;
+
+          localUnits = localUnits.map((u) =>
+            u.id === target.id ? { ...u, hp: nextHp, shield: nextShield, alive: nextHp > 0 } : u
+          );
+          setUnits(localUnits);
+          flashUnit(target.id);
+          if (dmgCalc.isCrit || atkDragon.isBoss) triggerShake();
+
+          spawnPopup(
+            target.pos,
+            `-${dmgCalc.amount}${dmgCalc.isCrit ? '!' : ''}`,
+            dmgCalc.isCrit ? 'crit' : 'damage'
+          );
+          addLog(
+            `${atkDragon.name} golpea a ${target.name} con ${isBreath ? 'aliento' : 'garra'} de ${ELEMENT_META[atkDragon.element].label} (-${dmgCalc.amount}${shieldAbsorb > 0 ? `, ${shieldAbsorb} escudo` : ''}).`,
+            'enemy',
+            atkDragon.element
+          );
+
+          // Red boss dragon has 25% chance to inflict Burn (15% of ability damage for 2 turns)
+          if (atkDragon.isBoss && atkDragon.element === 'fire' && nextHp > 0 && Math.random() < 0.25) {
+            const burnVal = Math.max(1, Math.round(dmgCalc.amount * 0.15));
+            const curTarget = localUnits.find((u) => u.id === target.id);
+            if (curTarget) {
+              const otherStatuses = curTarget.statuses.filter((s) => s.type !== 'burn');
+              const prevBurn = curTarget.statuses.find((s) => s.type === 'burn');
+              const nextBurnVal = prevBurn ? Math.max(prevBurn.value, burnVal) : burnVal;
+              localUnits = localUnits.map((u) =>
+                u.id === target.id
+                  ? { ...u, statuses: [...otherStatuses, { type: 'burn', turns: 2, value: nextBurnVal }] }
+                  : u
+              );
+              setUnits(localUnits);
+              spawnPopup(target.pos, `QUEMADURA ${nextBurnVal}`, 'status');
+              addLog(
+                `¡${atkDragon.name} aplica Quemadura a ${target.name} (${nextBurnVal} daño/turno · 2 turnos)!`,
+                'enemy',
+                'fire'
+              );
+            }
+          }
+
+          await sleep(420);
+          if (battleTokenRef.current !== token) return;
+
+          const outcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+          if (outcome === 'defeat') {
+            sfx.defeat();
+            setPhase('defeat');
+            return;
+          }
+        }
+      } else {
+        addLog(`${dragon.name} reposiciona sus alas.`, 'enemy');
+        await sleep(240);
+      }
+
+      if (battleTokenRef.current !== token) return;
+      advanceTurnRef.current();
+    },
+    [addLog, applyVictoryRewards, checkBattleOutcome, dungeon, flashUnit, spawnPopup, spawnVfx, stage.obstacles, stageIdx, triggerAttackAnim, triggerHopAnim, triggerShake]
+  );
+
+  const advanceTurn = useCallback(() => {
+    const token = battleTokenRef.current;
+    const order = turnOrderRef.current;
+    let localUnits = unitsRef.current;
+    if (order.length === 0) return;
+
+    // Clear temporary end-of-turn Spartan bonus leap when the previous unit passes its turn
+    const prevUnitId = order[turnCursorRef.current];
+    if (prevUnitId) {
+      localUnits = localUnits.map((u) =>
+        u.id === prevUnitId && (u.bonusLeapCharges ?? 0) > 0
+          ? { ...u, bonusLeapCharges: 0 }
+          : u
+      );
+    }
+
+    let cursor = turnCursorRef.current;
+    let nextRound = roundRef.current;
+    let nextUnit: Unit | undefined;
+
+    for (let step = 0; step < order.length; step++) {
+      cursor += 1;
+      if (cursor >= order.length) {
+        cursor = 0;
+        nextRound += 1;
+      }
+      const cand = localUnits.find((u) => u.id === order[cursor]);
+      if (cand && cand.alive) {
+        nextUnit = cand;
+        break;
+      }
+    }
+
+    if (!nextUnit) return;
+
+    setRound(nextRound);
+    setTurnCursor(cursor);
+    setSelectedSpellId(null);
+    setHoveredSpellId(null);
+
+    // Process start-of-turn cooldowns, PA/PM refresh, Burn damage, Root PM penalty
+    let pmPenalty = 0;
+    let burnDmg = 0;
+    const updatedStatuses = nextUnit.statuses
+      .map((st) => {
+        if (st.type === 'burn') {
+          if (st.percentCurrentHp && st.percentCurrentHp > 0) {
+            burnDmg += Math.max(1, Math.round(nextUnit!.hp * st.percentCurrentHp));
+          } else {
+            burnDmg += st.value;
+          }
+        }
+        if (st.type === 'root') pmPenalty += st.value;
+        return { ...st, turns: st.turns - 1 };
+      })
+      .filter((st) => st.turns > 0);
+
+    const updatedCooldowns: Record<string, number> = {};
+    Object.entries(nextUnit.cooldowns).forEach(([k, v]) => {
+      if (v > 1) updatedCooldowns[k] = v - 1;
+    });
+
+    // Check start-of-turn Tymador Glyph Wall damage for enemies
+    let glyphDmg = 0;
+    let glyphEl: ActiveVfx['element'] = 'fire';
+    if (nextUnit.team === 'enemy' && bombsRef.current.length >= 2) {
+      const ownerAtk = localUnits.find((u) => u.archetype === 'rogue' && u.alive)?.atk ?? 10;
+      const gMap = computeBombGlyphs(bombsRef.current, stage.obstacles, ownerAtk).tiles;
+      const gTile = gMap.get(posKey(nextUnit.pos));
+      if (gTile) {
+        glyphDmg = gTile.damage;
+        glyphEl = gTile.element;
+      }
+    }
+
+    const totalStartDmg = burnDmg + glyphDmg;
+    const shieldAbsorbStart = glyphDmg > 0 ? Math.min(nextUnit.shield, glyphDmg) : 0;
+    const hpLostStart = Math.max(0, totalStartDmg - shieldAbsorbStart);
+    const newHp = Math.max(0, nextUnit.hp - hpLostStart);
+    const newShieldStart = nextUnit.shield - shieldAbsorbStart;
+
+    // Tick down Hombre Bestia fusion duration & Furia Salvaje duration
+    let nextBeastTurns = nextUnit.beastFormTurns ?? 0;
+    let revertedFromBeast = false;
+    if (nextBeastTurns > 0) {
+      nextBeastTurns -= 1;
+      if (nextBeastTurns === 0) revertedFromBeast = true;
+    }
+
+    let nextBuffTurns = nextUnit.beastBuffTurns ?? 0;
+    if (nextUnit.archetype === 'beast_hound' && nextBuffTurns > 0) {
+      nextBuffTurns -= 1;
+    }
+    if (revertedFromBeast) {
+      nextBuffTurns = 0;
+    }
+
+    const keepBeastBuff =
+      !revertedFromBeast &&
+      ((nextUnit.archetype === 'beast_hound' && nextBuffTurns > 0) ||
+        (nextUnit.archetype === 'beastmaster' && nextBeastTurns > 0));
+    const activeBuffPa = keepBeastBuff ? Math.min(2, nextUnit.beastBuffPa ?? 0) : 0;
+    const activeBuffPm = keepBeastBuff ? Math.min(2, nextUnit.beastBuffPm ?? 0) : 0;
+    const nextEagleEyeTurns = Math.max(0, (nextUnit.eagleEyeTurns ?? 0) - 1);
+    const nextStatusesStart = glyphDmg > 0 ? applyGlyphWeaken(updatedStatuses) : updatedStatuses;
+
+    localUnits = localUnits.map((u) =>
+      u.id === nextUnit!.id
+        ? {
+            ...u,
+            pa: u.maxPa + activeBuffPa,
+            pm: Math.max(0, u.maxPm - pmPenalty + activeBuffPm),
+            hp: newHp,
+            shield: newShieldStart,
+            alive: newHp > 0,
+            statuses: nextStatusesStart,
+            cooldowns: updatedCooldowns,
+            beastFormTurns: nextBeastTurns,
+            beastBuffPa: activeBuffPa,
+            beastBuffPm: activeBuffPm,
+            beastBuffTurns: nextBuffTurns,
+            eagleEyeTurns: nextEagleEyeTurns,
+            portrait: revertedFromBeast ? GAME_ASSETS.beastmasterPortrait : u.portrait,
+          }
+        : u
+    );
+    setUnits(localUnits);
+
+    if (revertedFromBeast) {
+      spawnPopup(nextUnit.pos, 'FORMA HUMANA', 'status');
+      addLog(`${nextUnit.name} regresa a su forma humana.`, 'player', 'earth');
+    }
+
+    if (burnDmg > 0) {
+      spawnPopup(nextUnit.pos, `-${burnDmg}`, 'damage');
+      addLog(`${nextUnit.name} sufre ${burnDmg} de Quemadura.`, nextUnit.team === 'enemy' ? 'player' : 'enemy', 'fire');
+    }
+    if (glyphDmg > 0) {
+      if (glyphEl === 'fire') sfx.fire();
+      else sfx.air();
+      spawnVfx(glyphEl === 'fire' ? 'explosion' : 'storm', glyphEl, nextUnit.pos, nextUnit.pos);
+      spawnPopup(nextUnit.pos, `GLIFO -${glyphDmg}`, 'crit');
+      addLog(`${nextUnit.name} inicia turno en un Glifo y sufre ${glyphDmg} de daño.`, 'player', glyphEl);
+    }
+    if (pmPenalty > 0) {
+      spawnPopup(nextUnit.pos, `-${pmPenalty} PM`, 'status');
+    }
+
+    const outcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+    if (outcome === 'stage_clear') {
+      sfx.victory();
+      setPhase('stage_clear');
+      return;
+    }
+    if (outcome === 'victory') {
+      applyVictoryRewards(dungeon);
+      setPhase('victory');
+      return;
+    }
+    if (outcome === 'defeat') {
+      sfx.defeat();
+      setPhase('defeat');
+      return;
+    }
+
+    if (newHp <= 0) {
+      // Died from burn, advance again!
+      setTimeout(() => {
+        if (battleTokenRef.current === token) advanceTurnRef.current();
+      }, 300);
+      return;
+    }
+
+    if (nextUnit.team === 'enemy') {
+      runEnemyTurn(nextUnit.id, token);
+    } else {
+      // Every time the player's turn starts, their bombs grow bigger & gain +75% damage per turn (up to +300%)
+      if (bombsRef.current.some((bm) => bm.ownerId === nextUnit!.id && (bm.charge ?? 0) < 4)) {
+        const grown = bombsRef.current.map((bm) =>
+          bm.ownerId === nextUnit!.id && (bm.charge ?? 0) < 4
+            ? { ...bm, charge: (bm.charge ?? 0) + 1 }
+            : bm
+        );
+        setBombs(grown);
+        grown.forEach((bm) => {
+          if (bm.ownerId === nextUnit!.id) {
+            const prevCharge = bombsRef.current.find((b) => b.id === bm.id)?.charge ?? 0;
+            if (bm.charge > prevCharge) {
+              spawnPopup(bm.pos, `+${bm.charge * 75}% DAÑO`, 'portal');
+            }
+          }
+        });
+        addLog(`Tus bombas crecen y ganan +75% de daño.`, 'player', 'fire');
+      }
+      setPhase('player_turn');
+    }
+  }, [addLog, applyVictoryRewards, checkBattleOutcome, dungeon, runEnemyTurn, spawnPopup, spawnVfx, stage.obstacles, stageIdx]);
+
+  useEffect(() => {
+    advanceTurnRef.current = advanceTurn;
+  }, [advanceTurn]);
+
+  const handleMoveAlongPath = useCallback(
+    async (unitId: string, path: GridPos[], cost: number, viaPortal?: boolean) => {
+      const token = battleTokenRef.current;
+      setPhase('animating');
+      setSelectedSpellId(null);
+
+      let localUnits = unitsRef.current;
+      for (let i = 1; i < path.length; i++) {
+        if (battleTokenRef.current !== token) return;
+        const step = path[i];
+        const prev = localUnits.find((u) => u.id === unitId)?.pos ?? step;
+        const isTeleportJump = manhattan(prev, step) > 1;
+
+        if (isTeleportJump) {
+          sfx.portalWarp();
+          spawnVfx('portal_burst', 'air', prev, prev);
+          spawnVfx('portal_burst', 'air', step, step);
+          spawnPopup(step, '¡PORTAL!', 'portal');
+        } else {
+          sfx.step();
+        }
+
+        localUnits = localUnits.map((u) =>
+          u.id === unitId
+            ? {
+                ...u,
+                pos: { ...step },
+                facing: step.x > prev.x ? 'right' : step.x < prev.x ? 'left' : u.facing,
+              }
+            : u
+        );
+        setUnits(localUnits);
+        if (!isTeleportJump) {
+          triggerHopAnim(unitId);
+        }
+        await sleep(isTeleportJump ? 200 : 155);
+      }
+
+      if (battleTokenRef.current !== token) return;
+      setUnits((prev) =>
+        prev.map((u) => (u.id === unitId ? { ...u, pm: Math.max(0, u.pm - cost) } : u))
+      );
+      if (viaPortal) {
+        addLog(`${unitsRef.current.find((u) => u.id === unitId)?.name ?? 'Héroe'} atravesó un Portal Astral.`, 'portal', 'air');
+      }
+      setPhase('player_turn');
+    },
+    [addLog, spawnPopup, spawnVfx, triggerHopAnim]
+  );
+
+  const handleCastSpell = useCallback(
+    async (
+      caster: Unit,
+      spell: Spell,
+      clickedPos: GridPos,
+      timingOutcome?: { zone: TimingZone; multiplier: number; label: string; bonusText: string }
+    ) => {
+      const token = battleTokenRef.current;
+      setPhase('animating');
+      setSelectedSpellId(null);
+
+      let localUnits = unitsRef.current.map((u) => ({ ...u, statuses: [...u.statuses], cooldowns: { ...u.cooldowns } }));
+      let localPortals = [...portalsRef.current];
+
+      // Deduct PA & apply cooldown
+      localUnits = localUnits.map((u) =>
+        u.id === caster.id
+          ? {
+              ...u,
+              pa: Math.max(0, u.pa - spell.paCost),
+              facing: clickedPos.x > u.pos.x ? 'right' : clickedPos.x < u.pos.x ? 'left' : u.facing,
+              cooldowns: spell.cooldown ? { ...u.cooldowns, [spell.id]: spell.cooldown } : u.cooldowns,
+            }
+          : u
+      );
+      setUnits(localUnits);
+
+      // 1. Selotrop Portal Action (open/close portal)
+      if (spell.portalAction) {
+        const existing = portalAt(clickedPos, localPortals);
+        if (existing) {
+          localPortals = localPortals.filter((p) => p.id !== existing.id);
+          localPortals = localPortals.map((p, idx) => ({ ...p, order: idx + 1 }));
+          sfx.click();
+          spawnPopup(clickedPos, 'Portal cerrado', 'portal');
+          addLog(`${caster.name} cierra un Portal Astral.`, 'portal', 'air');
+        } else {
+          if (localPortals.length >= 4) {
+            localPortals = localPortals.slice(1);
+          }
+          localPortals.push({
+            id: nextId('portal'),
+            order: localPortals.length + 1,
+            pos: { ...clickedPos },
+            ownerId: caster.id,
+          });
+          localPortals = localPortals.map((p, idx) => ({ ...p, order: idx + 1 }));
+          sfx.portalOpen();
+          spawnVfx('portal_burst', 'air', clickedPos, clickedPos);
+          spawnPopup(clickedPos, `Portal #${localPortals.length}`, 'portal');
+          addLog(`${caster.name} abre el Portal Astral #${localPortals.length}.`, 'portal', 'air');
+        }
+        setPortals(localPortals);
+        await sleep(260);
+        setPhase('player_turn');
+        return;
+      }
+
+      // 1b. Tymador Bomb Placement (creates straight & diagonal Glyph Walls!)
+      if (spell.bombAction) {
+        let localBombs = [...bombsRef.current];
+        if (localBombs.length >= 4) {
+          localBombs = localBombs.slice(1);
+        }
+        const maxBombHp = Math.round(80 + caster.atk * 2);
+        const newBomb: Bomb = {
+          id: nextId('bomb'),
+          pos: { ...clickedPos },
+          element: spell.bombElement ?? spell.element,
+          ownerId: caster.id,
+          createdAt: Date.now(),
+          charge: 0,
+          hp: maxBombHp,
+          maxHp: maxBombHp,
+        };
+        localBombs.push(newBomb);
+        setBombs(localBombs);
+        triggerAttackAnim(caster.id);
+        if (newBomb.element === 'fire') sfx.fire();
+        else sfx.air();
+        spawnVfx(newBomb.element === 'fire' ? 'explosion' : 'wind', newBomb.element, caster.pos, clickedPos);
+        spawnPopup(clickedPos, 'BOMBA', 'portal');
+
+        const glyphRes = computeBombGlyphs(localBombs, stage.obstacles, caster.atk);
+        const newLinks = glyphRes.links.filter((l) => l.from.id === newBomb.id || l.to.id === newBomb.id);
+        if (newLinks.length > 0) {
+          const hasDiag = newLinks.some((l) => l.isDiagonal);
+          const hasStraight = newLinks.some((l) => !l.isDiagonal);
+          const label = hasDiag && hasStraight ? '¡GLIFO MIXTO!' : hasDiag ? '¡GLIFO DIAGONAL!' : '¡GLIFO RECTO!';
+          spawnPopup(clickedPos, label, 'crit');
+          addLog(`${caster.name} activa un ${label.toLowerCase()} con sus bombas.`, 'player', newBomb.element);
+
+          // Immediately hurt any enemy currently standing inside the newly formed glyph!
+          for (const lnk of newLinks) {
+            for (const gtPos of lnk.tiles) {
+              const gTile = glyphRes.tiles.get(posKey(gtPos));
+              const occ = unitAt(gtPos, localUnits);
+              if (occ && occ.team === 'enemy' && gTile) {
+                const shieldAbs = Math.min(occ.shield, gTile.damage);
+                const nextHp = Math.max(0, occ.hp - (gTile.damage - shieldAbs));
+                localUnits = localUnits.map((u) =>
+                  u.id === occ.id
+                    ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses) }
+                    : u
+                );
+                flashUnit(occ.id);
+                triggerShake();
+                spawnVfx(gTile.element === 'fire' ? 'explosion' : 'storm', gTile.element, gtPos, gtPos);
+                spawnPopup(gtPos, `GLIFO -${gTile.damage} · -15%`, 'crit');
+                addLog(`${occ.name} queda atrapado en el Glifo (-${gTile.damage} y -15% daño).`, 'player', gTile.element);
+              }
+            }
+          }
+          setUnits(localUnits);
+        } else {
+          addLog(`${caster.name} coloca una ${spell.name}.`, 'player', newBomb.element);
+        }
+
+        await sleep(300);
+        const outcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+        if (outcome === 'stage_clear') {
+          sfx.victory();
+          setPhase('stage_clear');
+          return;
+        }
+        if (outcome === 'victory') {
+          applyVictoryRewards(dungeon);
+          setPhase('victory');
+          return;
+        }
+        setPhase('player_turn');
+        return;
+      }
+
+      // 1b-bot. Summon Bomba Ambulante (replaces any previous walking bomb, 6 PM, 1 PA -> Estallar or Empujar)
+      if (spell.summonBotAction) {
+        const prevOrder = turnOrderRef.current.filter((id) => {
+          const u = localUnits.find((unit) => unit.id === id);
+          return !(u && u.isSummon && u.ownerId === caster.id);
+        });
+        localUnits = localUnits.filter((u) => !(u.isSummon && u.ownerId === caster.id));
+
+        const botHp = 120 + caster.level * 12;
+        const botId = nextId('bomba_amb');
+        const newBot: Unit = {
+          id: botId,
+          name: TYMABOT_DEF.name,
+          title: TYMABOT_DEF.title,
+          team: 'player',
+          archetype: 'bot',
+          isSummon: true,
+          ownerId: caster.id,
+          element: 'fire',
+          pos: { ...clickedPos },
+          facing: clickedPos.x >= caster.pos.x ? 'right' : 'left',
+          hp: botHp,
+          maxHp: botHp,
+          shield: 0,
+          pa: TYMABOT_DEF.basePa,
+          maxPa: TYMABOT_DEF.basePa,
+          pm: TYMABOT_DEF.basePm,
+          maxPm: TYMABOT_DEF.basePm,
+          atk: Math.max(12, Math.round(caster.atk * 0.85)),
+          level: caster.level,
+          portrait: TYMABOT_DEF.portrait,
+          statuses: [],
+          cooldowns: {},
+          alive: true,
+        };
+        localUnits.push(newBot);
+
+        const casterIdxInOrder = prevOrder.indexOf(caster.id);
+        const nextOrder = [...prevOrder];
+        if (casterIdxInOrder >= 0) nextOrder.splice(casterIdxInOrder + 1, 0, botId);
+        else nextOrder.push(botId);
+
+        setUnits(localUnits);
+        setTurnOrder(nextOrder);
+        triggerAttackAnim(caster.id);
+        sfx.fire();
+        spawnVfx('explosion', 'fire', clickedPos, clickedPos);
+        spawnPopup(clickedPos, '¡BOMBA MÓVIL!', 'portal');
+        addLog(`${caster.name} invoca una Bomba Ambulante (${botHp} PV · 6 PM).`, 'player', 'fire');
+        await sleep(300);
+        setPhase('player_turn');
+        return;
+      }
+
+      // 1b-beast. Summon Perro Bestia (2 abilities, 4 PA, 5 PM)
+      if (spell.summonBeastAction) {
+        const prevOrder = turnOrderRef.current.filter((id) => {
+          const u = localUnits.find((unit) => unit.id === id);
+          return !(u && u.isSummon && u.archetype === 'beast_hound' && u.ownerId === caster.id);
+        });
+        localUnits = localUnits.filter((u) => !(u.isSummon && u.archetype === 'beast_hound' && u.ownerId === caster.id));
+
+        const houndHp = BEAST_HOUND_DEF.baseHp + caster.level * BEAST_HOUND_DEF.hpPerLevel;
+        const houndAtk = BEAST_HOUND_DEF.baseAtk + caster.level * BEAST_HOUND_DEF.atkPerLevel;
+        const houndId = nextId('perro');
+        const newHound: Unit = {
+          id: houndId,
+          name: BEAST_HOUND_DEF.name,
+          title: BEAST_HOUND_DEF.title,
+          team: 'player',
+          archetype: 'beast_hound',
+          isSummon: true,
+          ownerId: caster.id,
+          element: 'earth',
+          pos: { ...clickedPos },
+          facing: clickedPos.x >= caster.pos.x ? 'right' : 'left',
+          hp: houndHp,
+          maxHp: houndHp,
+          shield: 0,
+          pa: BEAST_HOUND_DEF.basePa,
+          maxPa: BEAST_HOUND_DEF.basePa,
+          pm: BEAST_HOUND_DEF.basePm,
+          maxPm: BEAST_HOUND_DEF.basePm,
+          atk: houndAtk,
+          level: caster.level,
+          portrait: BEAST_HOUND_DEF.portrait,
+          statuses: [],
+          cooldowns: {},
+          alive: true,
+        };
+        localUnits.push(newHound);
+
+        const casterIdxInOrder = prevOrder.indexOf(caster.id);
+        const nextOrder = [...prevOrder];
+        if (casterIdxInOrder >= 0) nextOrder.splice(casterIdxInOrder + 1, 0, houndId);
+        else nextOrder.push(houndId);
+
+        setUnits(localUnits);
+        setTurnOrder(nextOrder);
+        triggerAttackAnim(caster.id);
+        sfx.howl();
+        spawnVfx('quake', 'earth', clickedPos, clickedPos);
+        spawnPopup(clickedPos, '¡PERRO BESTIA!', 'crit');
+        addLog(`${caster.name} invoca un Perro Bestia (${houndHp} PV · 4 PA · 5 PM).`, 'player', 'earth');
+        await sleep(320);
+        setPhase('player_turn');
+        return;
+      }
+
+      // 1b-buff. Furia Salvaje (+2 PA and +1 PM to active Perro Bestia for 2 turns, non-stacking)
+      if (spell.buffBeastAction) {
+        const hound = localUnits.find(
+          (u) => u.isSummon && u.archetype === 'beast_hound' && u.ownerId === caster.id && u.alive
+        );
+        if (hound) {
+          const alreadyBuffed = (hound.beastBuffTurns ?? 0) > 0;
+          localUnits = localUnits.map((u) =>
+            u.id === hound.id
+              ? {
+                  ...u,
+                  pa: alreadyBuffed ? u.pa : u.pa + 2,
+                  pm: alreadyBuffed ? u.pm : u.pm + 1,
+                  beastBuffPa: 2,
+                  beastBuffPm: 1,
+                  beastBuffTurns: 2,
+                }
+              : u
+          );
+          setUnits(localUnits);
+          triggerAttackAnim(caster.id);
+          sfx.howl();
+          spawnVfx('explosion', 'fire', caster.pos, hound.pos);
+          spawnPopup(
+            hound.pos,
+            alreadyBuffed ? 'FURIA RENOVADA (2t)' : '+2 PA · +1 PM (2t)',
+            'crit'
+          );
+          addLog(
+            alreadyBuffed
+              ? `${caster.name} renueva Furia Salvaje en el Perro Bestia (2 turnos).`
+              : `${caster.name} potencia al Perro Bestia (+2 PA y +1 PM durante 2 turnos).`,
+            'player',
+            'fire'
+          );
+        }
+        await sleep(300);
+        setPhase('player_turn');
+        return;
+      }
+
+      // 1b-fuse. Fusión Bestial -> Hombre Bestia (2 turns, shield 50% hound HP, +50% dmg; if buff active: +2 PA & +2 PM!)
+      if (spell.fuseBeastAction) {
+        const hound = localUnits.find(
+          (u) => u.isSummon && u.archetype === 'beast_hound' && u.ownerId === caster.id && u.alive
+        );
+        if (hound) {
+          const fusionShield = Math.round(hound.hp * 0.5);
+          const hasActiveBuff = (hound.beastBuffTurns ?? 0) > 0;
+          const carriedPa = hasActiveBuff ? 2 : 0;
+          const carriedPm = hasActiveBuff ? 2 : 0;
+          const nextOrder = turnOrderRef.current.filter((id) => id !== hound.id);
+          localUnits = localUnits
+            .filter((u) => u.id !== hound.id)
+            .map((u) =>
+              u.id === caster.id
+                ? {
+                    ...u,
+                    pa: u.pa + carriedPa,
+                    pm: u.pm + carriedPm,
+                    shield: u.shield + fusionShield,
+                    beastFormTurns: 2,
+                    beastBuffPa: carriedPa,
+                    beastBuffPm: carriedPm,
+                    beastBuffTurns: hasActiveBuff ? 2 : 0,
+                    portrait: GAME_ASSETS.werebeastPortrait,
+                  }
+                : u
+            );
+          setUnits(localUnits);
+          setTurnOrder(nextOrder);
+          sfx.fusionRoar();
+          triggerShake();
+          spawnVfx('explosion', 'fire', hound.pos, caster.pos);
+          spawnVfx('shield', 'earth', caster.pos, caster.pos);
+          spawnPopup(caster.pos, '¡HOMBRE BESTIA!', 'crit');
+          spawnPopup(
+            caster.pos,
+            hasActiveBuff
+              ? `+${fusionShield} Esc · +2PA/+2PM`
+              : `+${fusionShield} Escudo`,
+            'shield'
+          );
+          const buffLog = hasActiveBuff ? ' y gana +2 PA / +2 PM por Furia activa' : '';
+          addLog(
+            `¡${caster.name} se fusiona con el Perro Bestia! Hombre Bestia por 2 turnos (+50% daño, +${fusionShield} escudo${buffLog} y 2 habilidades nuevas).`,
+            'player',
+            'fire'
+          );
+        }
+        await sleep(460);
+        setPhase('player_turn');
+        return;
+      }
+
+      // 1b-leap. Perro Bestia's Salto Feroz (leap + bite all adjacent enemies)
+      if (spell.beastLeapAction) {
+        const oldPos = { ...caster.pos };
+        sfx.air();
+        spawnVfx('wind', 'air', oldPos, clickedPos);
+        localUnits = localUnits.map((u) => (u.id === caster.id ? { ...u, pos: { ...clickedPos } } : u));
+        setUnits(localUnits);
+        await sleep(170);
+
+        const freshHound = localUnits.find((u) => u.id === caster.id)!;
+        const adj = neighbors4(clickedPos);
+        for (const p of adj) {
+          const occ = unitAt(p, localUnits);
+          if (!occ || occ.team !== 'enemy') continue;
+          const res = computeDamage({
+            baseDamage: spell.baseDamage ?? 30,
+            attacker: freshHound,
+            defender: occ,
+            element: spell.element,
+            distance: 1,
+          });
+          const shieldAbs = Math.min(occ.shield, res.amount);
+          const nextHp = Math.max(0, occ.hp - (res.amount - shieldAbs));
+          localUnits = localUnits.map((u) =>
+            u.id === occ.id ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0 } : u
+          );
+          flashUnit(occ.id);
+          triggerShake();
+          spawnVfx('slash', 'air', clickedPos, p);
+          spawnPopup(p, `-${res.amount}${res.isCrit ? '!' : ''}`, res.isCrit ? 'crit' : 'damage');
+          addLog(`${caster.name} cae con Salto Feroz sobre ${occ.name} (-${res.amount}).`, 'player', 'air');
+        }
+
+        setUnits(localUnits);
+        await sleep(300);
+        const outcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+        if (outcome === 'stage_clear') {
+          sfx.victory();
+          setPhase('stage_clear');
+          return;
+        }
+        if (outcome === 'victory') {
+          applyVictoryRewards(dungeon);
+          setPhase('victory');
+          return;
+        }
+        setPhase('player_turn');
+        return;
+      }
+
+      // 1b-act-stabilize. Bomba Ambulante turns into a fixed glyph-linking Bomb on its tile!
+      if (spell.botStabilizeAction) {
+        const ownerId = caster.ownerId ?? caster.id;
+        const ownerUnit = localUnits.find((u) => u.id === ownerId && u.alive);
+        const ownerAtk = ownerUnit?.atk ?? caster.atk;
+        const newBomb: Bomb = {
+          id: nextId('bomb'),
+          pos: { ...caster.pos },
+          element: 'fire',
+          ownerId,
+          createdAt: Date.now(),
+          charge: 0,
+          hp: caster.hp,
+          maxHp: caster.maxHp,
+        };
+        const nextBombs = [...bombsRef.current, newBomb];
+        setBombs(nextBombs);
+
+        localUnits = localUnits.map((u) =>
+          u.id === caster.id ? { ...u, hp: 0, alive: false } : u
+        );
+        const nextOrder = turnOrderRef.current.filter((id) => id !== caster.id);
+        setTurnOrder(nextOrder);
+
+        sfx.earth();
+        spawnVfx('explosion', 'fire', caster.pos, caster.pos);
+        spawnPopup(caster.pos, '¡ESTABILIZADA!', 'portal');
+
+        const glyphRes = computeBombGlyphs(nextBombs, stage.obstacles, ownerAtk);
+        const newLinks = glyphRes.links.filter((l) => l.from.id === newBomb.id || l.to.id === newBomb.id);
+        if (newLinks.length > 0) {
+          addLog(`¡Bomba Ambulante se estabiliza y forma un Glifo!`, 'player', 'fire');
+          for (const lnk of newLinks) {
+            for (const gtPos of lnk.tiles) {
+              const gTile = glyphRes.tiles.get(posKey(gtPos));
+              const occ = unitAt(gtPos, localUnits);
+              if (occ && occ.team === 'enemy' && gTile) {
+                const shieldAbs = Math.min(occ.shield, gTile.damage);
+                const nextHp = Math.max(0, occ.hp - (gTile.damage - shieldAbs));
+                localUnits = localUnits.map((u) =>
+                  u.id === occ.id
+                    ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses) }
+                    : u
+                );
+                flashUnit(occ.id);
+                triggerShake();
+                spawnVfx(gTile.element === 'fire' ? 'explosion' : 'storm', gTile.element, gtPos, gtPos);
+                spawnPopup(gtPos, `GLIFO -${gTile.damage} · -15%`, 'crit');
+                addLog(`${occ.name} queda atrapado en el Glifo (-${gTile.damage} y -15% daño).`, 'player', gTile.element);
+              }
+            }
+          }
+        } else {
+          addLog(`Bomba Ambulante se estabiliza en bomba fija.`, 'player', 'fire');
+        }
+        setUnits(localUnits);
+        await sleep(320);
+        if (battleTokenRef.current !== token) return;
+        const outcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+        if (outcome === 'stage_clear') {
+          sfx.victory();
+          setPhase('stage_clear');
+          return;
+        }
+        if (outcome === 'victory') {
+          applyVictoryRewards(dungeon);
+          setPhase('victory');
+          return;
+        }
+        advanceTurnRef.current();
+        return;
+      }
+
+      // 1b-act-explode. Bomba Ambulante self-detonation in diamond1!
+      if (spell.botExplodeAction) {
+        triggerShake();
+        sfx.fire();
+        spawnVfx('explosion', 'fire', caster.pos, caster.pos);
+        spawnPopup(caster.pos, '¡BOOM!', 'crit');
+        const blastTiles = getAoeTiles(caster.pos, 'diamond1');
+        for (const bt of blastTiles) {
+          const occ = unitAt(bt, localUnits);
+          if (!occ || occ.team !== 'enemy') continue;
+          const calc = computeDamage({
+            baseDamage: spell.baseDamage ?? 72,
+            attacker: caster,
+            defender: occ,
+            element: 'fire',
+            distance: 1,
+          });
+          const shieldAbs = Math.min(occ.shield, calc.amount);
+          const nextHp = Math.max(0, occ.hp - (calc.amount - shieldAbs));
+          localUnits = localUnits.map((u) =>
+            u.id === occ.id ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0 } : u
+          );
+          flashUnit(occ.id);
+          spawnPopup(occ.pos, `-${calc.amount}${calc.isCrit ? '!' : ''}`, 'crit');
+          addLog(`¡Bomba Ambulante explota sobre ${occ.name} (-${calc.amount})!`, 'player', 'fire');
+        }
+        // Grant Tymador +10% max HP shield when their walking bomb detonates
+        const owner = localUnits.find((u) => u.id === caster.ownerId && u.alive);
+        if (owner) {
+          const shieldGain = Math.max(1, Math.round(owner.maxHp * 0.1));
+          localUnits = localUnits.map((u) =>
+            u.id === owner.id ? { ...u, shield: u.shield + shieldGain } : u
+          );
+          sfx.shield();
+          spawnPopup(owner.pos, `ESCUDO +${shieldGain}`, 'shield');
+          addLog(`${owner.name} gana +${shieldGain} de escudo (10%) por la explosión.`, 'player', 'earth');
+        }
+        // Consume the walking bomb itself
+        localUnits = localUnits.map((u) =>
+          u.id === caster.id ? { ...u, hp: 0, alive: false } : u
+        );
+        const nextOrder = turnOrderRef.current.filter((id) => id !== caster.id);
+        setTurnOrder(nextOrder);
+        setUnits(localUnits);
+        await sleep(360);
+        if (battleTokenRef.current !== token) return;
+        const outcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+        if (outcome === 'stage_clear') {
+          sfx.victory();
+          setPhase('stage_clear');
+          return;
+        }
+        if (outcome === 'victory') {
+          applyVictoryRewards(dungeon);
+          setPhase('victory');
+          return;
+        }
+        advanceTurnRef.current();
+        return;
+      }
+
+      // 1b-act. Bomba Ambulante linear Push (works on enemies, player hero, AND bombs!)
+      if (spell.botPush || spell.botPull) {
+        const distArg = spell.botPush ? spell.botPush : -(spell.botPull ?? 2);
+        const isPush = distArg > 0;
+        triggerAttackAnim(caster.id);
+        if (isPush) sfx.air();
+        else sfx.water();
+        spawnVfx(isPush ? 'wind' : 'frost', spell.element, caster.pos, clickedPos);
+
+        const hitBomb = bombAt(clickedPos, bombsRef.current);
+        const hitUnit = unitAt(clickedPos, localUnits);
+
+        if (hitBomb) {
+          const res = resolveBombPushPull(
+            caster.pos,
+            hitBomb,
+            distArg,
+            localUnits,
+            stage.obstacles,
+            bombsRef.current
+          );
+          const updatedBombs = bombsRef.current.map((b) =>
+            b.id === hitBomb.id ? { ...b, pos: res.finalPos } : b
+          );
+          setBombs(updatedBombs);
+          spawnPopup(res.finalPos, isPush ? 'EMPUJE' : 'ATRAIGO', 'portal');
+          addLog(`Bomba Ambulante ${isPush ? 'empuja' : 'atrae'} una bomba en línea recta.`, 'player', spell.element);
+
+          // Check newly created/shifted glyphs and damage any enemy caught inside!
+          const ownerAtk = localUnits.find((u) => u.archetype === 'rogue' && u.alive)?.atk ?? 10;
+          const gRes = computeBombGlyphs(updatedBombs, stage.obstacles, ownerAtk);
+          for (const lnk of gRes.links) {
+            if (lnk.from.id !== hitBomb.id && lnk.to.id !== hitBomb.id) continue;
+            for (const gtPos of lnk.tiles) {
+              const gTile = gRes.tiles.get(posKey(gtPos));
+              const occ = unitAt(gtPos, localUnits);
+              if (occ && occ.team === 'enemy' && gTile) {
+                const shieldAbs = Math.min(occ.shield, gTile.damage);
+                const nextHp = Math.max(0, occ.hp - (gTile.damage - shieldAbs));
+                localUnits = localUnits.map((u) =>
+                  u.id === occ.id
+                    ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses) }
+                    : u
+                );
+                flashUnit(occ.id);
+                triggerShake();
+                spawnVfx(gTile.element === 'fire' ? 'explosion' : 'storm', gTile.element, gtPos, gtPos);
+                spawnPopup(gtPos, `GLIFO -${gTile.damage} · -15%`, 'crit');
+                addLog(`${occ.name} queda atrapado en el Glifo (-${gTile.damage} y -15% daño).`, 'player', gTile.element);
+              }
+            }
+          }
+          setUnits(localUnits);
+        } else if (hitUnit && hitUnit.id !== caster.id) {
+          const res = resolvePushPull(
+            caster.pos,
+            hitUnit,
+            distArg,
+            localUnits,
+            stage.obstacles,
+            bombsRef.current,
+            spartanWallsRef.current
+          );
+          localUnits = localUnits.map((u) =>
+            u.id === hitUnit.id ? { ...u, pos: res.finalPos } : u
+          );
+          if (res.hitWall) {
+            const brokenWall = res.hitWall;
+            const nextWalls = spartanWallsRef.current.filter((w) => w.id !== brokenWall.id);
+            spartanWallsRef.current = nextWalls;
+            setSpartanWalls(nextWalls);
+            localUnits = localUnits.map((u) =>
+              u.id === brokenWall.ownerId
+                ? { ...u, bonusLeapCharges: (u.bonusLeapCharges ?? 0) + 1 }
+                : u
+            );
+            sfx.earth();
+            triggerShake();
+            spawnVfx('quake', 'earth', brokenWall.pos, brokenWall.pos);
+            spawnPopup(brokenWall.pos, '¡MURO ROTO!', 'crit');
+            addLog(`¡${hitUnit.name} destruye un Muro Espartano! Leonidas gana Salto de Falange.`, 'player', 'earth');
+          }
+          spawnPopup(res.finalPos, isPush ? 'EMPUJE' : 'ATRAIGO', 'portal');
+          addLog(
+            `Bomba Ambulante ${isPush ? 'empuja' : 'atrae'} a ${hitUnit.name} en línea recta.`,
+            'player',
+            spell.element
+          );
+
+          // Enemies dragged/pushed across Tymador Glyph Walls take glyph damage!
+          if (hitUnit.team === 'enemy' && res.path.length > 0 && bombsRef.current.length >= 2) {
+            const ownerAtk = localUnits.find((u) => u.archetype === 'rogue' && u.alive)?.atk ?? 10;
+            const gTiles = computeBombGlyphs(bombsRef.current, stage.obstacles, ownerAtk).tiles;
+            for (const stepped of res.path) {
+              const gTile = gTiles.get(posKey(stepped));
+              if (!gTile) continue;
+              const curT = localUnits.find((u) => u.id === hitUnit.id);
+              if (!curT || !curT.alive) break;
+              const shieldAbs = Math.min(curT.shield, gTile.damage);
+              const nextHp = Math.max(0, curT.hp - (gTile.damage - shieldAbs));
+              localUnits = localUnits.map((u) =>
+                u.id === hitUnit.id
+                  ? { ...u, hp: nextHp, shield: curT.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses) }
+                  : u
+              );
+              flashUnit(hitUnit.id);
+              triggerShake();
+              spawnVfx(gTile.element === 'fire' ? 'explosion' : 'storm', gTile.element, stepped, stepped);
+              spawnPopup(stepped, `GLIFO -${gTile.damage} · -15%`, 'crit');
+              addLog(`${curT.name} cruza un Glifo (${gTile.isDiagonal ? 'diagonal' : 'recto'}) (-${gTile.damage} y -15% daño).`, 'player', gTile.element);
+            }
+          }
+
+          if (res.collisions > 0 && isPush && hitUnit.team === 'enemy') {
+            const curM = localUnits.find((u) => u.id === hitUnit.id);
+            if (curM && curM.alive) {
+              const ownerPush = localUnits.find((u) => u.id === caster.ownerId)?.pushDmg ?? 0;
+              const colDmg = res.collisions * 18 + ownerPush;
+              const cHp = Math.max(0, curM.hp - colDmg);
+              localUnits = localUnits.map((u) =>
+                u.id === hitUnit.id ? { ...u, hp: cHp, alive: cHp > 0 } : u
+              );
+              triggerShake();
+              spawnPopup(res.finalPos, `CHOQUE -${colDmg}`, 'collision');
+            }
+          }
+          setUnits(localUnits);
+        }
+
+        await sleep(320);
+        if (battleTokenRef.current !== token) return;
+        const outcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+        if (outcome === 'stage_clear') {
+          sfx.victory();
+          setPhase('stage_clear');
+          return;
+        }
+        if (outcome === 'victory') {
+          applyVictoryRewards(dungeon);
+          setPhase('victory');
+          return;
+        }
+        setPhase('player_turn');
+        return;
+      }
+
+      // 1c. Tymador Chain Detonation!
+      if (spell.detonateAction) {
+        const startBomb = bombAt(clickedPos, bombsRef.current);
+        if (!startBomb) {
+          setPhase('player_turn');
+          return;
+        }
+        triggerAttackAnim(caster.id);
+        const allBombs = [...bombsRef.current];
+        const links = computeBombGlyphs(allBombs, stage.obstacles, caster.atk).links;
+
+        // BFS to find all bombs connected in straight/diagonal glyph chain
+        const chainIds = new Set<string>([startBomb.id]);
+        const queue: Bomb[] = [startBomb];
+        while (queue.length > 0) {
+          const cur = queue.shift()!;
+          for (const lnk of links) {
+            if (lnk.from.id === cur.id && !chainIds.has(lnk.to.id)) {
+              chainIds.add(lnk.to.id);
+              queue.push(lnk.to);
+            } else if (lnk.to.id === cur.id && !chainIds.has(lnk.from.id)) {
+              chainIds.add(lnk.from.id);
+              queue.push(lnk.from);
+            }
+          }
+        }
+
+        const detonatedBombs = allBombs.filter((b) => chainIds.has(b.id));
+        const remainingBombs = allBombs.filter((b) => !chainIds.has(b.id));
+        setBombs(remainingBombs);
+
+        const chainMult = 1 + Math.max(0, detonatedBombs.length - 1) * 0.25;
+        sfx.fire();
+        triggerShake();
+
+        for (const bm of detonatedBombs) {
+          spawnVfx(bm.element === 'fire' ? 'explosion' : 'storm', bm.element, bm.pos, bm.pos);
+          spawnPopup(bm.pos, detonatedBombs.length > 1 ? `¡CADENA x${chainMult.toFixed(2)}!` : '¡BOOM!', 'crit');
+          const blastTiles = getAoeTiles(bm.pos, 'diamond1');
+          for (const bt of blastTiles) {
+            const occ = unitAt(bt, localUnits);
+            if (!occ || occ.team !== 'enemy') continue;
+            const chargeMult = 1 + (bm.charge ?? 0) * 0.75 + (bm.bonusDmgPct ?? 0);
+            const calc = computeDamage({
+              baseDamage: spell.baseDamage ?? 48,
+              attacker: localUnits.find((u) => u.id === caster.id)!,
+              defender: occ,
+              element: bm.element,
+              distance: 1,
+              portalMultiplier: chainMult * chargeMult,
+            });
+            const shieldAbs = Math.min(occ.shield, calc.amount);
+            const nextHp = Math.max(0, occ.hp - (calc.amount - shieldAbs));
+            localUnits = localUnits.map((u) =>
+              u.id === occ.id ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0 } : u
+            );
+            flashUnit(occ.id);
+            spawnPopup(occ.pos, `-${calc.amount}${calc.isCrit ? '!' : ''}`, 'crit');
+            addLog(`Detonación en ${occ.name} (-${calc.amount}${detonatedBombs.length > 1 ? `, cadena de ${detonatedBombs.length}` : ''}).`, 'player', bm.element);
+          }
+        }
+
+        // Grant +10% of max HP as shield for each detonated bomb
+        const casterNow = localUnits.find((u) => u.id === caster.id);
+        if (casterNow && casterNow.alive && detonatedBombs.length > 0) {
+          const shieldPct = detonatedBombs.length * 0.1;
+          const shieldGain = Math.max(1, Math.round(casterNow.maxHp * shieldPct));
+          localUnits = localUnits.map((u) =>
+            u.id === caster.id ? { ...u, shield: u.shield + shieldGain } : u
+          );
+          sfx.shield();
+          spawnPopup(casterNow.pos, `ESCUDO +${shieldGain}`, 'shield');
+          addLog(
+            `${casterNow.name} gana +${shieldGain} de escudo (${Math.round(shieldPct * 100)}% por ${detonatedBombs.length} ${detonatedBombs.length === 1 ? 'bomba' : 'bombas'}).`,
+            'player',
+            'earth'
+          );
+        }
+
+        setUnits(localUnits);
+        await sleep(340);
+        if (battleTokenRef.current !== token) return;
+        const outcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+        if (outcome === 'stage_clear') {
+          sfx.victory();
+          setPhase('stage_clear');
+          return;
+        }
+        if (outcome === 'victory') {
+          applyVictoryRewards(dungeon);
+          setPhase('victory');
+          return;
+        }
+        setPhase('player_turn');
+        return;
+      }
+
+      // 2. Check Portal Redirection for eligible spells!
+      let finalPos = clickedPos;
+      let portalMult = 1;
+      let usedPortal = false;
+      let via: GridPos[] | undefined;
+
+      if (spell.canUsePortal && localPortals.length >= 2) {
+        const redir = resolvePortalTarget(
+          caster.pos,
+          clickedPos,
+          localPortals,
+          localUnits,
+          stage.obstacles,
+          spell.requiresLos
+        );
+        if (redir.usedPortal && redir.entryPortal && redir.exitPortal) {
+          usedPortal = true;
+          finalPos = redir.targetPos;
+          portalMult = redir.damageMultiplier;
+          via = redir.chain.map((pt) => pt.pos);
+          sfx.portalWarp();
+          spawnVfx('portal_burst', 'air', redir.entryPortal.pos, redir.entryPortal.pos);
+          spawnVfx('portal_burst', 'air', redir.exitPortal.pos, redir.exitPortal.pos);
+          spawnPopup(redir.exitPortal.pos, `PORTAL x${portalMult.toFixed(2)}`, 'portal');
+        }
+      }
+
+      // 3. Self damage (Kael's Martyr)
+      if (spell.selfDamagePercent) {
+        const selfDmg = Math.max(10, Math.round(caster.hp * spell.selfDamagePercent));
+        localUnits = localUnits.map((u) =>
+          u.id === caster.id ? { ...u, hp: Math.max(1, u.hp - selfDmg) } : u
+        );
+        spawnPopup(caster.pos, `-${selfDmg}`, 'damage');
+      }
+
+      // 3b. Colt's Ojo de Halcón buff (+3 range, +15% dmg, no LoS for 2 turns)
+      if (spell.eagleEyeBuff) {
+        localUnits = localUnits.map((u) =>
+          u.id === caster.id ? { ...u, eagleEyeTurns: spell.eagleEyeBuff } : u
+        );
+        setUnits(localUnits);
+        sfx.shield();
+        spawnVfx('shield', 'fire', caster.pos, caster.pos);
+        spawnPopup(caster.pos, `OJO DE HALCÓN (${spell.eagleEyeBuff}t)`, 'portal');
+        addLog(
+          `${caster.name} activa Ojo de Halcón: +3 alcance, +15% daño y sin línea de visión (${spell.eagleEyeBuff} turnos).`,
+          'player',
+          'fire'
+        );
+        await sleep(280);
+        setPhase('player_turn');
+        return;
+      }
+
+      // 4. Shield gain for caster (flat or % of max HP) + optional cardinal knockback (Leonidas's Guardia de Escudo)
+      if (spell.shieldGain || spell.shieldSelfPercent) {
+        const gain = spell.shieldSelfPercent
+          ? Math.max(1, Math.round(caster.maxHp * spell.shieldSelfPercent))
+          : (spell.shieldGain ?? 0);
+        localUnits = localUnits.map((u) =>
+          u.id === caster.id ? { ...u, shield: u.shield + gain } : u
+        );
+        sfx.shield();
+        spawnVfx('shield', 'water', caster.pos, caster.pos);
+        spawnPopup(caster.pos, `+${gain} Escudo`, 'shield');
+        if (spell.shieldSelfPercent) {
+          addLog(
+            `${caster.name} gana +${gain} de escudo (${Math.round(spell.shieldSelfPercent * 100)}% de su vida máxima).`,
+            'player',
+            'earth'
+          );
+        }
+      }
+
+      if (spell.selfKnockback && spell.selfKnockback > 0) {
+        const pushDist = spell.selfKnockback;
+        let localWalls = [...spartanWallsRef.current];
+        let wallsChanged = false;
+        const freshC = localUnits.find((u) => u.id === caster.id)!;
+        const adjDirs = neighbors4(freshC.pos);
+        for (const adjPos of adjDirs) {
+          const adjEnemy = unitAt(adjPos, localUnits);
+          if (!adjEnemy || adjEnemy.team === caster.team) continue;
+          const res = resolvePushPull(
+            freshC.pos,
+            adjEnemy,
+            pushDist,
+            localUnits,
+            stage.obstacles,
+            bombsRef.current,
+            localWalls
+          );
+          localUnits = localUnits.map((u) =>
+            u.id === adjEnemy.id ? { ...u, pos: res.finalPos } : u
+          );
+          spawnPopup(res.finalPos, `EMPUJE ${pushDist}`, 'portal');
+          if (res.hitWall) {
+            const brokenWall = res.hitWall;
+            localWalls = localWalls.filter((w) => w.id !== brokenWall.id);
+            wallsChanged = true;
+            const colDmg = Math.max(1, 20 + (freshC.pushDmg ?? 0));
+            const curM = localUnits.find((u) => u.id === adjEnemy.id);
+            if (curM && curM.alive) {
+              const sAbs = Math.min(curM.shield, colDmg);
+              const nHp = Math.max(0, curM.hp - (colDmg - sAbs));
+              localUnits = localUnits.map((u) =>
+                u.id === adjEnemy.id ? { ...u, hp: nHp, shield: curM.shield - sAbs, alive: nHp > 0 } : u
+              );
+              sfx.earth();
+              triggerShake();
+              spawnVfx('quake', 'earth', brokenWall.pos, brokenWall.pos);
+              spawnPopup(brokenWall.pos, `MURO -${colDmg}`, 'crit');
+            }
+            localUnits = localUnits.map((u) =>
+              u.id === brokenWall.ownerId ? { ...u, bonusLeapCharges: (u.bonusLeapCharges ?? 0) + 1 } : u
+            );
+          } else if (res.collisions > 0) {
+            const colDmg = Math.max(1, res.collisions * 14 + (freshC.pushDmg ?? 0));
+            const curM = localUnits.find((u) => u.id === adjEnemy.id);
+            if (curM && curM.alive) {
+              const sAbs = Math.min(curM.shield, colDmg);
+              const nHp = Math.max(0, curM.hp - (colDmg - sAbs));
+              localUnits = localUnits.map((u) =>
+                u.id === adjEnemy.id ? { ...u, hp: nHp, shield: curM.shield - sAbs, alive: nHp > 0 } : u
+              );
+              triggerShake();
+              spawnPopup(res.finalPos, `CHOQUE -${colDmg}`, 'collision');
+            }
+          }
+          addLog(`${caster.name} empuja a ${adjEnemy.name} ${pushDist} casillas con su escudo.`, 'player', 'earth');
+        }
+        if (wallsChanged) {
+          spartanWallsRef.current = localWalls;
+          setSpartanWalls(localWalls);
+        }
+        setUnits(localUnits);
+        await sleep(300);
+        if (battleTokenRef.current !== token) return;
+        const outcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+        if (outcome === 'stage_clear') {
+          sfx.victory();
+          setPhase('stage_clear');
+          return;
+        }
+        if (outcome === 'victory') {
+          applyVictoryRewards(dungeon);
+          setPhase('victory');
+          return;
+        }
+        setPhase('player_turn');
+        return;
+      }
+
+      // 4b. Infinite-range swap with bomb (Tymador's Cambio de Bomba: +1 turn growth & +25% bonus dmg!)
+      if (spell.swapWithBomb) {
+        const targetBomb = bombAt(clickedPos, bombsRef.current);
+        if (targetBomb) {
+          const oldCaster = { ...caster.pos };
+          const oldBomb = { ...targetBomb.pos };
+          const nextCharge = Math.min(4, (targetBomb.charge ?? 0) + 1);
+          const nextBonus = (targetBomb.bonusDmgPct ?? 0) + 0.25;
+          const nextBombs = bombsRef.current.map((b) =>
+            b.id === targetBomb.id
+              ? { ...b, pos: oldCaster, charge: nextCharge, bonusDmgPct: nextBonus }
+              : b
+          );
+          setBombs(nextBombs);
+          localUnits = localUnits.map((u) =>
+            u.id === caster.id ? { ...u, pos: oldBomb } : u
+          );
+          sfx.portalWarp();
+          spawnVfx('portal_burst', 'water', oldCaster, oldCaster);
+          spawnVfx('portal_burst', 'fire', oldBomb, oldBomb);
+          spawnPopup(oldCaster, `CRECE +25%`, 'portal');
+          addLog(
+            `${caster.name} intercambia lugar con su bomba: crece 1 turno (+${nextCharge * 75 + Math.round(nextBonus * 100)}% daño total).`,
+            'player',
+            'water'
+          );
+
+          const glyphRes = computeBombGlyphs(nextBombs, stage.obstacles, caster.atk);
+          const newLinks = glyphRes.links.filter((l) => l.from.id === targetBomb.id || l.to.id === targetBomb.id);
+          for (const lnk of newLinks) {
+            for (const gtPos of lnk.tiles) {
+              const gTile = glyphRes.tiles.get(posKey(gtPos));
+              const occ = unitAt(gtPos, localUnits);
+              if (occ && occ.team === 'enemy' && gTile) {
+                const shieldAbs = Math.min(occ.shield, gTile.damage);
+                const nextHp = Math.max(0, occ.hp - (gTile.damage - shieldAbs));
+                localUnits = localUnits.map((u) =>
+                  u.id === occ.id
+                    ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses) }
+                    : u
+                );
+                flashUnit(occ.id);
+                triggerShake();
+                spawnVfx(gTile.element === 'fire' ? 'explosion' : 'storm', gTile.element, gtPos, gtPos);
+                spawnPopup(gtPos, `GLIFO -${gTile.damage} · -15%`, 'crit');
+                addLog(`${occ.name} queda atrapado en el Glifo (-${gTile.damage} y -15% daño).`, 'player', gTile.element);
+              }
+            }
+          }
+          setUnits(localUnits);
+          await sleep(300);
+          setPhase('player_turn');
+          return;
+        }
+      }
+
+      // 5. Swap positions (Kael's Transposition)
+      if (spell.swap) {
+        const target = unitAt(clickedPos, localUnits);
+        if (target && target.id !== caster.id) {
+          const oldCaster = { ...caster.pos };
+          const oldTarget = { ...target.pos };
+          localUnits = localUnits.map((u) => {
+            if (u.id === caster.id) return { ...u, pos: oldTarget };
+            if (u.id === target.id) return { ...u, pos: oldCaster };
+            return u;
+          });
+          setUnits(localUnits);
+          sfx.portalWarp();
+          spawnVfx('portal_burst', 'air', oldCaster, oldCaster);
+          spawnVfx('portal_burst', 'air', oldTarget, oldTarget);
+          spawnPopup(oldTarget, '¡Cambio!', 'portal');
+          addLog(`${caster.name} intercambia posición con ${target.name}.`, 'player', spell.element);
+          await sleep(280);
+          setPhase('player_turn');
+          return;
+        }
+      }
+
+      // 6. Teleport + AoE Heal/Burn (Lira's Salto de Éter, Leonidas's Salto Espartano & Salto de Falange)
+      if (spell.teleport) {
+        const oldPos = { ...caster.pos };
+        sfx.portalWarp();
+        spawnVfx('portal_burst', spell.element, oldPos, oldPos);
+        localUnits = localUnits.map((u) =>
+          u.id === caster.id
+            ? {
+                ...u,
+                pos: { ...finalPos },
+                bonusLeapCharges: spell.spartanBonusLeap
+                  ? Math.max(0, (u.bonusLeapCharges ?? 1) - 1)
+                  : u.bonusLeapCharges,
+              }
+            : u
+        );
+        setUnits(localUnits);
+        spawnVfx('portal_burst', spell.element, finalPos, finalPos);
+        await sleep(180);
+
+        if (spell.healSelfPercent) {
+          const selfCaster = localUnits.find((u) => u.id === caster.id);
+          if (selfCaster && selfCaster.alive) {
+            const healAmt = Math.max(1, Math.round(selfCaster.maxHp * spell.healSelfPercent));
+            const nextHp = Math.min(selfCaster.maxHp, selfCaster.hp + healAmt);
+            const actualHeal = nextHp - selfCaster.hp;
+            localUnits = localUnits.map((u) =>
+              u.id === caster.id ? { ...u, hp: nextHp } : u
+            );
+            spawnVfx('heal', 'water', finalPos, finalPos);
+            spawnPopup(finalPos, `+${actualHeal > 0 ? actualHeal : healAmt}`, 'heal');
+            sfx.heal();
+            addLog(`${caster.name} se cura +${healAmt} PV (${Math.round(spell.healSelfPercent * 100)}%) con ${spell.name}.`, 'player', 'water');
+          }
+        } else {
+          const adj = neighbors4(finalPos);
+          for (const p of adj) {
+            const occ = unitAt(p, localUnits);
+            if (!occ) continue;
+            if (occ.team === 'player' && spell.baseHeal) {
+              const nextHp = Math.min(occ.maxHp, occ.hp + spell.baseHeal);
+              localUnits = localUnits.map((u) => (u.id === occ.id ? { ...u, hp: nextHp } : u));
+              spawnVfx('heal', 'water', p, p);
+              spawnPopup(p, `+${spell.baseHeal}`, 'heal');
+              sfx.heal();
+            } else if (occ.team === 'enemy' && spell.baseDamage) {
+              const res = computeDamage({
+                baseDamage: spell.baseDamage,
+                attacker: localUnits.find((u) => u.id === caster.id)!,
+                defender: occ,
+                element: spell.element,
+                distance: 1,
+              });
+              const shieldAbs = Math.min(occ.shield, res.amount);
+              const nextHp = Math.max(0, occ.hp - (res.amount - shieldAbs));
+              localUnits = localUnits.map((u) =>
+                u.id === occ.id ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0 } : u
+              );
+              flashUnit(occ.id);
+              spawnVfx('explosion', 'fire', finalPos, p);
+              spawnPopup(p, `-${res.amount}`, res.isCrit ? 'crit' : 'damage');
+            }
+          }
+        }
+        setUnits(localUnits);
+        if (!spell.healSelfPercent) addLog(`${caster.name} salta con ${spell.name}.`, 'player', spell.element);
+        await sleep(320);
+
+        const outcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+        if (outcome === 'stage_clear') {
+          sfx.victory();
+          setPhase('stage_clear');
+          return;
+        }
+        if (outcome === 'victory') {
+          applyVictoryRewards(dungeon);
+          setPhase('victory');
+          return;
+        }
+        setPhase('player_turn');
+        return;
+      }
+
+      // 7. Play spell VFX + Sound + Caster Lunge
+      triggerAttackAnim(caster.id);
+      if (spell.id.includes('tiro_') || spell.id.includes('bala_') || spell.id.includes('duelo_')) {
+        sfx.gunshot(timingOutcome?.zone ?? 'miss');
+        spawnVfx('bullet', spell.element, caster.pos, finalPos, via);
+        if (timingOutcome?.zone === 'yellow') triggerShake();
+      } else if (spell.id.includes('flecha') || spell.id.includes('disparo')) {
+        sfx.arrow();
+        spawnVfx('arrow', spell.element, caster.pos, finalPos, via);
+      } else if (spell.id.includes('tormenta')) {
+        sfx.air();
+        spawnVfx('storm', spell.element, caster.pos, finalPos, via);
+      } else if (spell.id.includes('rayo')) {
+        if (spell.element === 'water') sfx.water();
+        else sfx.air();
+        spawnVfx('lightning', spell.element, caster.pos, finalPos, via);
+      } else if (usedPortal) {
+        if (spell.element === 'water') sfx.water();
+        else sfx.air();
+        spawnVfx('lightning', spell.element, caster.pos, finalPos, via);
+      } else if (spell.id.includes('asalto') || spell.id.includes('espada') || spell.id.includes('castigo')) {
+        sfx.slash();
+        spawnVfx('slash', spell.element, caster.pos, finalPos);
+      } else if (spell.element === 'fire') {
+        sfx.fire();
+        spawnVfx('explosion', 'fire', caster.pos, finalPos, via);
+      } else if (spell.element === 'water') {
+        sfx.water();
+        spawnVfx('frost', 'water', caster.pos, finalPos, via);
+      } else if (spell.element === 'earth') {
+        sfx.earth();
+        spawnVfx('quake', 'earth', caster.pos, finalPos, via);
+      } else {
+        sfx.air();
+        spawnVfx('wind', 'air', caster.pos, finalPos, via);
+      }
+
+      await sleep(170);
+      if (battleTokenRef.current !== token) return;
+
+      // 8. Resolve damage, lifesteal, status effects, and push/pull across AoE tiles (or 3-tile Spartan wavePush)
+      const freshCaster = localUnits.find((u) => u.id === caster.id)!;
+      const waveEntries = spell.wavePush
+        ? getWavePushTiles(freshCaster.pos, finalPos)
+        : getAoeTiles(finalPos, spell.aoe).map((pos) => ({ pos, push: spell.pushDistance ?? 0 }));
+      let totalLifesteal = 0;
+
+      let hitAnyEnemy = false;
+      let movedAnyBomb = false;
+      let wallsChanged = false;
+      let localBombs = [...bombsRef.current];
+      let localWalls = [...spartanWallsRef.current];
+      const movedBombIds = new Set<string>();
+      const hitUnitIds = new Set<string>();
+
+      for (const entry of waveEntries) {
+        const tile = entry.pos;
+        const effectivePush = spell.wavePush ? entry.push : spell.pushDistance ?? 0;
+
+        if ((spell.pushFromCenter && spell.pushDistance) || (spell.pullDistance && !spell.botPull)) {
+          const hitBomb = bombAt(tile, localBombs);
+          if (hitBomb && !movedBombIds.has(hitBomb.id)) {
+            const isPullBomb = !(spell.pushFromCenter && spell.pushDistance);
+            const origin = isPullBomb ? freshCaster.pos : finalPos;
+            const distArg = isPullBomb ? -(spell.pullDistance ?? 2) : (spell.pushDistance ?? 3);
+            const bRes = resolveBombPushPull(
+              origin,
+              hitBomb,
+              distArg,
+              localUnits,
+              [...stage.obstacles, ...localWalls.map((w) => w.pos)],
+              localBombs
+            );
+            movedBombIds.add(hitBomb.id);
+            localBombs = localBombs.map((b) =>
+              b.id === hitBomb.id ? { ...b, pos: bRes.finalPos } : b
+            );
+            movedAnyBomb = true;
+            if (bRes.path.length > 0) {
+              spawnPopup(bRes.finalPos, isPullBomb ? 'ATRAIGO' : 'EMPUJE', 'portal');
+              addLog(
+                `${caster.name} ${isPullBomb ? 'atrae' : 'patea'} una bomba sin dañarla.`,
+                'player',
+                spell.element
+              );
+            }
+            continue;
+          }
+        }
+
+        const target = unitAt(tile, localUnits);
+        if (!target || target.team === caster.team || hitUnitIds.has(target.id)) continue;
+        hitUnitIds.add(target.id);
+        hitAnyEnemy = true;
+
+        if (spell.baseDamage) {
+          const curStacks = freshCaster.spellStacks?.[spell.id] ?? 0;
+          const scaleMult = spell.infiniteScalePct ? 1 + curStacks * spell.infiniteScalePct : 1;
+          const calc = computeDamage({
+            baseDamage: spell.baseDamage,
+            attacker: freshCaster,
+            defender: target,
+            element: spell.element,
+            distance: manhattan(freshCaster.pos, target.pos),
+            portalMultiplier: portalMult * scaleMult,
+            timingMultiplier: timingOutcome?.multiplier ?? 1,
+            distanceBonus: spell.distanceBonus,
+            missingHpBonus: spell.missingHpBonus,
+          });
+
+          const shieldAbs = Math.min(target.shield, calc.amount);
+          const hpDmg = calc.amount - shieldAbs;
+          const nextHp = Math.max(0, target.hp - hpDmg);
+          const nextShield = target.shield - shieldAbs;
+
+          const nextStatuses = [...target.statuses];
+          if (spell.applyStatus) {
+            const chance = spell.statusChance ?? 1;
+            if (Math.random() < chance) {
+              const idx = nextStatuses.findIndex((s) => s.type === spell.applyStatus!.type);
+              if (idx >= 0) nextStatuses[idx] = { ...spell.applyStatus };
+              else nextStatuses.push({ ...spell.applyStatus });
+              if (spell.applyStatus.type === 'root') {
+                spawnPopup(target.pos, `-${spell.applyStatus.value} PM`, 'status');
+                addLog(`${target.name} pierde ${spell.applyStatus.value} PM (${spell.name}).`, 'player', spell.element);
+              } else if (spell.applyStatus.percentCurrentHp) {
+                spawnPopup(target.pos, `QUEMA ${Math.round(spell.applyStatus.percentCurrentHp * 100)}%`, 'status');
+              }
+            }
+          }
+
+          localUnits = localUnits.map((u) =>
+            u.id === target.id
+              ? { ...u, hp: nextHp, shield: nextShield, alive: nextHp > 0, statuses: nextStatuses }
+              : u
+          );
+
+          flashUnit(target.id);
+          if (calc.isCrit || usedPortal || spell.aoe !== 'single' || spell.wavePush || timingOutcome?.zone === 'yellow' || timingOutcome?.zone === 'green') {
+            triggerShake();
+          }
+
+          const suffix =
+            calc.elementRelation === 'weak'
+              ? ' ▲'
+              : calc.elementRelation === 'resist'
+                ? ' ▼'
+                : '';
+          const timingBadge = timingOutcome && timingOutcome.bonusText ? ` ${timingOutcome.bonusText}` : '';
+          spawnPopup(
+            target.pos,
+            `-${calc.amount}${calc.isCrit ? '!' : ''}${timingBadge}${suffix}`,
+            calc.isCrit || timingOutcome?.zone === 'yellow' ? 'crit' : 'damage'
+          );
+
+          if (spell.lifestealRatio) {
+            totalLifesteal += Math.round(calc.amount * spell.lifestealRatio);
+          }
+
+          if (spell.shieldPercentOnHit && calc.amount > 0) {
+            const portalCount = usedPortal ? (via?.length ?? 2) : 0;
+            const shieldPct =
+              portalCount >= 4 ? 1.0 : portalCount === 3 ? 0.85 : portalCount === 2 ? 0.65 : 0.5;
+            const shieldBonus = Math.max(1, Math.round(calc.amount * shieldPct));
+            const casterNow = localUnits.find((u) => u.id === freshCaster.id);
+            if (casterNow && casterNow.alive) {
+              localUnits = localUnits.map((u) =>
+                u.id === freshCaster.id ? { ...u, shield: u.shield + shieldBonus } : u
+              );
+              sfx.shield();
+              spawnPopup(casterNow.pos, `ESCUDO +${shieldBonus}`, 'shield');
+              addLog(
+                `${casterNow.name} gana +${shieldBonus} de escudo (${Math.round(shieldPct * 100)}%${portalCount >= 2 ? ` · ${portalCount} portales` : ''}).`,
+                'player',
+                'earth'
+              );
+            }
+          }
+
+          addLog(
+            `${caster.name} usa ${spell.name} en ${target.name} (-${calc.amount}${spell.wavePush ? `, empuja ${effectivePush}` : ''}${timingOutcome && timingOutcome.bonusText ? `, ${timingOutcome.label}` : ''}${usedPortal ? `, portal x${portalMult.toFixed(2)}` : ''}${calc.elementRelation === 'weak' ? ', ¡efectivo!' : ''}).`,
+            usedPortal ? 'portal' : 'player',
+            spell.element
+          );
+
+          // Push / Pull physics (with collision & destructible Spartan Wall bonus damage!)
+          const movedTarget = localUnits.find((u) => u.id === target.id);
+          if (movedTarget && movedTarget.alive && (effectivePush > 0 || spell.pullDistance || spell.pullToCenter)) {
+            const origin = spell.pullToCenter || spell.pushFromCenter ? finalPos : freshCaster.pos;
+            const origDx = movedTarget.pos.x - origin.x;
+            const origDy = movedTarget.pos.y - origin.y;
+            const awayX = Math.abs(origDx) >= Math.abs(origDy) ? (origDx === 0 ? 1 : Math.sign(origDx)) : 0;
+            const awayY = Math.abs(origDx) >= Math.abs(origDy) ? 0 : Math.sign(origDy);
+
+            const distArg =
+              effectivePush > 0
+                ? effectivePush
+                : spell.pullDistance
+                  ? -spell.pullDistance
+                  : -1;
+            if (!(spell.pullToCenter && tile.x === finalPos.x && tile.y === finalPos.y)) {
+              const res = resolvePushPull(
+                origin,
+                movedTarget,
+                distArg,
+                localUnits,
+                stage.obstacles,
+                localBombs,
+                localWalls
+              );
+              localUnits = localUnits.map((u) =>
+                u.id === movedTarget.id ? { ...u, pos: res.finalPos } : u
+              );
+
+              // Trigger Tymador Glyph Wall damage on every glyph tile crossed while pushed/pulled!
+              if (movedTarget.team === 'enemy' && res.path.length > 0 && localBombs.length >= 2) {
+                const ownerAtk = localUnits.find((u) => u.archetype === 'rogue' && u.alive)?.atk ?? freshCaster.atk;
+                const gTiles = computeBombGlyphs(localBombs, stage.obstacles, ownerAtk).tiles;
+                for (const stepped of res.path) {
+                  const gTile = gTiles.get(posKey(stepped));
+                  if (!gTile) continue;
+                  const curT = localUnits.find((u) => u.id === movedTarget.id);
+                  if (!curT || !curT.alive) break;
+                  const shieldAbs = Math.min(curT.shield, gTile.damage);
+                  const nextHp = Math.max(0, curT.hp - (gTile.damage - shieldAbs));
+                  localUnits = localUnits.map((u) =>
+                    u.id === movedTarget.id
+                      ? { ...u, hp: nextHp, shield: curT.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses) }
+                      : u
+                  );
+                  triggerShake();
+                  spawnVfx(gTile.element === 'fire' ? 'explosion' : 'storm', gTile.element, stepped, stepped);
+                  spawnPopup(stepped, `GLIFO -${gTile.damage} · -15%`, 'crit');
+                  addLog(`¡${curT.name} atraviesa un Glifo (${gTile.isDiagonal ? 'diagonal' : 'recto'}) (-${gTile.damage} y -15% daño)!`, 'player', gTile.element);
+                }
+              }
+
+              // Collision damage scales by push distance: 1 tile = 15%, 2 tiles = 25%, 3 tiles = 40%, 4+ = 50%
+              const pushTiles = Math.abs(distArg);
+              const colPct =
+                pushTiles === 1 ? 0.15 : pushTiles === 2 ? 0.25 : pushTiles === 3 ? 0.4 : 0.5;
+              const colPctLabel = `${Math.round(colPct * 100)}%`;
+
+              // Spartan Wall shatter collision: destroys wall, deals scaled collision + 25% wall bonus + fixed pushDmg, grants bonus leap!
+              if (res.hitWall) {
+                const brokenWall = res.hitWall;
+                localWalls = localWalls.filter((w) => w.id !== brokenWall.id);
+                wallsChanged = true;
+
+                const curM = localUnits.find((u) => u.id === movedTarget.id);
+                if (curM && curM.alive) {
+                  const baseColDmg = Math.round(calc.amount * colPct);
+                  const wallBonusDmg = Math.round(calc.amount * 0.25);
+                  const pushBonus = freshCaster.pushDmg ?? 0;
+                  const totalWallDmg = Math.max(1, baseColDmg + wallBonusDmg + pushBonus);
+                  const wShieldAbs = Math.min(curM.shield, totalWallDmg);
+                  const wNextHp = Math.max(0, curM.hp - (totalWallDmg - wShieldAbs));
+                  localUnits = localUnits.map((u) =>
+                    u.id === movedTarget.id
+                      ? { ...u, hp: wNextHp, shield: curM.shield - wShieldAbs, alive: wNextHp > 0 }
+                      : u
+                  );
+                  sfx.earth();
+                  triggerShake();
+                  spawnVfx('quake', 'earth', brokenWall.pos, brokenWall.pos);
+                  spawnPopup(brokenWall.pos, `CHOQUE + MURO -${totalWallDmg}`, 'crit');
+                  addLog(
+                    `¡${curM.name} choca contra el Muro Espartano, lo destruye (-${totalWallDmg}: ${colPctLabel} [${baseColDmg}] + 25% muro [${wallBonusDmg}]${pushBonus > 0 ? ` + Empuje [${pushBonus}]` : ''}) y desbloquea Salto de Falange!`,
+                    'player',
+                    'earth'
+                  );
+                  if (spell.shieldOnCollision && totalWallDmg > 0) {
+                    const casterNow = localUnits.find((u) => u.id === freshCaster.id);
+                    if (casterNow && casterNow.alive) {
+                      localUnits = localUnits.map((u) =>
+                        u.id === freshCaster.id ? { ...u, shield: u.shield + totalWallDmg } : u
+                      );
+                      spawnPopup(casterNow.pos, `ESCUDO +${totalWallDmg}`, 'shield');
+                      addLog(`${casterNow.name} gana +${totalWallDmg} de escudo por el daño de colisión.`, 'player', 'earth');
+                    }
+                  }
+                }
+                localUnits = localUnits.map((u) =>
+                  u.id === brokenWall.ownerId
+                    ? { ...u, bonusLeapCharges: (u.bonusLeapCharges ?? 0) + 1 }
+                    : u
+                );
+              } else if (res.collisions > 0 && distArg > 0) {
+                const curM = localUnits.find((u) => u.id === movedTarget.id);
+                const pushBonus = freshCaster.pushDmg ?? 0;
+                const baseColDmg = Math.round(calc.amount * colPct);
+                const colDmg = Math.max(1, baseColDmg + pushBonus);
+                let totalCollisionDealt = 0;
+                if (curM && curM.alive) {
+                  totalCollisionDealt += colDmg;
+                  const cShieldAbs = Math.min(curM.shield, colDmg);
+                  const cHp = Math.max(0, curM.hp - (colDmg - cShieldAbs));
+                  localUnits = localUnits.map((u) =>
+                    u.id === movedTarget.id ? { ...u, hp: cHp, shield: curM.shield - cShieldAbs, alive: cHp > 0 } : u
+                  );
+                  triggerShake();
+                  spawnPopup(res.finalPos, `CHOQUE -${colDmg}`, 'collision');
+                  addLog(
+                    `¡Daño de colisión contra ${curM.name} (-${colDmg}: ${colPctLabel} [${baseColDmg}]${pushBonus > 0 ? ` + Empuje [${pushBonus}]` : ''})!`,
+                    'player',
+                    'air'
+                  );
+                }
+                if (res.collidedUnit && res.collidedUnit.team === 'enemy') {
+                  const otherDmg = Math.round(colDmg * 0.65);
+                  totalCollisionDealt += otherDmg;
+                  const oShieldAbs = Math.min(res.collidedUnit.shield, otherDmg);
+                  const oHp = Math.max(0, res.collidedUnit.hp - (otherDmg - oShieldAbs));
+                  localUnits = localUnits.map((u) =>
+                    u.id === res.collidedUnit!.id ? { ...u, hp: oHp, shield: res.collidedUnit!.shield - oShieldAbs, alive: oHp > 0 } : u
+                  );
+                  spawnPopup(res.collidedUnit.pos, `-${otherDmg}`, 'collision');
+                }
+                if (spell.shieldOnCollision && totalCollisionDealt > 0) {
+                  const casterNow = localUnits.find((u) => u.id === freshCaster.id);
+                  if (casterNow && casterNow.alive) {
+                    localUnits = localUnits.map((u) =>
+                      u.id === freshCaster.id ? { ...u, shield: u.shield + totalCollisionDealt } : u
+                    );
+                    spawnPopup(casterNow.pos, `ESCUDO +${totalCollisionDealt}`, 'shield');
+                    addLog(`${casterNow.name} gana +${totalCollisionDealt} de escudo por el daño de colisión.`, 'player', 'earth');
+                  }
+                }
+              }
+
+              // Spawn destructible Spartan Wall right behind the enemy after pull finishes!
+              if (spell.spawnWallBehind) {
+                const behindPos: GridPos = { x: res.finalPos.x + awayX, y: res.finalPos.y + awayY };
+                if (
+                  inBounds(behindPos) &&
+                  !isObstacle(behindPos, stage.obstacles) &&
+                  !unitAt(behindPos, localUnits) &&
+                  !bombAt(behindPos, localBombs) &&
+                  !wallAt(behindPos, localWalls)
+                ) {
+                  const newWall: SpartanWall = {
+                    id: nextId('wall'),
+                    pos: behindPos,
+                    ownerId: freshCaster.id,
+                    element: 'earth',
+                  };
+                  localWalls = [...localWalls, newWall];
+                  wallsChanged = true;
+                  sfx.earth();
+                  spawnVfx('quake', 'earth', behindPos, behindPos);
+                  spawnPopup(behindPos, '¡MURO!', 'shield');
+                  addLog(`¡Se alza un Muro Espartano detrás de ${movedTarget.name}!`, 'player', 'earth');
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Increment infinite-scaling spell stacks (e.g. Colt's Castigo +50% forever this battle)
+      if (spell.infiniteScalePct && hitAnyEnemy) {
+        const curStacks = freshCaster.spellStacks?.[spell.id] ?? 0;
+        const nextStacks = curStacks + 1;
+        const pctTotal = Math.round(nextStacks * spell.infiniteScalePct * 100);
+        localUnits = localUnits.map((u) =>
+          u.id === freshCaster.id
+            ? { ...u, spellStacks: { ...(u.spellStacks ?? {}), [spell.id]: nextStacks } }
+            : u
+        );
+        spawnPopup(freshCaster.pos, `${spell.name.toUpperCase()} +${pctTotal}%`, 'portal');
+        addLog(
+          `${freshCaster.name} carga ${spell.name}: próximo uso infligirá +${pctTotal}% de daño (∞).`,
+          'player',
+          spell.element
+        );
+      }
+
+      if (wallsChanged) {
+        spartanWallsRef.current = localWalls;
+        setSpartanWalls(localWalls);
+      }
+
+      if (movedAnyBomb) {
+        setBombs(localBombs);
+        // Immediately hurt enemies standing inside any newly formed/shifted glyph!
+        const ownerAtk = localUnits.find((u) => u.archetype === 'rogue' && u.alive)?.atk ?? freshCaster.atk;
+        const gRes = computeBombGlyphs(localBombs, stage.obstacles, ownerAtk);
+        for (const lnk of gRes.links) {
+          if (!movedBombIds.has(lnk.from.id) && !movedBombIds.has(lnk.to.id)) continue;
+          for (const gtPos of lnk.tiles) {
+            const gTile = gRes.tiles.get(posKey(gtPos));
+            const occ = unitAt(gtPos, localUnits);
+            if (occ && occ.team === 'enemy' && gTile) {
+              const shieldAbs = Math.min(occ.shield, gTile.damage);
+              const nextHp = Math.max(0, occ.hp - (gTile.damage - shieldAbs));
+              localUnits = localUnits.map((u) =>
+                u.id === occ.id
+                  ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses) }
+                  : u
+              );
+              flashUnit(occ.id);
+              triggerShake();
+              spawnVfx(gTile.element === 'fire' ? 'explosion' : 'storm', gTile.element, gtPos, gtPos);
+              spawnPopup(gtPos, `GLIFO -${gTile.damage} · -15%`, 'crit');
+              addLog(`${occ.name} queda atrapado en el Glifo (-${gTile.damage} y -15% daño).`, 'player', gTile.element);
+            }
+          }
+        }
+      }
+
+      if (!hitAnyEnemy && !movedAnyBomb && spell.id === 'patada_tactica') {
+        addLog(`${caster.name} lanza ${spell.name} al aire.`, 'player', spell.element);
+      }
+
+      if (totalLifesteal > 0) {
+        const curCaster = localUnits.find((u) => u.id === caster.id);
+        if (curCaster) {
+          const healed = Math.min(curCaster.maxHp - curCaster.hp, totalLifesteal);
+          if (healed > 0) {
+            localUnits = localUnits.map((u) =>
+              u.id === caster.id ? { ...u, hp: u.hp + healed } : u
+            );
+            sfx.heal();
+            spawnPopup(caster.pos, `+${healed} PV`, 'heal');
+          }
+        }
+      }
+
+      setUnits(localUnits);
+      await sleep(280);
+      if (battleTokenRef.current !== token) return;
+
+      const outcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+      if (outcome === 'stage_clear') {
+        sfx.victory();
+        setPhase('stage_clear');
+        return;
+      }
+      if (outcome === 'victory') {
+        applyVictoryRewards(dungeon);
+        setPhase('victory');
+        return;
+      }
+      if (outcome === 'defeat') {
+        sfx.defeat();
+        setPhase('defeat');
+        return;
+      }
+
+      setPhase('player_turn');
+    },
+    [addLog, applyVictoryRewards, checkBattleOutcome, dungeon, flashUnit, spawnPopup, spawnVfx, stage.obstacles, stageIdx, triggerAttackAnim, triggerShake]
+  );
+
+  const lockTimingShot = useCallback(() => {
+    const current = timingShotRef.current;
+    if (!current || current.locked) return;
+    const lockedValue = timingValueRef.current;
+    const result = evaluateTimingShot(lockedValue);
+    const caster = unitsRef.current.find((u) => u.id === current.casterId && u.alive);
+    if (!caster) {
+      setTimingShot(null);
+      return;
+    }
+
+    sfx.click();
+    setTimingShot({
+      ...current,
+      locked: true,
+      lockedValue,
+      lockedZone: result.zone,
+    });
+
+    const token = battleTokenRef.current;
+    setTimeout(() => {
+      if (battleTokenRef.current !== token) return;
+      setTimingShot(null);
+      handleCastSpell(caster, current.spell, current.targetPos, result);
+    }, 420);
+  }, [handleCastSpell]);
+
+  const handleClickTile = useCallback(
+    (pos: GridPos) => {
+      if (timingShotRef.current) {
+        lockTimingShot();
+        return;
+      }
+      if (phase !== 'player_turn' || !activeUnit || activeUnit.team !== 'player') return;
+
+      if (selectedSpell) {
+        const isValid = spellTargets.some((t) => t.x === pos.x && t.y === pos.y);
+        if (isValid) {
+          if (selectedSpell.timingShot) {
+            sfx.selectSpell();
+            setUnits((prev) =>
+              prev.map((u) =>
+                u.id === activeUnit.id
+                  ? {
+                      ...u,
+                      facing: pos.x > u.pos.x ? 'right' : pos.x < u.pos.x ? 'left' : u.facing,
+                    }
+                  : u
+              )
+            );
+            setSelectedSpellId(null);
+            setTimingShot({
+              casterId: activeUnit.id,
+              spell: selectedSpell,
+              targetPos: pos,
+              locked: false,
+              lockedValue: null,
+              lockedZone: null,
+            });
+            return;
+          }
+          handleCastSpell(activeUnit, selectedSpell, pos);
+        } else {
+          setSelectedSpellId(null);
+        }
+        return;
+      }
+
+      const moveInfo = reachableTiles.get(posKey(pos));
+      if (moveInfo) {
+        handleMoveAlongPath(activeUnit.id, moveInfo.path, moveInfo.cost, moveInfo.viaPortal);
+      }
+    },
+    [activeUnit, handleCastSpell, handleMoveAlongPath, lockTimingShot, phase, reachableTiles, selectedSpell, spellTargets]
+  );
+
+  // Keyboard shortcuts during battle: 1-5 spells, Space end turn (or fire duel shot), Escape cancel spell
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (screen !== 'battle') return;
+      if (timingShotRef.current) {
+        if (!timingShotRef.current.locked) {
+          if (e.code === 'Space' || e.key === 'Enter') {
+            e.preventDefault();
+            lockTimingShot();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            setTimingShot(null);
+          }
+        }
+        return;
+      }
+      if (phase !== 'player_turn' || !activeHeroDef || !activeUnit) return;
+      if (e.key === 'Escape') {
+        setSelectedSpellId(null);
+        return;
+      }
+      if (e.code === 'Space') {
+        e.preventDefault();
+        sfx.click();
+        advanceTurn();
+        return;
+      }
+      const num = Number(e.key);
+      if (num >= 1 && num <= 5) {
+        const sp = activeHeroDef.spells[num - 1];
+        if (!sp) return;
+        const cd = activeUnit.cooldowns[sp.id] ?? 0;
+        const hasBeast = unitsRef.current.some(
+          (u) => u.isSummon && u.archetype === 'beast_hound' && u.ownerId === activeUnit.id && u.alive
+        );
+        const isFused = Boolean(activeUnit.beastFormTurns && activeUnit.beastFormTurns > 0);
+        const beastBlocked =
+          (sp.summonBeastAction && isFused) ||
+          ((sp.buffBeastAction || sp.fuseBeastAction) && (!hasBeast || isFused));
+        if (cd > 0 || activeUnit.pa < sp.paCost || beastBlocked) return;
+        sfx.selectSpell();
+        setSelectedSpellId((prev) => (prev === sp.id ? null : sp.id));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeHeroDef, activeUnit, advanceTurn, lockTimingShot, phase, screen]);
+
+  // Workshop handlers
+  const handleTrainHero = (heroId: string, cost: number) => {
+    if (progression.gold < cost) return;
+    sfx.levelUp();
+    setProgression((prev) => {
+      const h = prev.heroes[heroId];
+      return {
+        ...prev,
+        gold: prev.gold - cost,
+        heroes: {
+          ...prev.heroes,
+          [heroId]: { ...h, level: h.level + 1, xp: 0 },
+        },
+      };
+    });
+  };
+
+  const handleResetHeroLevel = (heroId: string) => {
+    const h = progression.heroes[heroId];
+    if (!h || (h.level === 1 && h.xp === 0)) return;
+    sfx.click();
+    setProgression((prev) => {
+      const cur = prev.heroes[heroId];
+      return {
+        ...prev,
+        heroes: {
+          ...prev.heroes,
+          [heroId]: { ...cur, level: 1, xp: 0 },
+        },
+      };
+    });
+  };
+
+  const handleBuyRelic = (relicId: string) => {
+    const relic = RELICS.find((r) => r.id === relicId);
+    if (!relic || progression.gold < relic.cost || progression.ownedRelics.includes(relicId)) return;
+    sfx.heal();
+    setProgression((prev) => ({
+      ...prev,
+      gold: prev.gold - relic.cost,
+      ownedRelics: [...prev.ownedRelics, relicId],
+    }));
+  };
+
+  const handleEquipItem = (heroId: string, slot: EquipmentSlot, itemId: string | null) => {
+    sfx.click();
+    setProgression((prev) => {
+      const heroProg = prev.heroes[heroId];
+      const nextEquipment = { ...heroProg.equipment, [slot]: itemId };
+      return {
+        ...prev,
+        heroes: {
+          ...prev.heroes,
+          [heroId]: {
+            ...heroProg,
+            relicId: nextEquipment.rune ?? nextEquipment.relic ?? null,
+            equipment: nextEquipment,
+          },
+        },
+      };
+    });
+  };
+
+  const toggleMute = () => {
+    setProgression((prev) => ({ ...prev, muted: !prev.muted }));
+  };
+
+  // Compute active Tymador glyph walls count for display
+  const activeGlyphCount = useMemo(() => {
+    if (activeUnit?.archetype !== 'rogue' || bombs.length < 2) return 0;
+    return computeBombGlyphs(bombs, obstacles, activeUnit.atk).links.length;
+  }, [activeUnit, bombs, obstacles]);
+
+  return (
+    <div className="relative min-h-screen w-full flex flex-col overflow-hidden">
+      {/* Full-bleed painted Wakfu/Waven sky backdrop */}
+      <div className="fixed inset-0 -z-10">
+        <img
+          src={GAME_ASSETS.arenaBackdrop}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="w-full h-full object-cover"
+        />
+        <div
+          className={`absolute inset-0 transition-colors duration-500 ${
+            screen === 'battle'
+              ? 'bg-gradient-to-b from-[#0e2d42]/35 via-transparent to-[#0f2334]/55'
+              : 'bg-gradient-to-b from-[#0d273a]/52 via-[#0f2d42]/32 to-[#0b1f2e]/68'
+          }`}
+        />
+      </div>
+
+      {/* Top Bar Contract (3 zones) — hidden on title screen for clean full-viewport splash */}
+      {screen !== 'title' && (
+        <header className="relative z-20 flex items-center justify-between gap-4 md:gap-8 px-4 md:px-6 h-14 bg-[#221812]/90 backdrop-blur-sm border-b-2 border-[#120c09] text-[#fbf4e4]">
+          <button
+            onClick={() => {
+              sfx.click();
+              setTimingShot(null);
+              setActiveWorldEncounter(null);
+              setScreen('title');
+            }}
+            className="font-display text-xl font-bold tracking-tight text-[#ffe8ad] whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Drakoa
+          </button>
+
+          <nav className="flex items-center gap-5 text-sm font-semibold text-[#ede2cc]">
+            <button
+              onClick={() => {
+                sfx.click();
+                setTimingShot(null);
+                setActiveWorldEncounter(null);
+                setScreen('title');
+              }}
+              className="hover:text-[#ffd166] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Personajes
+            </button>
+            <button
+              onClick={() => {
+                sfx.click();
+                setActiveWorldEncounter(null);
+                setScreen('world');
+              }}
+              className={`hover:text-[#ffd166] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                screen === 'world' ? 'text-[#ffd166] underline underline-offset-4' : ''
+              }`}
+            >
+              Mundo 1
+            </button>
+            <button
+              onClick={() => {
+                sfx.click();
+                setScreen('workshop');
+              }}
+              className={`hover:text-[#ffd166] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                screen === 'workshop' ? 'text-[#ffd166] underline underline-offset-4' : ''
+              }`}
+            >
+              Taller · Inventario
+            </button>
+            {screen === 'battle' && (
+              <button
+                onClick={() => {
+                  sfx.click();
+                  setShowLog((v) => !v);
+                }}
+                className="hover:text-[#ffd166] transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+              >
+                <ScrollText className="w-4 h-4" />
+                <span className="hidden sm:inline">Registro</span>
+              </button>
+            )}
+          </nav>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <span className="text-sm font-bold text-[#fde047] flex items-center gap-1.5 tabular-nums whitespace-nowrap">
+              <Coins className="w-4 h-4" />
+              {progression.gold}
+            </span>
+            <button
+              onClick={toggleMute}
+              aria-label={progression.muted ? 'Activar sonido' : 'Silenciar'}
+              className="p-2 rounded-lg hover:bg-white/10 text-[#f3e6cb] cursor-pointer"
+            >
+              {progression.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            </button>
+          </div>
+        </header>
+      )}
+
+      {/* TITLE SCREEN */}
+      {screen === 'title' && (
+        <main className="flex-1 flex flex-col items-center justify-center px-4 py-8 text-center">
+          <div className="max-w-4xl w-full space-y-7 animate-fade-in-scale">
+            <div className="space-y-3">
+              <h1 className="font-display text-5xl sm:text-6xl md:text-7xl font-extrabold text-[#fff8e6] drop-shadow-[0_5px_0_#382112] tracking-tight">
+                Drakoa
+              </h1>
+              <p className="text-base sm:text-lg font-medium text-[#fff4dd] max-w-xl mx-auto drop-shadow-[0_2px_4px_rgba(0,0,0,0.55)]">
+                Combate táctico por turnos con un tymador de bombas, una maga de portales, un pistolero del Oeste y un señor de la bestia que se fusiona en Hombre Bestia.
+              </p>
+            </div>
+
+            {/* 4 Hero Selector Cards (Choose 1 playable champion) */}
+            <div className="space-y-2.5">
+              <p className="text-xs sm:text-sm font-bold text-[#ffe8a8] drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
+                Elige 1 personaje para jugar
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 max-w-5xl mx-auto">
+                {HEROES.map((h) => {
+                  const selected = progression.selectedHeroId === h.id;
+                  return (
+                    <button
+                      key={h.id}
+                      type="button"
+                      onClick={() => {
+                        sfx.selectSpell();
+                        setProgression((prev) => ({ ...prev, selectedHeroId: h.id }));
+                      }}
+                      className={`panel-parchment rounded-2xl p-2 sm:p-2.5 flex flex-col items-center gap-2 transition-transform cursor-pointer ${
+                        selected
+                          ? 'ring-4 ring-[#fde047] -translate-y-1.5 shadow-[0_8px_20px_rgba(253,224,71,0.35)]'
+                          : 'opacity-80 hover:opacity-100 hover:-translate-y-1'
+                      }`}
+                    >
+                      <div className="w-full aspect-square rounded-xl overflow-hidden border-2 border-[#3c2b1f] bg-[#2a1f18]">
+                        <img
+                          src={h.portrait}
+                          alt={h.name}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover object-top"
+                        />
+                      </div>
+                      <div className="text-center pb-0.5">
+                        <div className="font-display font-bold text-sm sm:text-base text-[#2b1d14] leading-tight">
+                          {h.name}
+                        </div>
+                        <div className="text-[11px] font-semibold text-[#6b4f3d] truncate">
+                          {selected ? 'Elegido' : h.title}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Primary CTA */}
+            <div className="flex flex-wrap items-center justify-center gap-4 pt-1">
+              <button
+                onClick={() => {
+                  sfx.selectSpell();
+                  setActiveWorldEncounter(null);
+                  setScreen('world');
+                }}
+                className="btn-tactile px-8 py-3.5 rounded-2xl bg-[#c9382b] text-[#fffaf0] font-display text-xl font-bold border-3 border-[#3b1c0f] shadow-[0_5px_0_#3b1c0f] cursor-pointer"
+              >
+                Entrar a Mundo 1 ({getHeroDef(progression.selectedHeroId).name})
+              </button>
+              <button
+                onClick={() => {
+                  sfx.click();
+                  setScreen('workshop');
+                }}
+                className="btn-tactile px-6 py-3.5 rounded-2xl bg-[#0e8897] text-white font-bold text-base border-3 border-[#14353c] shadow-[0_5px_0_#14353c] cursor-pointer"
+              >
+                Taller e Inventario
+              </button>
+            </div>
+          </div>
+        </main>
+      )}
+
+      {/* OPEN-WORLD MUNDO 1 SCREEN */}
+      {screen === 'world' && (
+        <main className="flex-1 overflow-hidden">
+          <WorldMapView
+            progression={progression}
+            zoneId={worldZoneId}
+            onZoneChange={(nextZone, entryPos) => {
+              setWorldZoneId(nextZone);
+              setWorldPlayerPos(entryPos);
+            }}
+            playerPos={worldPlayerPos}
+            onPlayerPosChange={setWorldPlayerPos}
+            defeatedIds={worldDefeatedIds}
+            respawnAt={worldRespawnAt}
+            nowMs={nowMs}
+            onResetEncounters={() => setWorldRespawnAt({})}
+            onStartEncounter={(enc) => {
+              const curLevel = progressionRef.current.heroes[progressionRef.current.selectedHeroId]?.level ?? 1;
+              if (enc.requiredLevel && curLevel < enc.requiredLevel) return;
+              setActiveWorldEncounter(enc);
+              activeWorldEncounterRef.current = enc;
+              setupBattleStage(enc.dungeonId, enc.stageIdx);
+            }}
+          />
+        </main>
+      )}
+
+      {/* WORKSHOP / PROGRESSION SCREEN */}
+      {screen === 'workshop' && (
+        <main className="flex-1 overflow-y-auto">
+          <WorkshopView
+            progression={progression}
+            onTrainHero={handleTrainHero}
+            onResetHeroLevel={handleResetHeroLevel}
+            onBuyRelic={handleBuyRelic}
+            onEquipItem={handleEquipItem}
+            onOpenMap={() => {
+              sfx.click();
+              setScreen('world');
+            }}
+          />
+        </main>
+      )}
+
+      {/* TACTICAL BATTLE SCREEN */}
+      {screen === 'battle' && (
+        <main className="flex-1 flex flex-col justify-between relative overflow-hidden">
+          {/* Top Battle Strip: Turn Order + Stage Info */}
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 px-3 md:px-5 pt-2">
+            <div className="panel-wood rounded-xl px-3.5 py-1.5 text-[#fbf4e4] flex flex-wrap items-center gap-3">
+              <div>
+                <div className="text-[11px] font-semibold text-[#f3cb78] leading-tight">
+                  {dungeon.name} · {stage.subtitle}
+                </div>
+                <div className="font-display text-sm font-bold leading-tight">
+                  {stage.name} · Turno {round}
+                </div>
+              </div>
+              {activeUnit && (
+                <div className="pl-3 border-l border-white/15 flex items-center gap-3 text-xs sm:text-sm font-extrabold tabular-nums">
+                  <span className="inline-flex items-center gap-1 text-[#60a5fa]">
+                    <Sparkles className="w-4 h-4" />
+                    {activeUnit.pa}/{activeUnit.maxPa} PA
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[#34d399]">
+                    <Footprints className="w-4 h-4" />
+                    {activeUnit.pm}/{activeUnit.maxPm} PM
+                  </span>
+                </div>
+              )}
+              {portals.length > 0 && (() => {
+                const activeCount = getActivePortals(portals, units).length;
+                return (
+                  <div className="pl-3 border-l border-white/15 text-xs font-bold text-[#67e8f9] tabular-nums">
+                    Portales: {activeCount}/{portals.length} activos
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Initiative / Turn Order Portraits */}
+            <div className="flex items-center gap-1.5 overflow-x-auto max-w-full py-0.5">
+              {turnOrder.map((id, idx) => {
+                const u = units.find((unit) => unit.id === id);
+                if (!u || !u.alive) return null;
+                const isAct = idx === turnCursor;
+                const isSpellActive = phase === 'player_turn' && Boolean(selectedSpell);
+                const canTargetFromBar =
+                  isSpellActive && spellTargets.some((t) => t.x === u.pos.x && t.y === u.pos.y);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      if (canTargetFromBar) handleClickTile(u.pos);
+                    }}
+                    onMouseEnter={() => {
+                      if (canTargetFromBar) setHoverPos(u.pos);
+                    }}
+                    onMouseLeave={() => {
+                      if (canTargetFromBar) setHoverPos(null);
+                    }}
+                    title={`${u.name} (${u.hp}/${u.maxHp} PV)${canTargetFromBar ? ' · Clic para lanzar hechizo' : ''}`}
+                    className={`relative w-10 h-10 rounded-xl overflow-hidden border-2 transition-all shrink-0 ${
+                      canTargetFromBar
+                        ? 'ring-2 ring-[#fde047] border-[#fde047] shadow-[0_0_12px_rgba(253,224,71,0.9)] cursor-crosshair scale-105 hover:scale-110'
+                        : isAct
+                          ? 'scale-110 border-[#fde047] shadow-[0_0_12px_rgba(253,224,71,0.75)] cursor-default'
+                          : u.team === 'player'
+                            ? `border-[#34d399]/80 cursor-default ${isSpellActive ? 'opacity-45' : 'opacity-85'}`
+                            : `border-[#f87171]/80 cursor-default ${isSpellActive ? 'opacity-45' : 'opacity-85'}`
+                    } ${u.team === 'player' ? 'bg-[#2a1f18]' : 'bg-[#3b1c17]'}`}
+                  >
+                    {u.portrait ? (
+                      <img
+                        src={u.portrait}
+                        alt={u.name}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover object-top"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <ElementIcon element={u.element} className="w-5 h-5" />
+                      </div>
+                    )}
+                    <div
+                      className="absolute bottom-0 left-0 right-0 h-1"
+                      style={{ backgroundColor: u.team === 'player' ? '#22c55e' : '#ef4444' }}
+                    >
+                      <div
+                        className="h-full bg-black/50 ml-auto"
+                        style={{ width: `${Math.max(0, 100 - (u.hp / u.maxHp) * 100)}%` }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Isometric Arena Center */}
+          <div
+            className="flex-1 min-h-[300px] px-1 md:px-4 flex items-center justify-center"
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setSelectedSpellId(null);
+            }}
+          >
+            <IsometricBoard
+              biome={dungeon.biome}
+              units={units}
+              obstacles={obstacles}
+              portals={portals}
+              bombs={bombs}
+              spartanWalls={spartanWalls}
+              activeUnitId={activeUnitId}
+              selectedSpell={selectedSpell}
+              reachableTiles={reachableTiles}
+              spellTargets={spellTargets}
+              hoverPos={hoverPos}
+              onHoverTile={setHoverPos}
+              onClickTile={handleClickTile}
+              popups={popups}
+              vfxList={vfxList}
+              shaking={shaking}
+              isPlayerTurn={phase === 'player_turn'}
+              timingShot={timingShot}
+              timingValueRef={timingValueRef}
+            />
+            {timingShot && !timingShot.locked && (
+              <div
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  lockTimingShot();
+                }}
+                onTouchStart={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  lockTimingShot();
+                }}
+                className="fixed inset-0 z-30 cursor-crosshair"
+                aria-label="Disparar"
+              />
+            )}
+          </div>
+
+          {/* Compact Combat Log Drawer */}
+          {showLog && (
+            <aside className="fixed right-4 top-16 z-30 w-72 max-h-72 panel-parchment rounded-2xl p-3 flex flex-col">
+              <div className="flex items-center justify-between pb-2 border-b border-[#3c2b1f]/15">
+                <span className="font-display font-bold text-sm text-[#2b1d14]">Registro de Batalla</span>
+                <button onClick={() => setShowLog(false)} className="text-[#5a4131] hover:text-black cursor-pointer">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="overflow-y-auto space-y-1.5 pt-2 text-xs">
+                {combatLog.map((entry) => (
+                  <p
+                    key={entry.id}
+                    className={`leading-snug ${
+                      entry.tone === 'portal'
+                        ? 'text-[#0e7490] font-semibold'
+                        : entry.tone === 'enemy'
+                          ? 'text-[#991b1b]'
+                          : entry.tone === 'player'
+                            ? 'text-[#1e3a2f]'
+                            : 'text-[#4d392b]'
+                    }`}
+                  >
+                    {entry.text}
+                  </p>
+                ))}
+              </div>
+            </aside>
+          )}
+
+          {/* Bottom Tactile Command Dock */}
+          <div className="relative z-20 px-2 md:px-5 pb-2.5">
+            {/* Floating Spell Tooltip (auto-hides after 3 seconds, never blocks board interaction) */}
+            {inspectedSpell && showSpellTooltip && phase === 'player_turn' && (
+              <div className="absolute bottom-full left-0 right-0 mb-2 px-2 md:px-5 flex justify-center pointer-events-none z-30">
+                <div className="panel-wood rounded-xl px-4 py-2 text-[#fbf4e4] max-w-xl w-full flex items-center justify-between gap-4 pointer-events-none">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 text-sm font-bold">
+                      <ElementIcon element={inspectedSpell.element} className="w-4 h-4 shrink-0" />
+                      <span>{inspectedSpell.name}</span>
+                      <span className="text-xs font-semibold text-[#ffd166] tabular-nums">
+                        {inspectedSpell.paCost} PA · Alc. {inspectedSpell.minRange}–{inspectedSpell.maxRange}
+                        {inspectedSpell.linear ? ' · Línea' : ''}
+                        {!inspectedSpell.requiresLos ? ' · Sin LdV' : ''}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#e5d8bf] mt-0.5 leading-snug">{inspectedSpell.description}</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="max-w-[1040px] mx-auto panel-parchment rounded-2xl p-2.5 md:p-3 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+              {/* Active Unit Summary */}
+              {activeUnit ? (
+                <div className="flex items-center gap-3 min-w-[230px] shrink-0">
+                  <div className="w-14 h-14 rounded-xl overflow-hidden border-2 border-[#3c2b1f] bg-[#2a1f18] shrink-0">
+                    {activeUnit.portrait ? (
+                      <img
+                        src={activeUnit.portrait}
+                        alt={activeUnit.name}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover object-top"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <ElementIcon element={activeUnit.element} className="w-8 h-8" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-display font-bold text-base text-[#241710] truncate">
+                        {activeUnit.name}
+                      </span>
+                      <span className="text-xs font-semibold text-[#6e503c] truncate">
+                        {activeUnit.team === 'enemy'
+                          ? 'Turno enemigo'
+                          : activeUnit.isSummon
+                            ? activeUnit.archetype === 'beast_hound'
+                              ? 'Invocación · 2 hab.'
+                              : 'Invocación · 4 PA'
+                            : activeUnit.beastFormTurns && activeUnit.beastFormTurns > 0
+                              ? `Hombre Bestia · ${activeUnit.beastFormTurns}t (+50%)`
+                              : activeUnit.eagleEyeTurns && activeUnit.eagleEyeTurns > 0
+                                ? `Ojo de Halcón · ${activeUnit.eagleEyeTurns}t (+3 Alc)`
+                                : `Niv. ${activeUnit.level}`}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2.5 mt-1 text-xs font-extrabold tabular-nums">
+                      <span className="inline-flex items-center gap-1 text-[#b91c1c]">
+                        <Heart className="w-3.5 h-3.5 fill-current" />
+                        {activeUnit.hp}/{activeUnit.maxHp}
+                      </span>
+                      {activeUnit.shield > 0 && (
+                        <span className="inline-flex items-center gap-0.5 text-[#0369a1]">
+                          <Shield className="w-3.5 h-3.5 fill-current" />
+                          {activeUnit.shield}
+                        </span>
+                      )}
+                      <span className="inline-flex items-center gap-0.5 text-[#1d4ed8]">
+                        <Sparkles className="w-3.5 h-3.5" />
+                        {activeUnit.pa} PA
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 text-[#047857]">
+                        <Footprints className="w-3.5 h-3.5" />
+                        {activeUnit.pm} PM
+                      </span>
+                      {Boolean(activeUnit.pushDmg && activeUnit.pushDmg > 0) && (
+                        <span className="inline-flex items-center gap-0.5 text-[#92400e]" title="Daño por empuje fijo">
+                          Emp. +{activeUnit.pushDmg}
+                        </span>
+                      )}
+                    </div>
+                    {activeGlyphCount > 0 && (
+                      <div className="text-[11px] font-bold text-[#d97706] mt-0.5">
+                        Glifos activos: {activeGlyphCount}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="min-w-[200px]" />
+              )}
+
+              {/* 5 Elemental Spell Buttons in 2 clean rows (never clipped) */}
+              <div className="flex-1 flex items-center justify-center py-0.5">
+                {activeHeroDef && activeUnit?.team === 'player' ? (
+                  <div className="flex flex-col items-center gap-2 w-full max-w-[390px]">
+                    {[activeHeroDef.spells.slice(0, 3), activeHeroDef.spells.slice(3, 6)]
+                      .filter((row) => row.length > 0)
+                      .map((rowSpells, rowIdx) => (
+                      <div key={`spell-row-${rowIdx}`} className="flex items-center justify-center gap-2 w-full">
+                        {rowSpells.map((sp, colIdx) => {
+                          const idx = rowIdx === 0 ? colIdx : colIdx + 3;
+                          const el = ELEMENT_META[sp.element];
+                          const cd = activeUnit.cooldowns[sp.id] ?? 0;
+                          const hasAliveBeast = units.some(
+                            (u) => u.isSummon && u.archetype === 'beast_hound' && u.ownerId === activeUnit.id && u.alive
+                          );
+                          const isFused = Boolean(activeUnit.beastFormTurns && activeUnit.beastFormTurns > 0);
+                          const beastBlocked = Boolean(
+                            (sp.summonBeastAction && isFused) ||
+                              ((sp.buffBeastAction || sp.fuseBeastAction) && (!hasAliveBeast || isFused))
+                          );
+                          const cantAfford = activeUnit.pa < sp.paCost || cd > 0 || beastBlocked || phase !== 'player_turn';
+                          const isSelected = selectedSpellId === sp.id;
+                          const isBonusLeap = Boolean(sp.spartanBonusLeap);
+                          return (
+                            <button
+                              key={sp.id}
+                              disabled={cantAfford}
+                              onMouseEnter={() => setHoveredSpellId(sp.id)}
+                              onMouseLeave={() => setHoveredSpellId(null)}
+                              onClick={() => {
+                                sfx.selectSpell();
+                                setSelectedSpellId((prev) => (prev === sp.id ? null : sp.id));
+                              }}
+                              className={`btn-tactile relative flex flex-col items-center justify-center flex-1 max-w-[122px] min-w-[84px] h-[56px] px-2 rounded-xl border-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
+                                isSelected
+                                  ? 'ring-4 ring-[#fde047] -translate-y-0.5'
+                                  : isBonusLeap
+                                    ? 'ring-2 ring-[#f59e0b] shadow-[0_3px_0_#92400e]'
+                                    : 'shadow-[0_3px_0_#3c2b1f]'
+                              }`}
+                              style={{
+                                backgroundColor: isSelected ? el.color : isBonusLeap ? '#fef3c7' : el.soft,
+                                borderColor: isBonusLeap ? '#b45309' : '#3c2b1f',
+                                color: isSelected ? '#ffffff' : '#261a12',
+                              }}
+                            >
+                              {/* Hotkey + PA cost */}
+                              <div className="absolute top-1 left-1.5 text-[10px] font-extrabold opacity-70 tabular-nums">
+                                {idx + 1}
+                              </div>
+                              <div
+                                className="absolute top-1 right-1.5 text-[10px] font-extrabold tabular-nums"
+                                style={{ color: isSelected ? '#fff' : isBonusLeap ? '#b45309' : '#1d4ed8' }}
+                              >
+                                {cd > 0 ? `E${cd}` : isBonusLeap ? 'GRATIS' : `${sp.paCost}PA`}
+                              </div>
+                              <SpellGlyph spellId={sp.id} element={sp.element} className="w-5 h-5 mt-1" />
+                              <span className="text-[10.5px] font-bold truncate max-w-[96px] leading-tight mt-0.5">
+                                {sp.id === 'salto_falange'
+                                  ? 'Salto*'
+                                  : sp.infiniteScalePct && (activeUnit.spellStacks?.[sp.id] ?? 0) > 0
+                                    ? `${sp.name} +${Math.round((activeUnit.spellStacks?.[sp.id] ?? 0) * sp.infiniteScalePct * 100)}%`
+                                    : sp.name.split(' ')[0] === 'Bala'
+                                      ? sp.name.replace('Bala ', '')
+                                      : sp.name.split(' ')[0]}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-sm font-bold text-[#6e503c] flex items-center gap-2 py-3">
+                    <Swords className="w-4 h-4 text-[#b91c1c]" />
+                    Los dragones están actuando…
+                  </div>
+                )}
+              </div>
+
+              {/* Action Controls */}
+              <div className="flex items-center justify-end gap-2 shrink-0">
+                {selectedSpell && phase === 'player_turn' && (
+                  <button
+                    onClick={() => setSelectedSpellId(null)}
+                    className="btn-tactile px-3 py-3 rounded-xl bg-[#e7d6b5] text-[#3c2b1f] font-bold text-xs border-2 border-[#3c2b1f] shadow-[0_3px_0_#3c2b1f] whitespace-nowrap cursor-pointer"
+                  >
+                    Mover
+                  </button>
+                )}
+                <button
+                  disabled={phase !== 'player_turn' || activeUnit?.team !== 'player'}
+                  onClick={() => {
+                    sfx.click();
+                    advanceTurn();
+                  }}
+                  className="btn-tactile px-5 py-3 rounded-xl bg-[#228b5e] disabled:bg-[#8c8177] text-white font-bold text-sm border-2 border-[#1b3a2b] shadow-[0_3px_0_#1b3a2b] flex items-center gap-1 whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
+                >
+                  Pasar Turno
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* STAGE CLEAR OVERLAY */}
+          {phase === 'stage_clear' && (
+            <div className="fixed inset-0 z-40 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="panel-parchment rounded-3xl p-7 max-w-md w-full text-center space-y-5 animate-fade-in-scale">
+                <h3 className="font-display text-3xl font-bold text-[#1f5c3a]">
+                  ¡Oleada {stageIdx + 1} de {dungeon.stages.length} Superada!
+                </h3>
+                <p className="text-sm text-[#4a3628]">
+                  {stageIdx + 1 === dungeon.stages.length - 1 ? (
+                    <>
+                      Tus héroes recuperan aliento (+42% PV). ¡Prepárate para la oleada final contra{' '}
+                      <strong>{dungeon.bossName}</strong> y sus escoltas!
+                    </>
+                  ) : (
+                    <>
+                      Tus héroes recuperan aliento (+42% PV) y se preparan para la oleada{' '}
+                      <strong>
+                        {stageIdx + 2} de {dungeon.stages.length}
+                      </strong>
+                      .
+                    </>
+                  )}
+                </p>
+                <button
+                  onClick={() => {
+                    sfx.selectSpell();
+                    setupBattleStage(dungeon.id, stageIdx + 1, unitsRef.current);
+                  }}
+                  className="btn-tactile w-full py-3.5 rounded-2xl bg-[#e85d2a] text-white font-display text-lg font-bold border-2 border-[#3c1b0e] shadow-[0_4px_0_#3c1b0e] cursor-pointer"
+                >
+                  Avanzar a la Oleada {stageIdx + 2}/{dungeon.stages.length}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* VICTORY OVERLAY */}
+          {phase === 'victory' && rewardSummary && (
+            <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="panel-parchment rounded-3xl p-7 max-w-md w-full text-center space-y-5 animate-fade-in-scale">
+                <div>
+                  <div className="text-xs font-extrabold text-[#15803d]">
+                    {activeWorldEncounter && !activeWorldEncounter.isDungeon ? '¡Dragón Vencido!' : '¡Mazmorra Completada!'}
+                  </div>
+                  <h3 className="font-display text-3xl font-bold text-[#261a12] mt-1">
+                    {rewardSummary.dungeonName}
+                  </h3>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 text-center">
+                  <div className="p-3 rounded-2xl bg-[#fff8e6] border border-[#3c2b1f]/20">
+                    <div className="font-display text-2xl font-bold text-[#b45309] tabular-nums">
+                      +{rewardSummary.gold}
+                    </div>
+                    <div className="text-xs font-semibold text-[#6b4f3d]">Dracmas de Oro</div>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-[#fff8e6] border border-[#3c2b1f]/20">
+                    <div className="font-display text-2xl font-bold text-[#0e7490] tabular-nums">
+                      +{rewardSummary.xp}
+                    </div>
+                    <div className="text-xs font-semibold text-[#6b4f3d]">XP por Héroe</div>
+                  </div>
+                </div>
+
+                {rewardSummary.relicName && (
+                  <p className="text-sm font-bold text-[#0f766e]">
+                    ¡Nueva Runa desbloqueada: {rewardSummary.relicName}!
+                  </p>
+                )}
+
+                {rewardSummary.drops.length > 0 && (
+                  <div className="space-y-1.5 rounded-2xl bg-[#fff8e6] border border-[#b45309]/30 p-3 text-left">
+                    <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#92400e]">
+                      ¡Botín obtenido!
+                    </div>
+                    {rewardSummary.drops.map((d, idx) => (
+                      <div key={`${d.name}-${idx}`} className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-[#261a12]">{d.name}</span>
+                        <span className="text-[11px] font-semibold text-[#7c3d12]">{d.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {rewardSummary.levelUps.length > 0 && (
+                  <p className="text-sm font-bold text-[#b45309]">
+                    ¡Subida de nivel: {rewardSummary.levelUps.join(', ')}!
+                  </p>
+                )}
+
+                <div className="flex flex-col sm:flex-row gap-3 pt-1">
+                  <button
+                    onClick={() => {
+                      sfx.click();
+                      setActiveWorldEncounter(null);
+                      setScreen('workshop');
+                    }}
+                    className="btn-tactile flex-1 py-3 rounded-xl bg-[#0e8897] text-white font-bold text-sm border-2 border-[#13353c] shadow-[0_3px_0_#13353c] cursor-pointer"
+                  >
+                    Ir al Taller
+                  </button>
+                  <button
+                    onClick={() => {
+                      sfx.click();
+                      setActiveWorldEncounter(null);
+                      setScreen('world');
+                    }}
+                    className="btn-tactile flex-1 py-3 rounded-xl bg-[#e85d2a] text-white font-bold text-sm border-2 border-[#3c1b0e] shadow-[0_3px_0_#3c1b0e] cursor-pointer"
+                  >
+                    Volver a Mundo 1
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* DEFEAT OVERLAY */}
+          {phase === 'defeat' && (
+            <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="panel-parchment rounded-3xl p-7 max-w-md w-full text-center space-y-5 animate-fade-in-scale">
+                <h3 className="font-display text-3xl font-bold text-[#991b1b]">Grupo Derrotado</h3>
+                <p className="text-sm text-[#4a3628]">
+                  Los dragones han protegido su guarida. Mejora a tus héroes o prueba nuevas combinaciones de portales.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <button
+                    onClick={() => {
+                      sfx.click();
+                      setupBattleStage(dungeon.id, activeWorldEncounter ? activeWorldEncounter.stageIdx : 0);
+                    }}
+                    className="btn-tactile flex-1 py-3 rounded-xl bg-[#e85d2a] text-white font-bold text-sm border-2 border-[#3c1b0e] shadow-[0_3px_0_#3c1b0e] flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    Reintentar
+                  </button>
+                  <button
+                    onClick={() => {
+                      sfx.click();
+                      setActiveWorldEncounter(null);
+                      setScreen('world');
+                    }}
+                    className="btn-tactile flex-1 py-3 rounded-xl bg-[#fbf4e4] text-[#2b1d14] font-bold text-sm border-2 border-[#3c2b1f] shadow-[0_3px_0_#3c2b1f] cursor-pointer"
+                  >
+                    Volver a Mundo 1
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+      )}
+    </div>
+  );
+}

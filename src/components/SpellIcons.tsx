@@ -1,0 +1,320 @@
+import React from 'react';
+import { ElementType } from '../game/types';
+
+export const SpellGlyph: React.FC<{
+  spellId: string;
+  element: ElementType;
+  className?: string;
+}> = ({ spellId, element, className = 'w-6 h-6' }) => {
+  const stroke = '#221712';
+  const fillByEl: Record<ElementType, string> = {
+    fire: '#ff7a33',
+    water: '#22b8e8',
+    earth: '#95b93a',
+    air: '#2dd4bf',
+  };
+  const fill = fillByEl[element];
+
+  if (spellId.includes('portal')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <ellipse cx="14" cy="14" rx="9" ry="11" fill="#0e7490" stroke={stroke} strokeWidth="2" />
+        <ellipse cx="14" cy="14" rx="5.5" ry="7.5" fill="#67e8f9" />
+        <ellipse cx="14" cy="14" rx="2.6" ry="4" fill="#ecfeff" />
+      </svg>
+    );
+  }
+  if (spellId.includes('bomba')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="13" cy="16" r="8.5" fill="#3a2f2b" stroke={stroke} strokeWidth="2" />
+        <circle cx="13" cy="16" r="4.2" fill={fill} />
+        <rect x="10.5" y="5.5" width="5" height="3.2" rx="1" fill="#d9a13c" stroke={stroke} strokeWidth="1.4" />
+        <path d="M13,5.5 Q17,2 21,5" stroke="#a88b68" strokeWidth="1.8" strokeLinecap="round" />
+        <circle cx="21.5" cy="5.5" r="2.4" fill="#fde047" />
+      </svg>
+    );
+  }
+  if (spellId.includes('detonacion')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <polygon
+          points="14,3 17,10 25,9 19,15 23,23 14,19 5,23 9,15 3,9 11,10"
+          fill={fill}
+          stroke={stroke}
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+        <circle cx="14" cy="14" r="3.8" fill="#fef9c3" />
+      </svg>
+    );
+  }
+  if (spellId.includes('bomba_ambulante') || spellId.includes('tymabot')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M14,7 Q16,3 20,4" stroke="#a88b68" strokeWidth="2" strokeLinecap="round" />
+        <circle cx="21" cy="4.5" r="2.4" fill="#fde047" stroke={stroke} strokeWidth="1" />
+        <circle cx="14" cy="15" r="8" fill="#1e293b" stroke={stroke} strokeWidth="2" />
+        <circle cx="11" cy="14" r="1.8" fill="#f97316" />
+        <circle cx="17" cy="14" r="1.8" fill="#f97316" />
+        <rect x="8.5" y="22.5" width="4" height="3.5" rx="1.2" fill="#d97706" stroke={stroke} strokeWidth="1.2" />
+        <rect x="15.5" y="22.5" width="4" height="3.5" rx="1.2" fill="#d97706" stroke={stroke} strokeWidth="1.2" />
+      </svg>
+    );
+  }
+  if (spellId.includes('bomba_estallar')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <polygon points="14,2 17,9 25,8 19,14 24,22 16,19 13,26 10,18 3,20 8,13 4,6 11,9" fill="#f97316" stroke={stroke} strokeWidth="1.8" strokeLinejoin="round" />
+        <circle cx="14" cy="14" r="3.6" fill="#fef08a" />
+      </svg>
+    );
+  }
+  if (spellId.includes('bomba_estabilizar')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="14" r="9.5" fill="none" stroke="#fde047" strokeWidth="2.2" strokeDasharray="3 2" />
+        <circle cx="14" cy="14" r="5.5" fill="#1e293b" stroke={stroke} strokeWidth="1.8" />
+        <circle cx="14" cy="14" r="2.2" fill="#f97316" />
+      </svg>
+    );
+  }
+  if (spellId.includes('cambio_bomba')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M5,11 Q14,3 22,10" stroke={stroke} strokeWidth="2.4" strokeLinecap="round" fill="none" />
+        <polyline points="18,6 23,10 18,13" stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M23,17 Q14,25 6,18" stroke="#f97316" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+        <polyline points="10,22 5,18 10,15" stroke="#f97316" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (spellId.includes('ojo_halcon')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M3,14 Q14,4 25,14 Q14,24 3,14 Z" fill="#fef3c7" stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
+        <circle cx="14" cy="14" r="4.8" fill="#ea580c" stroke={stroke} strokeWidth="1.5" />
+        <circle cx="14" cy="14" r="2" fill="#1c1917" />
+        <circle cx="15.5" cy="12.5" r="1" fill="#fff" />
+      </svg>
+    );
+  }
+  if (spellId.includes('bot_empujar')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M4,14 H20" stroke={stroke} strokeWidth="4.4" strokeLinecap="round" />
+        <path d="M4,14 H20" stroke={fill} strokeWidth="2.4" strokeLinecap="round" />
+        <polyline points="15,8 23,14 15,20" stroke={stroke} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="6" cy="14" r="3" fill="#fde047" stroke={stroke} strokeWidth="1.4" />
+      </svg>
+    );
+  }
+  if (spellId.includes('bot_atraer')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M24,14 H8" stroke={stroke} strokeWidth="4.4" strokeLinecap="round" />
+        <path d="M24,14 H8" stroke={fill} strokeWidth="2.4" strokeLinecap="round" />
+        <polyline points="13,8 5,14 13,20" stroke={stroke} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="22" cy="14" r="3" fill="#67e8f9" stroke={stroke} strokeWidth="1.4" />
+      </svg>
+    );
+  }
+  if (spellId.includes('patada')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M4,14 H19" stroke={stroke} strokeWidth="4.4" strokeLinecap="round" />
+        <path d="M4,14 H19" stroke={fill} strokeWidth="2.4" strokeLinecap="round" />
+        <polyline points="15,8 23,14 15,20" stroke={stroke} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (spellId.includes('invocar_perro') || spellId.includes('mordisco')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M5,11 L9,4 L12,10 L16,10 L19,4 L23,11 L22,20 L14,24 L6,20 Z" fill="#7c5c46" stroke={stroke} strokeWidth="1.8" strokeLinejoin="round" />
+        <circle cx="10.5" cy="14" r="1.6" fill="#fde047" />
+        <circle cx="17.5" cy="14" r="1.6" fill="#fde047" />
+        <polygon points="11,18.5 12.5,22 14,18.5" fill="#fef9c3" />
+        <polygon points="14,18.5 15.5,22 17,18.5" fill="#fef9c3" />
+      </svg>
+    );
+  }
+  if (spellId.includes('furia_salvaje')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="14" r="10" fill={fill} stroke={stroke} strokeWidth="1.9" />
+        <path d="M14,6 L17,13 H22 L17.5,17 L19.5,23 L14,19 L8.5,23 L10.5,17 L6,13 H11 Z" fill="#fef08a" stroke={stroke} strokeWidth="1.3" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (spellId.includes('fusion_bestial')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="14" r="10.5" fill="#7c2d12" stroke="#facc15" strokeWidth="2.2" />
+        <path d="M7,19 L11,7 L14,12 L17,7 L21,19 L14,22 Z" fill="#f59e0b" stroke={stroke} strokeWidth="1.5" strokeLinejoin="round" />
+        <circle cx="11.5" cy="15" r="1.5" fill="#fef9c3" />
+        <circle cx="16.5" cy="15" r="1.5" fill="#fef9c3" />
+      </svg>
+    );
+  }
+  if (spellId.includes('garra_salvaje')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M6,6 Q11,14 9,23" stroke={fill} strokeWidth="3.5" strokeLinecap="round" />
+        <path d="M14,4 Q18,13 15,24" stroke="#facc15" strokeWidth="3.5" strokeLinecap="round" />
+        <path d="M22,6 Q24,14 21,22" stroke={fill} strokeWidth="3.5" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (spellId.includes('rugido_sismico')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="14" r="10" fill="none" stroke={fill} strokeWidth="2.6" strokeDasharray="4 2" />
+        <circle cx="14" cy="14" r="6" fill="#fde047" stroke={stroke} strokeWidth="1.8" />
+        <circle cx="14" cy="14" r="2.5" fill="#dc2626" />
+      </svg>
+    );
+  }
+  if (spellId.includes('lanza_arrastre')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <line x1="23" y1="6" x2="8" y2="21" stroke="#5c3618" strokeWidth="3" strokeLinecap="round" />
+        <polygon points="10,14 4,24 14,20" fill="#d9a13c" stroke={stroke} strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M18,16 L24,22 M18,22 H24 V16" stroke={fill} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (spellId.includes('embate_escudo')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <ellipse cx="10" cy="14" rx="6.5" ry="9" fill="#d9a13c" stroke={stroke} strokeWidth="2" />
+        <path d="M7,17 L10,9 L13,17" fill="none" stroke="#991b1b" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M18,8 Q22,14 18,20" stroke="#f97316" strokeWidth="2.4" strokeLinecap="round" />
+        <path d="M22,5 Q27,14 22,23" stroke="#fde047" strokeWidth="2.2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (spellId.includes('guardia_escudo')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M14,3 L24,7 V15 C24,20 19,24 14,26 C9,24 4,20 4,15 V7 Z" fill="#d9a13c" stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
+        <path d="M9.5,18 L14,8.5 L18.5,18" fill="none" stroke="#991b1b" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (spellId.includes('estocada_hoplita')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <line x1="4" y1="22" x2="19" y2="7" stroke="#5c3618" strokeWidth="3" strokeLinecap="round" />
+        <polygon points="15,6 25,3 22,13" fill={fill} stroke={stroke} strokeWidth="1.8" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (spellId.includes('salto_falange')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M5,21 Q14,2 23,19" stroke="#fde047" strokeWidth="3.4" strokeLinecap="round" />
+        <polyline points="17,15 24,20 23,11" stroke={stroke} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="6" cy="21" r="3" fill="#b91c1c" stroke={stroke} strokeWidth="1.4" />
+      </svg>
+    );
+  }
+  if (spellId.includes('salto_feroz') || spellId.includes('tajo_cazador') || spellId.includes('lanza_colmillos')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M5,22 L19,6 L23,8 L9,24 Z" fill={fill} stroke={stroke} strokeWidth="1.9" strokeLinejoin="round" />
+        <path d="M7,17 L13,22" stroke="#f5f0e1" strokeWidth="2.6" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (spellId.includes('dinamita')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <rect x="8" y="9" width="5" height="14" rx="1.5" fill="#dc2626" stroke={stroke} strokeWidth="1.6" />
+        <rect x="13" y="9" width="5" height="14" rx="1.5" fill="#ef4444" stroke={stroke} strokeWidth="1.6" />
+        <rect x="7" y="14" width="12" height="3" fill="#292524" />
+        <path d="M13,9 Q16,3 21,5" stroke="#a88b68" strokeWidth="1.8" strokeLinecap="round" />
+        <circle cx="21.5" cy="5.5" r="2.6" fill="#fde047" />
+      </svg>
+    );
+  }
+  if (spellId.includes('duelo')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="14" r="9" fill="#fef3c7" stroke={stroke} strokeWidth="2" />
+        <circle cx="14" cy="14" r="5.5" fill="#ef4444" stroke={stroke} strokeWidth="1.2" />
+        <circle cx="14" cy="14" r="3" fill="#22c55e" />
+        <circle cx="14" cy="14" r="1.4" fill="#fde047" />
+        <line x1="14" y1="2" x2="14" y2="7" stroke={stroke} strokeWidth="2" strokeLinecap="round" />
+        <line x1="14" y1="21" x2="14" y2="26" stroke={stroke} strokeWidth="2" strokeLinecap="round" />
+        <line x1="2" y1="14" x2="7" y2="14" stroke={stroke} strokeWidth="2" strokeLinecap="round" />
+        <line x1="21" y1="14" x2="26" y2="14" stroke={stroke} strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (spellId.includes('castigo')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <polygon points="14,2 20,10 26,12 19,17 21,26 14,21 7,26 9,17 2,12 8,10" fill={fill} stroke={stroke} strokeWidth="1.9" strokeLinejoin="round" />
+        <path d="M14,8 L14,19 M10,13 L14,8 L18,13" stroke="#fef08a" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (spellId.includes('tiro_') || spellId.includes('bala_')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M5,18 L10,18 L12,13 L23,13 L23,9 L11,9 L7,10 L4,16 Z" fill="#cbd5e1" stroke={stroke} strokeWidth="1.8" strokeLinejoin="round" />
+        <rect x="11" y="9" width="5.5" height="4.4" rx="1" fill="#eab308" stroke={stroke} strokeWidth="1.3" />
+        <path d="M6,17 L5,23 L9,23 L10,18 Z" fill="#7c4724" stroke={stroke} strokeWidth="1.6" strokeLinejoin="round" />
+        <circle cx="24.5" cy="11" r="2.6" fill={fill} stroke={stroke} strokeWidth="1" />
+      </svg>
+    );
+  }
+  if (spellId.includes('flecha') || spellId.includes('disparo')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <line x1="5" y1="23" x2="20" y2="8" stroke="#5c3618" strokeWidth="2.6" strokeLinecap="round" />
+        <polygon points="15,6 24,4 22,13" fill={fill} stroke={stroke} strokeWidth="1.7" strokeLinejoin="round" />
+        <path d="M5,19 L4,24 L9,23" fill="#f7eed3" stroke={stroke} strokeWidth="1.5" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (spellId.includes('asalto') || spellId.includes('espada') || spellId.includes('castigo')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M6,22 L20,5 L23,8 L9,25 Z" fill={fill} stroke={stroke} strokeWidth="1.9" strokeLinejoin="round" />
+        <line x1="6" y1="18" x2="11" y2="23" stroke="#d9a13c" strokeWidth="3" strokeLinecap="round" />
+        <path d="M13,4 L18,4" stroke="#fff3c4" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (spellId.includes('atraccion') || spellId.includes('transposicion') || spellId.includes('salto')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M5,14 H21" stroke={stroke} strokeWidth="4.2" strokeLinecap="round" />
+        <path d="M5,14 H21" stroke={fill} strokeWidth="2.2" strokeLinecap="round" />
+        <polyline points="16,9 22,14 16,19" stroke={stroke} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        <polyline points="10,9 4,14 10,19" stroke={stroke} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (spellId.includes('tormenta')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path
+          d="M14,4 C20,4 24,8.5 24,14 C24,19.5 19.5,24 14,24 C8.5,24 4,19.5 4,14 C4,10 7,6.5 11,5.2"
+          stroke={fill}
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        <circle cx="14" cy="14" r="4" fill="#e0faff" stroke={stroke} strokeWidth="1.8" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+      <polygon points="14,3 23,14 14,25 5,14" fill={fill} stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
+      <circle cx="14" cy="14" r="3.5" fill="#fff7e6" />
+    </svg>
+  );
+};
