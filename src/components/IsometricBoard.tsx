@@ -145,6 +145,10 @@ interface IsometricBoardProps {
   isPlayerTurn: boolean;
   timingShot?: TimingShotState | null;
   timingValueRef?: React.MutableRefObject<number>;
+  pendingCastPos?: GridPos | null;
+  onConfirmCast?: () => void;
+  onCancelCast?: () => void;
+  onInspectUnit?: (unitId: string) => void;
 }
 
 const TimingBarSvg: React.FC<{
@@ -330,9 +334,47 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
   isPlayerTurn,
   timingShot,
   timingValueRef,
+  pendingCastPos = null,
+  onConfirmCast,
+  onCancelCast,
+  onInspectUnit,
 }) => {
   const b = BIOME_STYLES[biome];
   const activeUnit = units.find((u) => u.id === activeUnitId && u.alive) ?? null;
+  const effectiveHoverPos = pendingCastPos ?? hoverPos;
+
+  // Press-and-hold timer to inspect any unit on a tile without triggering click/move/cast
+  const holdTimerRef = useRef<number | null>(null);
+  const holdFiredRef = useRef(false);
+
+  const clearHoldTimer = () => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => () => clearHoldTimer(), []);
+
+  // Standing tiles of all living enemies (rendered clearly and used for tile-only hitboxes)
+  const enemyTileSet = useMemo(() => {
+    const s = new Set<string>();
+    for (const u of units) {
+      if (u.alive && u.team === 'enemy') {
+        s.add(posKey(u.pos));
+      }
+    }
+    return s;
+  }, [units]);
+
+  // Quick lookup of living unit by tile key for press-and-hold inspection
+  const unitByTile = useMemo(() => {
+    const m = new Map<string, Unit>();
+    for (const u of units) {
+      if (u.alive) m.set(posKey(u.pos), u);
+    }
+    return m;
+  }, [units]);
 
   const spellTargetSet = useMemo(() => {
     const s = new Set<string>();
@@ -343,10 +385,14 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
   const spellRangeSet = useMemo(() => {
     const s = new Set<string>();
     if (!selectedSpell || !activeUnit || !isPlayerTurn) return s;
+    const effMaxRange =
+      selectedSpell.targetMode !== 'self' && (activeUnit.eagleEyeTurns ?? 0) > 0
+        ? selectedSpell.maxRange + 3
+        : selectedSpell.maxRange;
     for (let x = 0; x < GRID_COLS; x++) {
       for (let y = 0; y < GRID_ROWS; y++) {
         const d = manhattan(activeUnit.pos, { x, y });
-        if (d < selectedSpell.minRange || d > selectedSpell.maxRange) continue;
+        if (d < selectedSpell.minRange || d > effMaxRange) continue;
         if (selectedSpell.linear && activeUnit.pos.x !== x && activeUnit.pos.y !== y) continue;
         s.add(posKey({ x, y }));
       }
@@ -377,6 +423,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
   const blockedLosSet = useMemo(() => {
     const s = new Set<string>();
     if (!selectedSpell || !activeUnit || !isPlayerTurn || !selectedSpell.requiresLos) return s;
+    if ((activeUnit.eagleEyeTurns ?? 0) > 0) return s;
     for (let x = 0; x < GRID_COLS; x++) {
       for (let y = 0; y < GRID_ROWS; y++) {
         const p = { x, y };
@@ -397,17 +444,17 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
   }, [hoverPos, selectedSpell, reachableTiles, isPlayerTurn]);
 
   const spellPreview = useMemo(() => {
-    if (!hoverPos || !selectedSpell || !activeUnit || !isPlayerTurn) return null;
-    if (!spellTargetSet.has(posKey(hoverPos))) return null;
+    if (!effectiveHoverPos || !selectedSpell || !activeUnit || !isPlayerTurn) return null;
+    if (!spellTargetSet.has(posKey(effectiveHoverPos))) return null;
 
     if (selectedSpell.canUsePortal && portals.length >= 2) {
       const redir = resolvePortalTarget(
         activeUnit.pos,
-        hoverPos,
+        effectiveHoverPos,
         portals,
         units,
         obstacles,
-        selectedSpell.requiresLos
+        selectedSpell.requiresLos && (activeUnit.eagleEyeTurns ?? 0) <= 0
       );
       if (redir.usedPortal && redir.entryPortal && redir.exitPortal) {
         return {
@@ -423,13 +470,13 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
     }
 
     if (selectedSpell.wavePush) {
-      const wave = getWavePushTiles(activeUnit.pos, hoverPos);
+      const wave = getWavePushTiles(activeUnit.pos, effectiveHoverPos);
       return {
         redirected: false,
         entry: null as GridPos | null,
         exit: null as GridPos | null,
         chain: [] as GridPos[],
-        finalPos: hoverPos,
+        finalPos: effectiveHoverPos,
         mult: 1,
         aoe: wave.map((w) => w.pos),
         wavePush: wave,
@@ -441,11 +488,11 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
       entry: null as GridPos | null,
       exit: null as GridPos | null,
       chain: [] as GridPos[],
-      finalPos: hoverPos,
+      finalPos: effectiveHoverPos,
       mult: 1,
-      aoe: getAoeTiles(hoverPos, selectedSpell.aoe),
+      aoe: getAoeTiles(effectiveHoverPos, selectedSpell.aoe),
     };
-  }, [hoverPos, selectedSpell, activeUnit, spellTargetSet, portals, units, obstacles, isPlayerTurn]);
+  }, [effectiveHoverPos, selectedSpell, activeUnit, spellTargetSet, portals, units, obstacles, isPlayerTurn]);
 
   const activePortals = useMemo(() => getActivePortals(portals, units), [portals, units]);
 
@@ -680,12 +727,38 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
             const leftSide = `${sx - hw},${sy} ${sx},${sy + hh} ${sx},${sy + hh + TILE_DEPTH} ${sx - hw},${sy + TILE_DEPTH}`;
             const rightSide = `${sx},${sy + hh} ${sx + hw},${sy} ${sx + hw},${sy + TILE_DEPTH} ${sx},${sy + hh + TILE_DEPTH}`;
 
+            const isEnemyHere = enemyTileSet.has(key);
+            const tileUnit = unitByTile.get(key);
+            const isPendingHere = Boolean(pendingCastPos && pendingCastPos.x === x && pendingCastPos.y === y);
+
             return (
               <g
                 key={key}
                 onMouseEnter={() => onHoverTile({ x, y })}
-                onMouseLeave={() => onHoverTile(null)}
-                onClick={() => onClickTile({ x, y })}
+                onMouseLeave={() => {
+                  onHoverTile(null);
+                  clearHoldTimer();
+                }}
+                onPointerDown={() => {
+                  holdFiredRef.current = false;
+                  clearHoldTimer();
+                  if (tileUnit && onInspectUnit) {
+                    const targetId = tileUnit.id;
+                    holdTimerRef.current = window.setTimeout(() => {
+                      holdFiredRef.current = true;
+                      onInspectUnit(targetId);
+                    }, 380);
+                  }
+                }}
+                onPointerUp={clearHoldTimer}
+                onPointerCancel={clearHoldTimer}
+                onClick={() => {
+                  if (holdFiredRef.current) {
+                    holdFiredRef.current = false;
+                    return;
+                  }
+                  onClickTile({ x, y });
+                }}
                 className={!isObs ? 'cursor-pointer' : ''}
               >
                 {/* 3D Extrusion on front borders */}
@@ -704,6 +777,27 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                   strokeWidth="1.5"
                   strokeLinejoin="round"
                 />
+
+                {/* Distinct enemy standing tile marker so players always see the exact enemy square/hitbox */}
+                {isEnemyHere && (
+                  <g pointerEvents="none">
+                    <polygon
+                      points={`${sx},${sy - hh + 2.5} ${sx + hw - 4.5},${sy} ${sx},${sy + hh - 2.5} ${sx - hw + 4.5},${sy}`}
+                      fill="#dc2626"
+                      fillOpacity={isHovered || isPendingHere ? 0.44 : 0.24}
+                      stroke="#f87171"
+                      strokeWidth={isHovered || isPendingHere ? 2.8 : 2.1}
+                    />
+                    <polygon
+                      points={`${sx},${sy - hh + 7} ${sx + hw - 13},${sy} ${sx},${sy + hh - 7} ${sx - hw + 13},${sy}`}
+                      fill="none"
+                      stroke="#fecaca"
+                      strokeWidth="1"
+                      strokeDasharray="4 3"
+                      opacity="0.72"
+                    />
+                  </g>
+                )}
 
                 {/* Clean isometric tile surface */}
 
@@ -783,8 +877,21 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                   />
                 )}
 
+                {/* Pending cast target lock ring */}
+                {isPendingHere && (
+                  <polygon
+                    points={`${sx},${sy - hh + 1.5} ${sx + hw - 3},${sy} ${sx},${sy + hh - 1.5} ${sx - hw + 3},${sy}`}
+                    fill="#fde047"
+                    fillOpacity="0.22"
+                    stroke="#fef08a"
+                    strokeWidth="3.2"
+                    pointerEvents="none"
+                    className="animate-portal-pulse"
+                  />
+                )}
+
                 {/* Unaffected hollow center indicator for cross1 spells (e.g. Patada Táctica) */}
-                {isHovered && selectedSpell?.aoe === 'cross1' && spellPreview && !isAoe && (
+                {(pendingCastPos ? isPendingHere : isHovered) && selectedSpell?.aoe === 'cross1' && spellPreview && !isAoe && (
                   <g pointerEvents="none">
                     <polygon
                       points={`${sx},${sy - hh + 4} ${sx + hw - 7},${sy} ${sx},${sy + hh - 4} ${sx - hw + 7},${sy}`}
@@ -1345,9 +1452,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                 <g
                   key={bm.id}
                   transform={`translate(${sx}, ${sy})`}
-                  onClick={() => onClickTile(bm.pos)}
-                  onMouseEnter={() => onHoverTile(bm.pos)}
-                  className="cursor-pointer"
+                  pointerEvents="none"
                 >
                   <g className="animate-portal-spawn">
                     {/* Ground shadow grows with bomb size */}
@@ -1450,7 +1555,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                         paintOrder="stroke"
                         className="tabular-nums"
                       >
-                        {`${bm.hp}${charge > 0 || (bm.bonusDmgPct ?? 0) > 0 ? ` · +${charge * 75 + Math.round((bm.bonusDmgPct ?? 0) * 100)}%` : ''}`}
+                        {`${bm.hp}${charge > 0 || (bm.bonusDmgPct ?? 0) > 0 ? ` · +${charge * 25 + Math.round((bm.bonusDmgPct ?? 0) * 100)}%` : ''}`}
                       </text>
                     </g>
                   </g>
@@ -1471,9 +1576,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                   transform: `translate(${sx}px, ${sy}px)`,
                   transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
-                onClick={() => onClickTile(u.pos)}
-                onMouseEnter={() => onHoverTile(u.pos)}
-                className="cursor-pointer"
+                pointerEvents="none"
               >
                 {/* Ground active indicator ring */}
                 {isAct && (
@@ -2183,6 +2286,72 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
               timingShot={timingShot}
               timingValueRef={timingValueRef}
             />
+          );
+        })()}
+
+        {/* Crisp Confirm (✓) / Cancel (✕) widget anchored right next to the clicked spell target tile */}
+        {pendingCastPos && selectedSpell && isPlayerTurn && onConfirmCast && onCancelCast && (() => {
+          const p = isoToScreen(pendingCastPos.x, pendingCastPos.y);
+          const bx = Math.max(66, Math.min(854, p.sx));
+          const by = p.sy < 118 ? p.sy + 48 : p.sy - 56;
+          return (
+            <g transform={`translate(${bx}, ${by})`}>
+              {/* Pill backdrop */}
+              <rect
+                x="-46"
+                y="-20"
+                width="92"
+                height="40"
+                rx="20"
+                fill="#1e140e"
+                fillOpacity="0.94"
+                stroke="#f3cb78"
+                strokeWidth="2.2"
+              />
+              {/* Confirm (✓) button */}
+              <g
+                transform="translate(-22, 0)"
+                className="cursor-pointer"
+                role="button"
+                aria-label="Confirmar lanzamiento"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onConfirmCast();
+                }}
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                <circle r="15" fill="#16a34a" stroke="#bbf7d0" strokeWidth="2" />
+                <path
+                  d="M-6,0.5 L-1.5,5 L6.5,-4.5"
+                  fill="none"
+                  stroke="#ffffff"
+                  strokeWidth="3.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </g>
+              {/* Cancel (✕) button */}
+              <g
+                transform="translate(22, 0)"
+                className="cursor-pointer"
+                role="button"
+                aria-label="Cancelar lanzamiento"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onCancelCast();
+                }}
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                <circle r="15" fill="#dc2626" stroke="#fecaca" strokeWidth="2" />
+                <path
+                  d="M-5,-5 L5,5 M5,-5 L-5,5"
+                  fill="none"
+                  stroke="#ffffff"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                />
+              </g>
+            </g>
           );
         })()}
       </svg>

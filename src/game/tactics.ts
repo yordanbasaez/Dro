@@ -106,7 +106,7 @@ export function computeBombGlyphs(
 
       const avgCharge = ((a.charge ?? 0) + (b.charge ?? 0)) / 2;
       const avgBonus = ((a.bonusDmgPct ?? 0) + (b.bonusDmgPct ?? 0)) / 2;
-      const chargeMult = 1 + avgCharge * 0.75 + avgBonus;
+      const chargeMult = 1 + avgCharge * 0.25 + avgBonus;
       const dmg = Math.round((glyphBaseDmg + (isDiagonal ? 4 : 0)) * chargeMult);
 
       const el: ElementType = a.element === 'fire' || b.element === 'fire' ? 'fire' : a.element;
@@ -527,6 +527,22 @@ export function getAoeTiles(center: GridPos, aoe: Spell['aoe']): GridPos[] {
     for (const o of offsets) {
       const p = { x: center.x + o.x, y: center.y + o.y };
       if (inBounds(p)) tiles.push(p);
+    }
+    return tiles;
+  }
+  if (aoe === 'cross3') {
+    tiles.push(center);
+    const dirs = [
+      { x: 1, y: 0 },
+      { x: -1, y: 0 },
+      { x: 0, y: 1 },
+      { x: 0, y: -1 },
+    ];
+    for (const d of dirs) {
+      for (let dist = 1; dist <= 3; dist++) {
+        const p = { x: center.x + d.x * dist, y: center.y + d.y * dist };
+        if (inBounds(p)) tiles.push(p);
+      }
     }
     return tiles;
   }

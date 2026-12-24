@@ -184,7 +184,28 @@ export default function App() {
   const [selectedSpellId, setSelectedSpellId] = useState<string | null>(null);
   const [hoveredSpellId, setHoveredSpellId] = useState<string | null>(null);
   const [hoverPos, setHoverPos] = useState<GridPos | null>(null);
+  const [pendingCastPos, setPendingCastPos] = useState<GridPos | null>(null);
+  const [inspectedUnitId, setInspectedUnitId] = useState<string | null>(null);
   const [timingShot, setTimingShot] = useState<TimingShotState | null>(null);
+  const portraitHoldTimerRef = useRef<number | null>(null);
+  const portraitHoldFiredRef = useRef(false);
+
+  const clearPortraitHold = useCallback(() => {
+    if (portraitHoldTimerRef.current !== null) {
+      window.clearTimeout(portraitHoldTimerRef.current);
+      portraitHoldTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearPortraitHold(), [clearPortraitHold]);
+
+  useEffect(() => {
+    setPendingCastPos(null);
+  }, [selectedSpellId, phase, screen]);
+
+  useEffect(() => {
+    if (screen !== 'battle') setInspectedUnitId(null);
+  }, [screen]);
   const [popups, setPopups] = useState<FloatingPopup[]>([]);
   const [vfxList, setVfxList] = useState<ActiveVfx[]>([]);
   const [shaking, setShaking] = useState<boolean>(false);
@@ -997,7 +1018,7 @@ export default function App() {
     if (nextUnit.team === 'enemy') {
       runEnemyTurn(nextUnit.id, token);
     } else {
-      // Every time the player's turn starts, their bombs grow bigger & gain +75% damage per turn (up to +300%)
+      // Every time the player's turn starts, their bombs grow bigger & gain +25% damage per turn (up to +100%)
       if (bombsRef.current.some((bm) => bm.ownerId === nextUnit!.id && (bm.charge ?? 0) < 4)) {
         const grown = bombsRef.current.map((bm) =>
           bm.ownerId === nextUnit!.id && (bm.charge ?? 0) < 4
@@ -1009,11 +1030,11 @@ export default function App() {
           if (bm.ownerId === nextUnit!.id) {
             const prevCharge = bombsRef.current.find((b) => b.id === bm.id)?.charge ?? 0;
             if (bm.charge > prevCharge) {
-              spawnPopup(bm.pos, `+${bm.charge * 75}% DAÑO`, 'portal');
+              spawnPopup(bm.pos, `+${bm.charge * 25}% DAÑO`, 'portal');
             }
           }
         });
-        addLog(`Tus bombas crecen y ganan +75% de daño.`, 'player', 'fire');
+        addLog(`Tus bombas crecen y ganan +25% de daño.`, 'player', 'fire');
       }
       setPhase('player_turn');
     }
@@ -1783,7 +1804,7 @@ export default function App() {
           for (const bt of blastTiles) {
             const occ = unitAt(bt, localUnits);
             if (!occ || occ.team !== 'enemy') continue;
-            const chargeMult = 1 + (bm.charge ?? 0) * 0.75 + (bm.bonusDmgPct ?? 0);
+            const chargeMult = 1 + (bm.charge ?? 0) * 0.25 + (bm.bonusDmgPct ?? 0);
             const calc = computeDamage({
               baseDamage: spell.baseDamage ?? 48,
               attacker: localUnits.find((u) => u.id === caster.id)!,
@@ -2635,42 +2656,63 @@ export default function App() {
     }, 420);
   }, [handleCastSpell]);
 
+  const confirmPendingCast = useCallback(() => {
+    if (!pendingCastPos || phase !== 'player_turn' || !activeUnit || activeUnit.team !== 'player' || !selectedSpell) {
+      setPendingCastPos(null);
+      return;
+    }
+    const targetPos = pendingCastPos;
+    setPendingCastPos(null);
+    if (selectedSpell.timingShot) {
+      sfx.selectSpell();
+      setUnits((prev) =>
+        prev.map((u) =>
+          u.id === activeUnit.id
+            ? {
+                ...u,
+                facing: targetPos.x > u.pos.x ? 'right' : targetPos.x < u.pos.x ? 'left' : u.facing,
+              }
+            : u
+        )
+      );
+      setSelectedSpellId(null);
+      setTimingShot({
+        casterId: activeUnit.id,
+        spell: selectedSpell,
+        targetPos,
+        locked: false,
+        lockedValue: null,
+        lockedZone: null,
+      });
+      return;
+    }
+    handleCastSpell(activeUnit, selectedSpell, targetPos);
+  }, [activeUnit, handleCastSpell, pendingCastPos, phase, selectedSpell]);
+
+  const cancelPendingCast = useCallback(() => {
+    sfx.click();
+    setPendingCastPos(null);
+  }, []);
+
   const handleClickTile = useCallback(
     (pos: GridPos) => {
       if (timingShotRef.current) {
         lockTimingShot();
         return;
       }
+      if (inspectedUnitId) {
+        setInspectedUnitId(null);
+      }
       if (phase !== 'player_turn' || !activeUnit || activeUnit.team !== 'player') return;
 
       if (selectedSpell) {
         const isValid = spellTargets.some((t) => t.x === pos.x && t.y === pos.y);
         if (isValid) {
-          if (selectedSpell.timingShot) {
-            sfx.selectSpell();
-            setUnits((prev) =>
-              prev.map((u) =>
-                u.id === activeUnit.id
-                  ? {
-                      ...u,
-                      facing: pos.x > u.pos.x ? 'right' : pos.x < u.pos.x ? 'left' : u.facing,
-                    }
-                  : u
-              )
-            );
-            setSelectedSpellId(null);
-            setTimingShot({
-              casterId: activeUnit.id,
-              spell: selectedSpell,
-              targetPos: pos,
-              locked: false,
-              lockedValue: null,
-              lockedZone: null,
-            });
-            return;
-          }
-          handleCastSpell(activeUnit, selectedSpell, pos);
+          // Lock the chosen tile and ask confirmation with ✓ / ✕
+          sfx.click();
+          setPendingCastPos(pos);
         } else {
+          setPendingCastPos(null);
           setSelectedSpellId(null);
         }
         return;
@@ -2681,10 +2723,10 @@ export default function App() {
         handleMoveAlongPath(activeUnit.id, moveInfo.path, moveInfo.cost, moveInfo.viaPortal);
       }
     },
-    [activeUnit, handleCastSpell, handleMoveAlongPath, lockTimingShot, phase, reachableTiles, selectedSpell, spellTargets]
+    [activeUnit, handleMoveAlongPath, inspectedUnitId, lockTimingShot, phase, reachableTiles, selectedSpell, spellTargets]
   );
 
-  // Keyboard shortcuts during battle: 1-5 spells, Space end turn (or fire duel shot), Escape cancel spell
+  // Keyboard shortcuts during battle: 1-5 spells, Space end turn (or fire duel shot), Enter confirm cast, Escape cancel
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (screen !== 'battle') return;
@@ -2702,7 +2744,18 @@ export default function App() {
       }
       if (phase !== 'player_turn' || !activeHeroDef || !activeUnit) return;
       if (e.key === 'Escape') {
-        setSelectedSpellId(null);
+        if (inspectedUnitId) {
+          setInspectedUnitId(null);
+        } else if (pendingCastPos) {
+          setPendingCastPos(null);
+        } else {
+          setSelectedSpellId(null);
+        }
+        return;
+      }
+      if (e.key === 'Enter' && pendingCastPos) {
+        e.preventDefault();
+        confirmPendingCast();
         return;
       }
       if (e.code === 'Space') {
@@ -2730,7 +2783,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeHeroDef, activeUnit, advanceTurn, lockTimingShot, phase, screen]);
+  }, [activeHeroDef, activeUnit, advanceTurn, confirmPendingCast, inspectedUnitId, lockTimingShot, pendingCastPos, phase, screen]);
 
   // Workshop handlers
   const handleTrainHero = (heroId: string, cost: number) => {
@@ -3080,16 +3133,31 @@ export default function App() {
                   <button
                     key={id}
                     type="button"
+                    onPointerDown={() => {
+                      portraitHoldFiredRef.current = false;
+                      clearPortraitHold();
+                      portraitHoldTimerRef.current = window.setTimeout(() => {
+                        portraitHoldFiredRef.current = true;
+                        setInspectedUnitId(u.id);
+                      }, 380);
+                    }}
+                    onPointerUp={clearPortraitHold}
+                    onPointerCancel={clearPortraitHold}
                     onClick={() => {
+                      if (portraitHoldFiredRef.current) {
+                        portraitHoldFiredRef.current = false;
+                        return;
+                      }
                       if (canTargetFromBar) handleClickTile(u.pos);
                     }}
                     onMouseEnter={() => {
                       if (canTargetFromBar) setHoverPos(u.pos);
                     }}
                     onMouseLeave={() => {
+                      clearPortraitHold();
                       if (canTargetFromBar) setHoverPos(null);
                     }}
-                    title={`${u.name} (${u.hp}/${u.maxHp} PV)${canTargetFromBar ? ' · Clic para lanzar hechizo' : ''}`}
+                    title={`${u.name} (${u.hp}/${u.maxHp} PV) · Mantén presionado para ver estadísticas${canTargetFromBar ? ' · Clic para lanzar hechizo' : ''}`}
                     className={`relative w-10 h-10 rounded-xl overflow-hidden border-2 transition-all shrink-0 ${
                       canTargetFromBar
                         ? 'ring-2 ring-[#fde047] border-[#fde047] shadow-[0_0_12px_rgba(253,224,71,0.9)] cursor-crosshair scale-105 hover:scale-110'
@@ -3155,6 +3223,13 @@ export default function App() {
               isPlayerTurn={phase === 'player_turn'}
               timingShot={timingShot}
               timingValueRef={timingValueRef}
+              pendingCastPos={pendingCastPos}
+              onConfirmCast={confirmPendingCast}
+              onCancelCast={cancelPendingCast}
+              onInspectUnit={(uid) => {
+                sfx.click();
+                setInspectedUnitId(uid);
+              }}
             />
             {timingShot && !timingShot.locked && (
               <div
@@ -3173,6 +3248,197 @@ export default function App() {
               />
             )}
           </div>
+
+          {/* Unit Stats Inspection Card (shown when holding an ally or enemy) */}
+          {inspectedUnitId && (() => {
+            const target = units.find((u) => u.id === inspectedUnitId && u.alive);
+            if (!target) return null;
+            const hpPct = Math.max(0, Math.min(100, (target.hp / Math.max(1, target.maxHp)) * 100));
+            const statusEntries: Array<{ key: string; label: string; detail: string; isBuff: boolean }> = [];
+            if (target.shield > 0) {
+              statusEntries.push({
+                key: 'shield',
+                label: 'Escudo',
+                detail: `+${target.shield} PV`,
+                isBuff: true,
+              });
+            }
+            if (target.eagleEyeTurns && target.eagleEyeTurns > 0) {
+              statusEntries.push({
+                key: 'eagleEye',
+                label: 'Ojo de Halcón',
+                detail: `+3 Alc · +15% daño · Sin LdV · ${target.eagleEyeTurns}t`,
+                isBuff: true,
+              });
+            }
+            if (target.beastFormTurns && target.beastFormTurns > 0) {
+              statusEntries.push({
+                key: 'beastForm',
+                label: 'Hombre Bestia',
+                detail: `+50% daño · ${target.beastFormTurns}t`,
+                isBuff: true,
+              });
+            }
+            target.statuses.forEach((st, idx) => {
+              if (st.type === 'burn') {
+                statusEntries.push({
+                  key: `burn-${idx}`,
+                  label: 'Quemadura',
+                  detail: `-${st.value} PV/t · ${st.turns}t`,
+                  isBuff: false,
+                });
+              } else if (st.type === 'frost') {
+                statusEntries.push({
+                  key: `frost-${idx}`,
+                  label: 'Debilitado',
+                  detail: `-${st.value}% daño · ${st.turns}t`,
+                  isBuff: false,
+                });
+              } else if (st.type === 'root') {
+                statusEntries.push({
+                  key: `root-${idx}`,
+                  label: 'Reducción PM',
+                  detail: `-${st.value} PM · ${st.turns}t`,
+                  isBuff: false,
+                });
+              } else if (st.type === 'vulnerable') {
+                statusEntries.push({
+                  key: `vuln-${idx}`,
+                  label: 'Vulnerable',
+                  detail: `+${st.value}% daño recib. · ${st.turns}t`,
+                  isBuff: false,
+                });
+              } else if (st.type === 'fury') {
+                statusEntries.push({
+                  key: `fury-${idx}`,
+                  label: 'Furia',
+                  detail: `+${st.value}% daño · ${st.turns}t`,
+                  isBuff: true,
+                });
+              }
+            });
+            return (
+              <aside className="fixed left-4 top-20 z-40 w-68 max-w-[90vw] panel-parchment rounded-2xl p-3.5 shadow-2xl border-2 border-[#3c2b1f]">
+                <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#3c2b1f]/15">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div
+                      className={`w-11 h-11 rounded-xl overflow-hidden border-2 shrink-0 flex items-center justify-center ${
+                        target.team === 'player' ? 'border-[#16a34a] bg-[#2a1f18]' : 'border-[#dc2626] bg-[#3b1c17]'
+                      }`}
+                    >
+                      {target.portrait ? (
+                        <img
+                          src={target.portrait}
+                          alt={target.name}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover object-top"
+                        />
+                      ) : (
+                        <ElementIcon element={target.element} className="w-6 h-6" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-display font-bold text-sm text-[#241710] truncate">{target.name}</div>
+                      <div className="text-[11px] font-bold text-[#6e503c]">
+                        {target.team === 'enemy'
+                          ? target.isBoss
+                            ? 'Jefe'
+                            : 'Enemigo'
+                          : target.isSummon
+                            ? 'Invocación'
+                            : `Aliado · Niv. ${target.level}`}
+                        {' · '}
+                        {ELEMENT_META[target.element].label}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setInspectedUnitId(null)}
+                    className="p-0.5 text-[#5a4131] hover:text-black cursor-pointer"
+                    aria-label="Cerrar estadísticas"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* HP bar */}
+                <div className="mt-2.5">
+                  <div className="flex items-center justify-between text-xs font-extrabold tabular-nums text-[#2b1d14] mb-1">
+                    <span className="inline-flex items-center gap-1 text-[#b91c1c]">
+                      <Heart className="w-3.5 h-3.5 fill-current" />
+                      Vida
+                    </span>
+                    <span>
+                      {target.hp}/{target.maxHp}
+                      {target.shield > 0 && <span className="text-[#0369a1]"> (+{target.shield})</span>}
+                    </span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-[#2b1d14]/20 overflow-hidden border border-[#3c2b1f]/40">
+                    <div
+                      className={`h-full transition-all ${target.team === 'player' ? 'bg-[#16a34a]' : 'bg-[#dc2626]'}`}
+                      style={{ width: `${hpPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* PA / PM / ATQ */}
+                <div className="grid grid-cols-3 gap-1.5 mt-2.5 text-center tabular-nums">
+                  <div className="rounded-lg bg-[#2563eb]/12 border border-[#2563eb]/30 py-1 px-1">
+                    <div className="flex items-center justify-center gap-0.5 text-[10px] font-bold text-[#1d4ed8]">
+                      <Sparkles className="w-3 h-3" /> PA
+                    </div>
+                    <div className="text-xs font-black text-[#1e3a8a]">
+                      {target.pa}/{target.maxPa}
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-[#059669]/12 border border-[#059669]/30 py-1 px-1">
+                    <div className="flex items-center justify-center gap-0.5 text-[10px] font-bold text-[#047857]">
+                      <Footprints className="w-3 h-3" /> PM
+                    </div>
+                    <div className="text-xs font-black text-[#064e3b]">
+                      {target.pm}/{target.maxPm}
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-[#b45309]/12 border border-[#b45309]/30 py-1 px-1">
+                    <div className="flex items-center justify-center gap-0.5 text-[10px] font-bold text-[#92400e]">
+                      <Swords className="w-3 h-3" /> ATQ
+                    </div>
+                    <div className="text-xs font-black text-[#78350f]">{target.atk}</div>
+                  </div>
+                </div>
+
+                {/* Buffs & Debuffs */}
+                <div className="mt-2.5 pt-2 border-t border-[#3c2b1f]/15">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#6e503c] mb-1">
+                    Buffs y Debuffs
+                  </div>
+                  {statusEntries.length === 0 ? (
+                    <div className="text-xs font-medium text-[#7c624e] italic">Sin estados activos</div>
+                  ) : (
+                    <div className="space-y-1 max-h-36 overflow-y-auto pr-0.5">
+                      {statusEntries.map((entry) => (
+                        <div
+                          key={entry.key}
+                          className={`flex items-center justify-between gap-2 text-[11px] rounded-lg px-2 py-1 border ${
+                            entry.isBuff
+                              ? 'bg-[#dcfce7]/80 border-[#16a34a]/40 text-[#14532d]'
+                              : 'bg-[#fee2e2]/80 border-[#dc2626]/40 text-[#7f1d1d]'
+                          }`}
+                        >
+                          <span className="font-extrabold inline-flex items-center gap-1 shrink-0">
+                            {entry.key === 'shield' ? <Shield className="w-3 h-3" /> : null}
+                            {entry.label}
+                          </span>
+                          <span className="font-semibold text-right leading-tight">{entry.detail}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </aside>
+            );
+          })()}
 
           {/* Compact Combat Log Drawer */}
           {showLog && (

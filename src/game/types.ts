@@ -81,7 +81,7 @@ export interface GlyphLink {
 }
 
 export type SpellTargetMode = 'enemy' | 'empty' | 'any' | 'self' | 'unit';
-export type SpellAoeType = 'single' | 'diamond1' | 'cross1';
+export type SpellAoeType = 'single' | 'diamond1' | 'cross1' | 'cross3';
 
 export interface Spell {
   id: string;
