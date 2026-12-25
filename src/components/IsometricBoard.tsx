@@ -1618,17 +1618,23 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                 {/* Cel-shaded Character / Dragon Sprite with directional action motion */}
                 <g
                   className={
-                    u.hitFlash
-                      ? u.facing === 'right'
-                        ? 'animate-recoil-right'
-                        : 'animate-recoil-left'
-                      : u.attackAnim
-                        ? u.facing === 'right'
-                          ? 'animate-lunge-right'
-                          : 'animate-lunge-left'
-                        : u.hopAnim
-                          ? 'animate-hop-arc'
-                          : ''
+                    u.portalAnim === 'vanish'
+                      ? 'animate-portal-vanish-unit'
+                      : u.portalAnim === 'emerge'
+                        ? 'animate-portal-emerge-unit'
+                        : u.portalAnim === 'dash'
+                          ? 'animate-portal-dash-unit'
+                          : u.hitFlash
+                            ? u.facing === 'right'
+                              ? 'animate-recoil-right'
+                              : 'animate-recoil-left'
+                            : u.attackAnim
+                              ? u.facing === 'right'
+                                ? 'animate-lunge-right'
+                                : 'animate-lunge-left'
+                              : u.hopAnim
+                                ? 'animate-hop-arc'
+                                : ''
                   }
                 >
                   {u.team === 'player' && u.archetype ? (
@@ -1676,6 +1682,51 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                       <circle cx="0" cy="0" r="4.2" fill="#dc2626" stroke="#fecaca" strokeWidth="1" />
                       <circle cx="0" cy="0" r="1.9" fill="#1c0905" />
                       <circle cx="-1.1" cy="-1.1" r="0.85" fill="#fef08a" />
+                    </g>
+                  )}
+                  {u.elementalAuras && u.elementalAuras.length > 0 && (
+                    <g transform="translate(0, -34)" pointerEvents="none">
+                      {u.elementalAuras.map((el, i) => {
+                        const count = u.elementalAuras!.length;
+                        const spacing = 14;
+                        const ox = (i - (count - 1) / 2) * spacing;
+                        const orbColor =
+                          el === 'fire'
+                            ? '#f97316'
+                            : el === 'water'
+                              ? '#0ea5e9'
+                              : el === 'earth'
+                                ? '#84cc16'
+                                : '#2dd4bf';
+                        const innerColor =
+                          el === 'fire'
+                            ? '#fef08a'
+                            : el === 'water'
+                              ? '#e0f2fe'
+                              : el === 'earth'
+                                ? '#ecfccb'
+                                : '#ccfbf1';
+                        return (
+                          <g key={`aura-${i}`} transform={`translate(${ox}, 0)`} className="animate-portal-pulse">
+                            <circle cx="0" cy="0" r="6.4" fill={orbColor} fillOpacity="0.32" />
+                            <circle cx="0" cy="0" r="4.8" fill={orbColor} stroke="#1c120d" strokeWidth="1.4" />
+                            <circle cx="-1" cy="-1" r="1.9" fill={innerColor} />
+                          </g>
+                        );
+                      })}
+                      <text
+                        x="0"
+                        y="-10"
+                        textAnchor="middle"
+                        fontSize="8.5"
+                        fontWeight="900"
+                        fill="#fef08a"
+                        stroke="#2e1065"
+                        strokeWidth="3"
+                        paintOrder="stroke"
+                      >
+                        AURA +{u.elementalAuras.length * 20}%
+                      </text>
                     </g>
                   )}
                   <rect
@@ -1762,13 +1813,31 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                                   ? '#38bdf8'
                                   : st.type === 'root'
                                     ? '#84cc16'
-                                    : '#e11d48'
+                                    : st.type === 'pa_loss'
+                                      ? '#6366f1'
+                                      : st.type === 'griffin_buff'
+                                        ? '#a855f7'
+                                        : st.type === 'fury'
+                                          ? '#ef4444'
+                                          : '#e11d48'
                             }
                             stroke="#1c140e"
                             strokeWidth="1.2"
                           />
                           <text x="0" y="3" textAnchor="middle" fontSize="6.8" fontWeight="900" fill="#fff">
-                            {st.type === 'burn' ? 'Q' : st.type === 'frost' ? 'E' : st.type === 'root' ? 'R' : 'V'}
+                            {st.type === 'burn'
+                              ? 'Q'
+                              : st.type === 'frost'
+                                ? 'E'
+                                : st.type === 'root'
+                                  ? 'R'
+                                  : st.type === 'pa_loss'
+                                    ? 'P'
+                                    : st.type === 'griffin_buff'
+                                      ? 'B'
+                                      : st.type === 'fury'
+                                        ? 'F'
+                                        : 'V'}
                           </text>
                         </g>
                       ))}
@@ -3276,6 +3345,575 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
               );
             }
 
+            if (fx.kind === 'portal_dash_trail') {
+              const x1 = pFrom.sx;
+              const y1 = pFrom.sy - 24;
+              const x2 = pTo.sx;
+              const y2 = pTo.sy - 24;
+              const dx = x2 - x1;
+              const dy = y2 - y1;
+              const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+              const ghosts = [0.16, 0.36, 0.56, 0.78];
+              return (
+                <g key={fx.id}>
+                  {/* Glowing celeste entry portal burst */}
+                  <g transform={`translate(${x1}, ${y1})`}>
+                    <ellipse cx="0" cy="0" rx="22" ry="30" fill="rgba(34,211,238,0.22)" stroke="#67e8f9" strokeWidth="3" className="animate-ring-expand" />
+                    <ellipse cx="0" cy="0" rx="12" ry="18" fill="none" stroke="#e0f2fe" strokeWidth="2.2" className="animate-ring-expand" />
+                  </g>
+                  {/* Sweeping celeste dash energy ribbons leaving a Wakfu trail */}
+                  <line
+                    x1={x1}
+                    y1={y1}
+                    x2={x2}
+                    y2={y2}
+                    stroke="#0284c7"
+                    strokeWidth="22"
+                    strokeLinecap="round"
+                    opacity="0.45"
+                    className="animate-portal-dash-streak"
+                  />
+                  <line
+                    x1={x1}
+                    y1={y1}
+                    x2={x2}
+                    y2={y2}
+                    stroke="#22d3ee"
+                    strokeWidth="12"
+                    strokeLinecap="round"
+                    className="animate-portal-dash-streak"
+                  />
+                  <line
+                    x1={x1}
+                    y1={y1}
+                    x2={x2}
+                    y2={y2}
+                    stroke="#e0f2fe"
+                    strokeWidth="4.5"
+                    strokeLinecap="round"
+                    className="animate-portal-dash-streak"
+                  />
+                  {/* Fading celeste afterimage chevrons & diamond sparks racing between portals */}
+                  {ghosts.map((t, idx) => {
+                    const gx = x1 + dx * t;
+                    const gy = y1 + dy * t;
+                    return (
+                      <g
+                        key={idx}
+                        transform={`translate(${gx}, ${gy}) rotate(${angle})`}
+                        className="animate-portal-dash-ghost"
+                        style={{ animationDelay: `${idx * 45}ms` }}
+                      >
+                        <path
+                          d="M-12,-14 L10,0 L-12,14 L-4,0 Z"
+                          fill="#67e8f9"
+                          stroke="#e0f2fe"
+                          strokeWidth="1.4"
+                          opacity={0.45 + idx * 0.14}
+                        />
+                        <ellipse cx="-6" cy="0" rx="8" ry="18" fill="rgba(165,243,252,0.28)" />
+                        <polygon
+                          points={`${-8 - idx * 2},${idx % 2 === 0 ? -18 : 14} ${-4 - idx * 2},${idx % 2 === 0 ? -13 : 19} ${-8 - idx * 2},${idx % 2 === 0 ? -8 : 24} ${-12 - idx * 2},${idx % 2 === 0 ? -13 : 19}`}
+                          fill="#e0f2fe"
+                        />
+                      </g>
+                    );
+                  })}
+                  {/* Glowing celeste exit portal burst */}
+                  <g transform={`translate(${x2}, ${y2})`}>
+                    <ellipse cx="0" cy="0" rx="26" ry="34" fill="rgba(103,232,249,0.25)" stroke="#67e8f9" strokeWidth="3.5" className="animate-ring-expand" />
+                    <ellipse cx="0" cy="0" rx="14" ry="20" fill="none" stroke="#ffffff" strokeWidth="2.4" className="animate-ring-expand" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'portal_vanish_down') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy})`}>
+                  {/* Vertical shimmering curtain vanishing the mage */}
+                  <rect
+                    x="-24"
+                    y="-72"
+                    width="48"
+                    height="78"
+                    rx="20"
+                    fill="rgba(34,211,238,0.2)"
+                    className="animate-projectile-pop"
+                  />
+                  {/* Horizontal cyan portal ring sweeping from ABOVE head DOWN to feet */}
+                  <g className="animate-portal-sweep-down">
+                    <ellipse cx="0" cy="0" rx="32" ry="11" fill="rgba(14,165,233,0.42)" stroke="#e0f2fe" strokeWidth="3.2" />
+                    <ellipse cx="0" cy="0" rx="24" ry="7.5" fill="rgba(103,232,249,0.55)" stroke="#0891b2" strokeWidth="2" />
+                    <ellipse cx="0" cy="0" rx="14" ry="4" fill="#ffffff" opacity="0.88" />
+                  </g>
+                  {/* Spark shards swallowed downward */}
+                  <polygon points="-14,-44 -10,-36 -14,-28 -18,-36" fill="#a5f3fc" className="animate-shard-rise" />
+                  <polygon points="15,-52 19,-44 15,-36 11,-44" fill="#e0f2fe" className="animate-shard-rise" />
+                </g>
+              );
+            }
+
+            if (fx.kind === 'portal_emerge') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy})`}>
+                  {/* Base glowing exit portal ring */}
+                  <ellipse cx="0" cy="2" rx="30" ry="12" fill="rgba(34,211,238,0.28)" stroke="#67e8f9" strokeWidth="3.2" className="animate-ring-expand" />
+                  <ellipse cx="0" cy="2" rx="18" ry="7" fill="none" stroke="#ffffff" strokeWidth="2.2" className="animate-ring-expand" />
+                  {/* Emerging cyan portal ring sweeping UPWARD as the mage reappears */}
+                  <g className="animate-portal-sweep-up">
+                    <ellipse cx="0" cy="0" rx="30" ry="10.5" fill="rgba(34,211,238,0.38)" stroke="#e0f2fe" strokeWidth="3" />
+                    <ellipse cx="0" cy="0" rx="20" ry="6.5" fill="rgba(165,243,252,0.55)" stroke="#0284c7" strokeWidth="1.8" />
+                    <ellipse cx="0" cy="0" rx="11" ry="3.5" fill="#ffffff" opacity="0.92" />
+                  </g>
+                  <polygon points="0,-24 5,-16 0,-8 -5,-16" fill="#e0f2fe" stroke="#0284c7" strokeWidth="1.2" className="animate-shard-rise" />
+                </g>
+              );
+            }
+
+            if (fx.kind === 'ofuscacion_kamehameha') {
+              const cx = pFrom.sx;
+              const cy = pFrom.sy - 26;
+              const ex = pTo.sx;
+              const ey = pTo.sy - 22;
+              // Fire the Kamehameha beam either into the first portal in chain or a conjured portal in front of Lira
+              const hasVia = fx.via && fx.via.length > 0;
+              const entryScreen = hasVia ? isoToScreen(fx.via![0].x, fx.via![0].y) : null;
+              const dxDir = (entryScreen ? entryScreen.sx : ex) - cx;
+              const dyDir = (entryScreen ? entryScreen.sy - 26 : ey) - cy;
+              const dirLen = Math.max(1, Math.hypot(dxDir, dyDir));
+              const beamTargetX = entryScreen ? entryScreen.sx : cx + (dxDir / dirLen) * Math.min(82, dirLen * 0.55);
+              const beamTargetY = entryScreen ? entryScreen.sy - 26 : cy + (dyDir / dirLen) * Math.min(82, dirLen * 0.55);
+              const bDx = beamTargetX - cx;
+              const bDy = beamTargetY - cy;
+              const bLen = Math.max(38, Math.hypot(bDx, bDy));
+              const bAngle = (Math.atan2(bDy, bDx) * 180) / Math.PI;
+
+              const overheadPortals = [
+                { ox: -42, oy: -102, delay: 120 },
+                { ox: -18, oy: -124, delay: 200 },
+                { ox: 6, oy: -116, delay: 270 },
+                { ox: 28, oy: -126, delay: 340 },
+                { ox: 44, oy: -98, delay: 420 },
+              ];
+
+              return (
+                <g key={fx.id}>
+                  {/* Stage 1: Kamehameha Wakfu energy charge + colossal beam into caster's portal */}
+                  <g transform={`translate(${cx}, ${cy}) rotate(${bAngle})`}>
+                    <g className="animate-wakfu-beam">
+                      {/* Outer blue energy sheath */}
+                      <rect x="0" y="-17" width={bLen} height="34" rx="16" fill="#0284c7" opacity="0.58" />
+                      {/* Mid celeste beam */}
+                      <rect x="0" y="-11" width={bLen} height="22" rx="10" fill="#22d3ee" opacity="0.92" />
+                      {/* White-hot Wakfu core */}
+                      <rect x="0" y="-5" width={bLen} height="10" rx="5" fill="#ffffff" />
+                      {/* Swirling pressure rings around Kamehameha wave */}
+                      <ellipse cx={bLen * 0.3} cy="0" rx="5" ry="20" fill="none" stroke="#e0f2fe" strokeWidth="2.4" opacity="0.9" />
+                      <ellipse cx={bLen * 0.65} cy="0" rx="5" ry="18" fill="none" stroke="#67e8f9" strokeWidth="2.2" opacity="0.85" />
+                    </g>
+                    {/* Charging Wakfu energy sphere in Lira's hands */}
+                    <circle cx="0" cy="0" r="18" fill="rgba(34,211,238,0.48)" stroke="#e0f2fe" strokeWidth="2.4" className="animate-ring-expand" />
+                    <circle cx="0" cy="0" r="10" fill="#ffffff" className="animate-projectile-pop" />
+                  </g>
+
+                  {/* Entry portal swallowing the Kamehameha beam */}
+                  <g transform={`translate(${beamTargetX}, ${beamTargetY})`} className="animate-wakfu-portal-pop">
+                    <ellipse cx="0" cy="0" rx="16" ry="30" fill="rgba(8,145,178,0.55)" stroke="#67e8f9" strokeWidth="3.5" />
+                    <ellipse cx="0" cy="0" rx="9" ry="21" fill="#e0f2fe" opacity="0.82" />
+                  </g>
+
+                  {/* Stage 2: Multiple portals burst open ABOVE the enemy raining Wakfu lightning bolts! */}
+                  {overheadPortals.map((op, idx) => {
+                    const px = ex + op.ox;
+                    const py = ey + op.oy;
+                    const boltMidX = px + (ex - px) * 0.45 + (idx % 2 === 0 ? -9 : 9);
+                    const boltMidY = py + (ey - py) * 0.48;
+                    const boltPath = `M${px},${py + 4} L${boltMidX},${boltMidY} L${ex + (idx - 2) * 5},${ey - 10} L${ex + (idx - 2) * 3},${ey + 8}`;
+                    return (
+                      <g key={idx}>
+                        <g
+                          transform={`translate(${px}, ${py})`}
+                          className="animate-wakfu-portal-pop"
+                          style={{ animationDelay: `${op.delay}ms` }}
+                        >
+                          <ellipse cx="0" cy="0" rx="19" ry="8.5" fill="#083344" stroke="#22d3ee" strokeWidth="2.8" />
+                          <ellipse cx="0" cy="0" rx="13" ry="5.5" fill="#67e8f9" opacity="0.92" />
+                          <ellipse cx="0" cy="0" rx="6.5" ry="2.6" fill="#ffffff" />
+                        </g>
+                        {/* Jagged Wakfu ray bolt shooting straight down from overhead portal onto enemy */}
+                        <g className="animate-wakfu-rain-bolt" style={{ animationDelay: `${op.delay + 55}ms` }}>
+                          <path
+                            d={boltPath}
+                            fill="none"
+                            stroke="#0284c7"
+                            strokeWidth="12"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            opacity="0.5"
+                          />
+                          <path
+                            d={boltPath}
+                            fill="none"
+                            stroke="#67e8f9"
+                            strokeWidth="6"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                          <path
+                            d={boltPath}
+                            fill="none"
+                            stroke="#ffffff"
+                            strokeWidth="2.4"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </g>
+                      </g>
+                    );
+                  })}
+
+                  {/* Thunderous Wakfu impact rings at enemy's position */}
+                  <g transform={`translate(${ex}, ${ey + 14})`}>
+                    <ellipse cx="0" cy="0" rx="44" ry="20" fill="rgba(34,211,238,0.22)" stroke="#67e8f9" strokeWidth="3.6" className="animate-ring-expand" style={{ animationDelay: '240ms' }} />
+                    <ellipse cx="0" cy="0" rx="28" ry="12" fill="none" stroke="#ffffff" strokeWidth="2.4" className="animate-ring-expand" style={{ animationDelay: '340ms' }} />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'dimensional_tornado') {
+              const cx = pTo.sx;
+              const cy = pTo.sy;
+              const bands = [
+                { y: -116, rx: 46, ry: 12, color: '#0284c7', delay: 40 },
+                { y: -98, rx: 41, ry: 10.5, color: '#0891b2', delay: 75 },
+                { y: -80, rx: 35, ry: 9.5, color: '#22d3ee', delay: 110 },
+                { y: -62, rx: 29, ry: 8.5, color: '#67e8f9', delay: 145 },
+                { y: -44, rx: 24, ry: 7.5, color: '#a5f3fc', delay: 180 },
+                { y: -26, rx: 20, ry: 6.5, color: '#e0f2fe', delay: 210 },
+                { y: -8, rx: 32, ry: 11, color: '#67e8f9', delay: 240 },
+              ];
+              return (
+                <g key={fx.id} transform={`translate(${cx}, ${cy})`}>
+                  {/* Giant glowing cyan vortex ground rings pulling enemies inward */}
+                  <ellipse cx="0" cy="4" rx="74" ry="30" fill="rgba(34,211,238,0.16)" stroke="#67e8f9" strokeWidth="3" className="animate-storm-ring" />
+                  <ellipse cx="0" cy="4" rx="48" ry="20" fill="none" stroke="#e0f2fe" strokeWidth="2.2" className="animate-storm-ring" style={{ animationDelay: '160ms' }} />
+
+                  {/* Towering translucent celeste cyclone cone descending from giant portal */}
+                  <polygon
+                    points="-52,-128 52,-128 20,4 -20,4"
+                    fill="rgba(34,211,238,0.28)"
+                    className="animate-tornado-portal"
+                  />
+                  <polygon
+                    points="-32,-128 32,-128 11,4 -11,4"
+                    fill="rgba(224,242,254,0.34)"
+                    className="animate-tornado-portal"
+                  />
+
+                  {/* Stacked spinning elliptical tornado bands */}
+                  {bands.map((b, idx) => (
+                    <g
+                      key={idx}
+                      transform={`translate(0, ${b.y})`}
+                      className="animate-tornado-band"
+                      style={{ animationDelay: `${b.delay}ms` }}
+                    >
+                      <ellipse
+                        cx="0"
+                        cy="0"
+                        rx={b.rx}
+                        ry={b.ry}
+                        fill="none"
+                        stroke={b.color}
+                        strokeWidth={idx % 2 === 0 ? 5.5 : 4}
+                        opacity="0.92"
+                      />
+                      <ellipse
+                        cx="0"
+                        cy="0"
+                        rx={b.rx * 0.72}
+                        ry={b.ry * 0.65}
+                        fill="none"
+                        stroke="#ffffff"
+                        strokeWidth="1.8"
+                        opacity="0.72"
+                      />
+                    </g>
+                  ))}
+
+                  {/* Spiraling high-speed celeste wind ribbons twisting down the funnel */}
+                  <path
+                    d="M-46,-116 C40,-96 -34,-68 28,-42 C-24,-22 24,-8 -8,6"
+                    fill="none"
+                    stroke="#e0f2fe"
+                    strokeWidth="3.2"
+                    strokeLinecap="round"
+                    className="animate-tornado-ribbon"
+                  />
+                  <path
+                    d="M44,-112 C-38,-90 36,-62 -26,-36 C28,-16 -22,-2 12,8"
+                    fill="none"
+                    stroke="#22d3ee"
+                    strokeWidth="3.6"
+                    strokeLinecap="round"
+                    className="animate-tornado-ribbon"
+                    style={{ animationDelay: '120ms' }}
+                  />
+
+                  {/* GIANT dimensional portal tearing open high overhead */}
+                  <g transform="translate(0, -130)" className="animate-tornado-portal">
+                    <ellipse cx="0" cy="0" rx="64" ry="22" fill="#082f49" stroke="#22d3ee" strokeWidth="4.5" />
+                    <ellipse cx="0" cy="0" rx="52" ry="17" fill="#0e7490" stroke="#a5f3fc" strokeWidth="2.8" strokeDasharray="14 8" className="animate-portal-spin" />
+                    <ellipse cx="0" cy="0" rx="36" ry="11" fill="#67e8f9" opacity="0.9" />
+                    <ellipse cx="0" cy="0" rx="18" ry="5.5" fill="#ffffff" />
+                  </g>
+
+                  {/* Swirling celeste energy shards orbiting the tornado */}
+                  <polygon points="-42,-16 -36,-22 -30,-16 -36,-10" fill="#a5f3fc" className="animate-shard-rise" />
+                  <polygon points="38,-32 43,-38 48,-32 43,-26" fill="#e0f2fe" className="animate-shard-rise" />
+                  <polygon points="-26,-64 -21,-70 -16,-64 -21,-58" fill="#67e8f9" className="animate-shard-rise" />
+                  <polygon points="28,-78 34,-84 40,-78 34,-72" fill="#ffffff" className="animate-shard-rise" />
+                </g>
+              );
+            }
+
+            if (fx.kind === 'elem_fireball') {
+              const startX = pFrom.sx;
+              const startY = pFrom.sy - 30;
+              const endX = pTo.sx;
+              const endY = pTo.sy - 14;
+              const dx = endX - startX;
+              const dy = endY - startY;
+              const midX = startX + dx * 0.48;
+              const midY = startY + dy * 0.42 - 96;
+              return (
+                <g key={fx.id}>
+                  {/* Glowing parabolic ember trail */}
+                  <path
+                    d={`M${startX},${startY} Q${midX},${midY} ${endX},${endY}`}
+                    pathLength={1}
+                    fill="none"
+                    stroke="#f97316"
+                    strokeWidth="10"
+                    strokeLinecap="round"
+                    opacity="0.72"
+                    className="animate-elem-fireball-trail"
+                  />
+                  <path
+                    d={`M${startX},${startY} Q${midX},${midY} ${endX},${endY}`}
+                    pathLength={1}
+                    fill="none"
+                    stroke="#fef08a"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    className="animate-elem-fireball-trail"
+                  />
+                  {/* Flying parabolic fireball projectile */}
+                  <g
+                    transform={`translate(${startX}, ${startY})`}
+                    style={{ '--fx-dx': `${dx}px`, '--fx-dy': `${dy}px` } as React.CSSProperties}
+                  >
+                    <g className="animate-elem-fireball-x">
+                      <g className="animate-elem-fireball-y">
+                        <circle cx="0" cy="0" r="24" fill="rgba(234,88,12,0.34)" />
+                        <path
+                          d="M-18,-6 Q-8,-28 6,-18 Q18,-22 16,-4 Q28,8 10,16 Q0,24 -12,12 Q-26,6 -18,-6 Z"
+                          fill="#dc2626"
+                          stroke="#7c2d12"
+                          strokeWidth="1.8"
+                        />
+                        <circle cx="0" cy="0" r="14" fill="#f97316" stroke="#fde047" strokeWidth="2.4" />
+                        <circle cx="-1" cy="-2" r="7.5" fill="#fef08a" />
+                        <circle cx="-2" cy="-3" r="3.5" fill="#ffffff" />
+                      </g>
+                    </g>
+                  </g>
+                  {/* Impact Area-of-Effect Explosion */}
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 6})`}>
+                    <g className="animate-elem-fireball-blast">
+                      {/* Wide AoE ground shockwave */}
+                      <ellipse cx="0" cy="6" rx="108" ry="44" fill="rgba(234,88,12,0.26)" stroke="#fb923c" strokeWidth="4.2" />
+                      <ellipse cx="0" cy="6" rx="76" ry="30" fill="rgba(250,204,21,0.3)" stroke="#fef08a" strokeWidth="3.2" />
+                      {/* Jagged comic explosion burst */}
+                      <path
+                        d="M0,-62 L14,-28 L46,-46 L30,-14 L68,-12 L34,8 L56,30 L18,18 L8,42 L-6,18 L-42,34 L-24,8 L-64,-6 L-28,-16 L-44,-44 L-12,-28 Z"
+                        fill="#ea580c"
+                        stroke="#7c2d12"
+                        strokeWidth="2.6"
+                        strokeLinejoin="round"
+                      />
+                      <path
+                        d="M0,-44 L10,-18 L32,-30 L20,-8 L46,-6 L22,6 L34,20 L10,12 L2,28 L-6,12 L-28,22 L-16,4 L-42,-6 L-18,-12 L-28,-28 L-8,-18 Z"
+                        fill="#facc15"
+                        stroke="#f97316"
+                        strokeWidth="1.6"
+                        strokeLinejoin="round"
+                      />
+                      <circle cx="0" cy="-4" r="16" fill="#fffbeb" />
+                    </g>
+                    {/* Rising blast embers */}
+                    <g className="animate-elem-fireball-embers">
+                      <circle cx="-46" cy="-12" r="5" fill="#fde047" stroke="#c2410c" strokeWidth="1.2" />
+                      <circle cx="48" cy="-16" r="4.5" fill="#fb923c" stroke="#7c2d12" strokeWidth="1.2" />
+                      <circle cx="-22" cy="-34" r="4" fill="#fef08a" />
+                      <circle cx="24" cy="-38" r="5.5" fill="#f97316" stroke="#fef08a" strokeWidth="1.2" />
+                      <circle cx="0" cy="-48" r="4" fill="#ffffff" />
+                      <circle cx="-58" cy="4" r="3.5" fill="#ef4444" />
+                      <circle cx="58" cy="2" r="3.5" fill="#fde047" />
+                    </g>
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'elem_ice_lance') {
+              const startX = pFrom.sx;
+              const startY = pFrom.sy - 28;
+              const endX = pTo.sx;
+              const endY = pTo.sy - 18;
+              const dx = endX - startX;
+              const dy = endY - startY;
+              const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+              return (
+                <g key={fx.id}>
+                  {/* Frost streak trail */}
+                  <path
+                    d={`M${startX},${startY} L${endX},${endY}`}
+                    pathLength={1}
+                    fill="none"
+                    stroke="#7dd3fc"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    opacity="0.78"
+                    className="animate-elem-ice-trail"
+                  />
+                  {/* Flying Ice Lance */}
+                  <g
+                    transform={`translate(${startX}, ${startY})`}
+                    style={{ '--fx-dx': `${dx}px`, '--fx-dy': `${dy}px` } as React.CSSProperties}
+                  >
+                    <g className="animate-elem-ice-lance-fly">
+                      <g transform={`rotate(${angle})`}>
+                        {/* Trailing frost feathers */}
+                        <polygon points="-58,-11 -36,-3 -52,0 -36,3 -58,11 -46,0" fill="#bae6fd" stroke="#0284c7" strokeWidth="1.4" />
+                        {/* Sleek crystalline spear body */}
+                        <polygon points="-46,-4 26,-11 54,0 26,11 -46,4" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="2.2" strokeLinejoin="round" />
+                        {/* Faceted ice highlight */}
+                        <polygon points="-32,-1 26,-8 48,0 24,0" fill="#e0f2fe" opacity="0.88" />
+                        <line x1="-42" y1="0" x2="48" y2="0" stroke="#ffffff" strokeWidth="2.2" />
+                      </g>
+                    </g>
+                  </g>
+                  {/* Impact Iceberg erupting around the enemy */}
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy + 8})`}>
+                    <g className="animate-elem-iceberg">
+                      {/* Cracked frozen ground */}
+                      <ellipse cx="0" cy="2" rx="64" ry="26" fill="rgba(56,189,248,0.34)" stroke="#e0f2fe" strokeWidth="3.2" />
+                      <path
+                        d="M-42,6 L-18,0 L-28,-10 M44,4 L18,-2 L30,-10 M-8,18 L0,2 L12,16"
+                        fill="none"
+                        stroke="#bae6fd"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                      />
+                      {/* Rear deep-blue glacier spikes */}
+                      <polygon points="-38,4 -28,-54 -8,-12" fill="#0284c7" stroke="#082f49" strokeWidth="2" strokeLinejoin="round" />
+                      <polygon points="8,-10 28,-58 40,4" fill="#0369a1" stroke="#082f49" strokeWidth="2" strokeLinejoin="round" />
+                      {/* Main towering translucent iceberg crystal encasing the enemy */}
+                      <polygon
+                        points="-34,6 -22,-42 -2,-78 20,-40 34,6 0,18"
+                        fill="#38bdf8"
+                        fillOpacity="0.72"
+                        stroke="#e0f2fe"
+                        strokeWidth="2.8"
+                        strokeLinejoin="round"
+                      />
+                      {/* Bright icy bevel facets */}
+                      <polygon points="-22,-42 -2,-78 2,-10 -34,6" fill="#bae6fd" fillOpacity="0.58" />
+                      <polygon points="2,-10 20,-40 34,6 0,18" fill="#0ea5e9" fillOpacity="0.48" />
+                      <polygon points="-8,-68 -2,-78 10,-46 0,-26" fill="#ffffff" fillOpacity="0.75" />
+                      {/* Front sharp ice fangs */}
+                      <polygon points="-46,8 -32,-24 -16,10" fill="#7dd3fc" stroke="#0c4a6e" strokeWidth="1.8" strokeLinejoin="round" />
+                      <polygon points="16,10 34,-26 48,8" fill="#bae6fd" stroke="#0c4a6e" strokeWidth="1.8" strokeLinejoin="round" />
+                      <polygon points="-14,14 -2,-28 12,14" fill="#e0f2fe" fillOpacity="0.72" stroke="#0284c7" strokeWidth="1.6" strokeLinejoin="round" />
+                    </g>
+                    {/* Shattering frost shards floating upward */}
+                    <g className="animate-elem-iceberg-shards">
+                      <polygon points="-40,-28 -34,-44 -28,-28 -34,-20" fill="#e0f2fe" stroke="#0284c7" strokeWidth="1.2" />
+                      <polygon points="30,-34 36,-50 42,-34 36,-24" fill="#bae6fd" stroke="#0284c7" strokeWidth="1.2" />
+                      <polygon points="-10,-68 -5,-82 0,-68 -5,-60" fill="#ffffff" />
+                      <polygon points="12,-58 18,-70 22,-58 18,-50" fill="#7dd3fc" />
+                    </g>
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'elem_rock_pillar') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy + 6})`}>
+                  <ellipse cx="0" cy="2" rx="48" ry="19" fill="rgba(132,204,22,0.22)" stroke="#bef264" strokeWidth="3" className="animate-ring-expand" />
+                  <g className="animate-elem-rock-erupt">
+                    <polygon points="-24,0 -16,-48 0,-64 16,-46 24,0" fill="#65a30d" stroke="#292524" strokeWidth="2.8" strokeLinejoin="round" />
+                    <polygon points="-10,0 0,-64 11,0" fill="#a3e635" opacity="0.65" />
+                    <polygon points="-36,4 -28,-24 -18,4" fill="#78716c" stroke="#292524" strokeWidth="2" />
+                    <polygon points="18,4 29,-28 38,4" fill="#57534e" stroke="#292524" strokeWidth="2" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'elem_cyclone') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy})`}>
+                  <ellipse cx="0" cy="2" rx="58" ry="24" fill="rgba(45,212,191,0.18)" stroke="#5eead4" strokeWidth="2.8" className="animate-storm-ring" />
+                  {[
+                    { y: -86, rx: 38, ry: 10, c: '#0d9488', d: 30 },
+                    { y: -62, rx: 28, ry: 8, c: '#2dd4bf', d: 90 },
+                    { y: -38, rx: 20, ry: 6.5, c: '#5eead4', d: 150 },
+                    { y: -16, rx: 13, ry: 5, c: '#ccfbf1', d: 210 },
+                  ].map((b, i) => (
+                    <g key={i} transform={`translate(0, ${b.y})`} className="animate-tornado-band" style={{ animationDelay: `${b.d}ms` }}>
+                      <ellipse cx="0" cy="0" rx={b.rx} ry={b.ry} fill="none" stroke={b.c} strokeWidth="4.6" />
+                    </g>
+                  ))}
+                  <path
+                    d="M-34,-86 C30,-68 -24,-42 18,-18 C-14,-4 10,4 -4,10"
+                    fill="none"
+                    stroke="#ccfbf1"
+                    strokeWidth="2.8"
+                    className="animate-tornado-ribbon"
+                  />
+                </g>
+              );
+            }
+
+            if (fx.kind === 'elem_convergence') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 6})`}>
+                  <ellipse cx="0" cy="6" rx="92" ry="38" fill="rgba(167,139,250,0.2)" stroke="#fde047" strokeWidth="3.6" className="animate-ring-expand" />
+                  <g className="animate-elem-convergence">
+                    {/* Prismatic four-element magic ring */}
+                    <circle cx="0" cy="-16" r="52" fill="rgba(254,240,138,0.18)" stroke="#ffffff" strokeWidth="3.5" strokeDasharray="16 10" />
+                    {/* 4 Elemental Orbs converging */}
+                    <circle cx="0" cy="-68" r="14" fill="#f97316" stroke="#fef08a" strokeWidth="3" />
+                    <circle cx="52" cy="-16" r="14" fill="#0ea5e9" stroke="#e0f2fe" strokeWidth="3" />
+                    <circle cx="0" cy="36" r="14" fill="#84cc16" stroke="#ecfccb" strokeWidth="3" />
+                    <circle cx="-52" cy="-16" r="14" fill="#2dd4bf" stroke="#ccfbf1" strokeWidth="3" />
+                    {/* Central blinding star */}
+                    <polygon
+                      points="0,-54 11,-24 44,-16 12,-8 0,24 -12,-8 -44,-16 -11,-24"
+                      fill="#fef08a"
+                      stroke="#ffffff"
+                      strokeWidth="2.5"
+                    />
+                  </g>
+                </g>
+              );
+            }
+
             if (fx.kind === 'portal_burst') {
               return (
                 <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 8})`}>
@@ -3323,6 +3961,170 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                     strokeLinejoin="round"
                     className="animate-ring-expand"
                   />
+                </g>
+              );
+            }
+
+            // Griffin: Picotazo (sharp snapping beak strike + flying feathers)
+            if (fx.kind === 'griffin_peck') {
+              const dir = pTo.sx >= pFrom.sx ? 1 : -1;
+              const featherColor = fx.element === 'earth' ? '#4ade80' : '#38bdf8';
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 20})`}>
+                  <circle cx="0" cy="0" r="18" fill="none" stroke={featherColor} strokeWidth="2.6" className="animate-ring-expand" />
+                  <g transform={`scale(${dir}, 1)`}>
+                    <g className="animate-griffin-peck">
+                      {/* Sharp descending beak silhouette */}
+                      <path
+                        d="M-24,-22 L6,-4 L-2,6 L-28,-8 Z"
+                        fill="#fbbf24"
+                        stroke="#1c120d"
+                        strokeWidth="2"
+                        strokeLinejoin="round"
+                      />
+                      <path d="M-22,-16 L2,-3 L-8,0 Z" fill="#fef3c7" opacity="0.85" />
+                      {/* Sharp lower jaw snap */}
+                      <path d="M-20,-4 L2,4 L-12,10 Z" fill="#d97706" stroke="#1c120d" strokeWidth="1.6" />
+                    </g>
+                  </g>
+                  {/* Tiny impact feathers */}
+                  <g className="animate-griffin-feathers">
+                    <path d="M-12,-6 Q-20,-16 -10,-20 Q-4,-12 -12,-6 Z" fill={featherColor} stroke="#1c120d" strokeWidth="1" />
+                    <path d="M10,-8 Q22,-14 16,-24 Q6,-16 10,-8 Z" fill="#fef9c3" stroke="#1c120d" strokeWidth="1" />
+                    <path d="M4,6 Q14,0 18,-8 Q8,-4 4,6 Z" fill={featherColor} stroke="#1c120d" strokeWidth="1" />
+                  </g>
+                  <circle cx="0" cy="0" r="6" fill="#fffbeb" className="animate-ring-expand" />
+                </g>
+              );
+            }
+
+            // Griffin: Garras (3 fierce curved claw slash marks)
+            if (fx.kind === 'griffin_claw') {
+              const clawColor = fx.element === 'air' ? '#c084fc' : fx.element === 'water' ? '#38bdf8' : '#fb923c';
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 20})`}>
+                  <circle cx="0" cy="0" r="22" fill="none" stroke={clawColor} strokeWidth="2.8" className="animate-ring-expand" />
+                  <g className="animate-griffin-claw">
+                    <path d="M-22,-16 Q-2,-2 18,16" fill="none" stroke="#1c120d" strokeWidth="7" strokeLinecap="round" />
+                    <path d="M-14,-22 Q6,-8 24,8" fill="none" stroke="#1c120d" strokeWidth="7" strokeLinecap="round" />
+                    <path d="M-26,-6 Q-6,8 12,24" fill="none" stroke="#1c120d" strokeWidth="6" strokeLinecap="round" />
+                    <path d="M-22,-16 Q-2,-2 18,16" fill="none" stroke={clawColor} strokeWidth="4" strokeLinecap="round" />
+                    <path d="M-14,-22 Q6,-8 24,8" fill="none" stroke="#ffffff" strokeWidth="3.5" strokeLinecap="round" />
+                    <path d="M-26,-6 Q-6,8 12,24" fill="none" stroke={clawColor} strokeWidth="3.2" strokeLinecap="round" />
+                  </g>
+                </g>
+              );
+            }
+
+            // Griffin Verde: Salto de Plumas (linear arc + feather burst + landing shockwave)
+            if (fx.kind === 'griffin_feather_leap') {
+              const midX = (pFrom.sx + pTo.sx) / 2;
+              const midY = Math.min(pFrom.sy, pTo.sy) - 96;
+              return (
+                <g key={fx.id}>
+                  <path
+                    d={`M${pFrom.sx},${pFrom.sy - 22} Q${midX},${midY} ${pTo.sx},${pTo.sy - 18}`}
+                    fill="none"
+                    stroke="#86efac"
+                    strokeWidth="4.5"
+                    strokeLinecap="round"
+                    strokeDasharray="10 6"
+                    className="animate-spartan-leap-arc"
+                  />
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 10})`}>
+                    <ellipse cx="0" cy="0" rx="34" ry="17" fill="none" stroke="#22c55e" strokeWidth="3.6" className="animate-ring-expand" />
+                    <ellipse cx="0" cy="0" rx="22" ry="11" fill="none" stroke="#bbf7d0" strokeWidth="2.4" className="animate-ring-expand" />
+                    <g className="animate-griffin-feathers">
+                      <path d="M-24,-6 Q-34,-20 -20,-26 Q-12,-14 -24,-6 Z" fill="#4ade80" stroke="#14532d" strokeWidth="1.2" />
+                      <path d="M22,-8 Q36,-18 26,-30 Q14,-18 22,-8 Z" fill="#86efac" stroke="#14532d" strokeWidth="1.2" />
+                      <path d="M-6,-14 Q-12,-32 2,-38 Q8,-24 -6,-14 Z" fill="#dcfce7" stroke="#14532d" strokeWidth="1.2" />
+                      <path d="M12,4 Q24,2 30,-10 Q18,-8 12,4 Z" fill="#22c55e" stroke="#14532d" strokeWidth="1.2" />
+                    </g>
+                  </g>
+                </g>
+              );
+            }
+
+            // Griffin Morado: Viento Arcano (+1 PA, +1 PM, +10% dmg buff aura)
+            if (fx.kind === 'griffin_sky_buff') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 20})`}>
+                  <ellipse cx="0" cy="8" rx="30" ry="14" fill="#a855f7" fillOpacity="0.22" stroke="#c084fc" strokeWidth="2.8" className="animate-ring-expand" />
+                  <g className="animate-griffin-fury">
+                    <path d="M-20,6 Q-28,-16 0,-34 Q28,-16 20,6" fill="none" stroke="#d8b4fe" strokeWidth="2.8" strokeLinecap="round" />
+                    <path d="M-10,-8 L0,-18 L10,-8" fill="none" stroke="#f0abfc" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M-10,-20 L0,-30 L10,-20" fill="none" stroke="#fef08a" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                    <circle cx="-18" cy="-14" r="3" fill="#e9d5ff" />
+                    <circle cx="18" cy="-10" r="2.6" fill="#67e8f9" />
+                    <circle cx="0" cy="-38" r="3.2" fill="#fde047" />
+                  </g>
+                </g>
+              );
+            }
+
+            // Griffin Rojo: Alas de Fuego (twin blazing wing sweep)
+            if (fx.kind === 'griffin_fire_wings') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 22})`}>
+                  <ellipse cx="0" cy="6" rx="28" ry="13" fill="#ef4444" fillOpacity="0.2" stroke="#fb923c" strokeWidth="2.6" className="animate-ring-expand" />
+                  <g className="animate-griffin-wings">
+                    {/* Left blazing wing */}
+                    <path
+                      d="M-2,0 Q-22,-28 -44,-14 Q-32,-2 -38,8 Q-20,4 -2,10 Z"
+                      fill="#ea580c"
+                      stroke="#fef08a"
+                      strokeWidth="1.8"
+                      strokeLinejoin="round"
+                    />
+                    <path d="M-4,0 Q-18,-18 -32,-10 Q-22,0 -4,6 Z" fill="#facc15" opacity="0.88" />
+                    {/* Right blazing wing */}
+                    <path
+                      d="M2,0 Q22,-28 44,-14 Q32,-2 38,8 Q20,4 2,10 Z"
+                      fill="#dc2626"
+                      stroke="#fef08a"
+                      strokeWidth="1.8"
+                      strokeLinejoin="round"
+                    />
+                    <path d="M4,0 Q18,-18 32,-10 Q22,0 4,6 Z" fill="#fb923c" opacity="0.88" />
+                  </g>
+                </g>
+              );
+            }
+
+            // Griffin Rojo: Furia Carmesí (+30% damage 1t, +20% damage taken 2t)
+            if (fx.kind === 'griffin_red_fury') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 18})`}>
+                  <ellipse cx="0" cy="10" rx="34" ry="16" fill="#dc2626" fillOpacity="0.28" stroke="#f87171" strokeWidth="3.2" className="animate-ring-expand" />
+                  <g className="animate-griffin-fury">
+                    {/* Jagged crimson rage flames rising around the griffin */}
+                    <path
+                      d="M-24,8 L-18,-14 L-10,-2 L0,-34 L10,-4 L18,-16 L24,8 Q0,18 -24,8 Z"
+                      fill="#dc2626"
+                      fillOpacity="0.65"
+                      stroke="#fef08a"
+                      strokeWidth="2"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d="M-14,6 L-6,-14 L0,-26 L6,-12 L14,6 Q0,12 -14,6 Z"
+                      fill="#fb923c"
+                      fillOpacity="0.72"
+                    />
+                    <text
+                      x="0"
+                      y="-38"
+                      textAnchor="middle"
+                      fontSize="11"
+                      fontWeight="900"
+                      fill="#fef08a"
+                      stroke="#450a0a"
+                      strokeWidth="3"
+                      paintOrder="stroke"
+                    >
+                      FURIA +30%
+                    </text>
+                  </g>
                 </g>
               );
             }

@@ -1,0 +1,241 @@
+import React, { useState } from 'react';
+import { Check, Coins, ShoppingBag, X } from 'lucide-react';
+import { RELICS } from '../game/data';
+import { ProgressionState, Relic } from '../game/types';
+import { ElementIcon } from './UnitSprites';
+
+type ShopFilter = 'all' | 'helmet' | 'chest' | 'boots' | 'runes_relics';
+type ShopTier = 'griffin' | 'dragon';
+
+interface ShopModalProps {
+  progression: ProgressionState;
+  defaultTier: ShopTier;
+  onBuyItem: (itemId: string) => void;
+  onClose: () => void;
+}
+
+const SLOT_LABELS: Record<ShopFilter, string> = {
+  all: 'Todos',
+  helmet: 'Cascos',
+  chest: 'Pecheras',
+  boots: 'Botas',
+  runes_relics: 'Runas y Reliquias',
+};
+
+function matchesFilter(item: Relic, filter: ShopFilter): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'runes_relics') return item.slot === 'rune' || item.slot === 'relic';
+  return item.slot === filter;
+}
+
+export const ShopModal: React.FC<ShopModalProps> = ({
+  progression,
+  defaultTier,
+  onBuyItem,
+  onClose,
+}) => {
+  const [tier, setTier] = useState<ShopTier>(defaultTier);
+  const [filter, setFilter] = useState<ShopFilter>('all');
+
+  const selectedHero = progression.heroes[progression.selectedHeroId];
+  const heroLevel = selectedHero?.level ?? 1;
+
+  const shopItems = RELICS.filter((item) => {
+    if (item.dropOnly) return false;
+    const itemTier: ShopTier = item.theme === 'griffin' ? 'griffin' : 'dragon';
+    return itemTier === tier && matchesFilter(item, filter);
+  });
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/65 backdrop-blur-[2px] animate-fade-in-scale"
+      onClick={onClose}
+    >
+      <div
+        className="panel-parchment w-full max-w-2xl max-h-[86vh] flex flex-col rounded-2xl overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3 px-4 py-3 bg-[#2c1f16] text-[#fff6e0] border-b-2 border-[#160f0a]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#d97706] border-2 border-[#fde047] flex items-center justify-center shrink-0">
+              <ShoppingBag className="w-5 h-5 text-white" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="font-display text-lg font-bold leading-tight truncate">
+                Tienda de la Mazmorra
+              </h3>
+              <p className="text-[11px] text-[#fde68a]">
+                Tu héroe: Niv. {heroLevel} · Dragón 1–5 · Grifo 6–10 · Runas y Reliquias Niv. 10
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span className="px-2.5 py-1 rounded-lg bg-black/35 text-[#fde047] text-xs font-extrabold flex items-center gap-1 tabular-nums">
+              <Coins className="w-3.5 h-3.5" />
+              {progression.gold}
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[#fff6e0] cursor-pointer"
+              aria-label="Cerrar tienda"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Tier toggle */}
+        <div className="px-4 pt-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setTier('griffin')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer ${
+                tier === 'griffin'
+                  ? 'bg-[#581c87] text-[#fef08a] border-[#2e1065] shadow-[0_2px_0_#1b0b2e]'
+                  : 'bg-[#fffaf0] text-[#4a3527] border-[#3c2b1f]/30 hover:bg-[#f3e8ff]'
+              }`}
+            >
+              Grifos · Niv. 6–10
+            </button>
+            <button
+              type="button"
+              onClick={() => setTier('dragon')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer ${
+                tier === 'dragon'
+                  ? 'bg-[#9b2d14] text-[#fef08a] border-[#450a0a] shadow-[0_2px_0_#2b0e08]'
+                  : 'bg-[#fffaf0] text-[#4a3527] border-[#3c2b1f]/30 hover:bg-[#fee2e2]'
+              }`}
+            >
+              Dragones · Niv. 1–5
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1">
+            {(['all', 'helmet', 'chest', 'boots', 'runes_relics'] as ShopFilter[]).map((key) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFilter(key)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                  filter === key
+                    ? 'bg-[#3c2b1f] text-[#fff8e6] border-[#1f140d]'
+                    : 'bg-[#fffaf0]/85 text-[#4a3527] border-[#3c2b1f]/25 hover:bg-[#fef3c7]'
+                }`}
+              >
+                {SLOT_LABELS[key]}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Item list */}
+        <div className="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {shopItems.map((item) => {
+            const owned = progression.ownedRelics.includes(item.id);
+            const canAfford = progression.gold >= item.cost;
+            const stats: string[] = [];
+            if (item.bonusHp) stats.push(`+${item.bonusHp} PV`);
+            if (item.bonusAtk) stats.push(`+${item.bonusAtk} Poder`);
+            if (item.bonusPa) stats.push(`+${item.bonusPa} PA`);
+            if (item.bonusPm) stats.push(`+${item.bonusPm} PM`);
+            if (item.bonusShield) stats.push(`+${item.bonusShield} Esc.`);
+            if (item.bonusPushDmg) stats.push(`+${item.bonusPushDmg} Emp.`);
+
+            const minLv = item.minLevel ?? 1;
+            const maxLv = item.maxLevel ?? (item.theme === 'griffin' ? 10 : 5);
+            const isLockedLevel = heroLevel < minLv;
+
+            return (
+              <div
+                key={item.id}
+                className={`p-3 rounded-xl border-2 flex flex-col justify-between gap-2 ${
+                  item.theme === 'griffin'
+                    ? 'bg-[#faf5ff]/95 border-[#6b21a8]/35'
+                    : 'bg-[#fffaf0]/95 border-[#3c2b1f]/25'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
+                        item.theme === 'griffin'
+                          ? 'bg-[#f3e8ff] border-[#7e22ce]/35'
+                          : 'bg-[#fef3c7] border-[#b45309]/30'
+                      }`}
+                    >
+                      <ElementIcon element={item.element} className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-bold text-xs text-[#261a12] leading-tight truncate">
+                        {item.name}
+                      </div>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span
+                          className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded ${
+                            item.theme === 'griffin'
+                              ? 'bg-[#581c87] text-[#fef08a]'
+                              : 'bg-[#9b2d14] text-[#fef08a]'
+                          }`}
+                        >
+                          {minLv === maxLv ? `Niv. ${minLv}` : `Niv. ${minLv}–${maxLv}`}
+                        </span>
+                        <span className="text-[10px] font-semibold text-[#6b4f3d] capitalize">
+                          {item.slot === 'helmet'
+                            ? 'Casco'
+                            : item.slot === 'chest'
+                              ? 'Pechera'
+                              : item.slot === 'boots'
+                                ? 'Botas'
+                                : item.slot === 'rune'
+                                  ? 'Runa'
+                                  : 'Reliquia'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="text-[11px] font-bold text-[#4a3527] tabular-nums">
+                  {stats.join(' · ')}
+                </div>
+                <p className="text-[10.5px] text-[#5c4536] leading-snug">{item.description}</p>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  {isLockedLevel ? (
+                    <span className="text-[10px] font-bold text-[#b45309]">
+                      Equipable al Niv. {minLv}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-bold text-[#15803d]">
+                      Listo para equipar
+                    </span>
+                  )}
+
+                  {owned ? (
+                    <span className="px-2.5 py-1 rounded-lg bg-[#dcfce7] text-[#166534] border border-[#15803d]/30 text-[11px] font-extrabold inline-flex items-center gap-1">
+                      <Check className="w-3.5 h-3.5" />
+                      Comprado
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!canAfford}
+                      onClick={() => onBuyItem(item.id)}
+                      className="btn-tactile px-3 py-1 rounded-lg bg-[#d97706] disabled:bg-[#9b9187] text-white text-[11px] font-extrabold tabular-nums cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-1"
+                    >
+                      <Coins className="w-3 h-3 text-[#fef08a]" />
+                      {item.cost} oro
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};

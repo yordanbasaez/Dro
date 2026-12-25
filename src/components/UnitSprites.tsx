@@ -705,6 +705,115 @@ export const HeroSprite: React.FC<{
     );
   }
 
+  if (archetype === 'elemental_mage') {
+    // Orin — Elemental Archmage with indigo-and-gold rune cloak, dark teal hair, prismatic staff & 4 orbiting elemental orbs
+    return (
+      <g transform={`scale(${flip}, 1)`}>
+        <g className="animate-unit-bob">
+          {/* Four orbiting elemental orbs (Fire, Water, Earth, Air) circling behind & around Orin */}
+          <g transform="translate(0, -28)">
+            <g className="animate-elem-orbit">
+              {/* Fire orb */}
+              <circle cx="-24" cy="-12" r="5" fill="#f97316" stroke="#7c2d12" strokeWidth="1.3" />
+              <circle cx="-24" cy="-13" r="2.2" fill="#fef08a" />
+              {/* Water orb */}
+              <circle cx="24" cy="-12" r="4.8" fill="#0ea5e9" stroke="#082f49" strokeWidth="1.3" />
+              <circle cx="23" cy="-13.5" r="1.9" fill="#e0f2fe" />
+              {/* Earth crystal */}
+              <polygon points="-18,17 -13,12 -8,17 -11,22 -16,22" fill="#84cc16" stroke="#365314" strokeWidth="1.2" />
+              {/* Air swirl */}
+              <circle cx="19" cy="16" r="4.6" fill="#2dd4bf" stroke="#134e4a" strokeWidth="1.3" />
+              <circle cx="19" cy="16" r="2" fill="#ccfbf1" />
+            </g>
+          </g>
+
+          {/* Flowing indigo & gold rune cloak */}
+          <path
+            d="M-11,-32 C-24,-22 -27,-4 -20,8 L-4,3 L4,3 L20,8 C24,-3 20,-20 11,-32 Z"
+            fill="#312e81"
+            stroke="#1e1b4b"
+            strokeWidth="2.1"
+            strokeLinejoin="round"
+            className="animate-cape-sway"
+          />
+          <path
+            d="M-18,4 L-12,-22 L-6,-22 L-10,5 Z M10,5 L6,-22 L12,-22 L17,4 Z"
+            fill="#4338ca"
+            opacity="0.72"
+          />
+          {/* Gold hem trim */}
+          <path d="M-20,7 Q0,1 20,7" fill="none" stroke="#fbbf24" strokeWidth="2" strokeLinecap="round" />
+
+          {/* Dark boots */}
+          <path d="M-7,-6 L-9,5 L-2,5.5 L-1,-6 Z" fill="#1e293b" stroke="#0f172a" strokeWidth="1.8" />
+          <path d="M1,-6 L2,5.5 L9,5 L7,-6 Z" fill="#1e293b" stroke="#0f172a" strokeWidth="1.8" />
+
+          {/* Inner teal mage tunic & leather belt with glowing cyan buckle */}
+          <path
+            d="M-9.5,-30 L9.5,-30 L8,-6 L-8,-6 Z"
+            fill="#155e75"
+            stroke="#083344"
+            strokeWidth="1.9"
+            strokeLinejoin="round"
+          />
+          <rect x="-9" y="-15" width="18" height="3.8" rx="1" fill="#5c3618" stroke="#24140a" strokeWidth="1.2" />
+          <polygon points="0,-16.5 3.4,-13.1 0,-9.7 -3.4,-13.1" fill="#38bdf8" stroke="#082f49" strokeWidth="1.1" />
+
+          {/* High indigo mage collar with gold clasp */}
+          <path
+            d="M-12.5,-32 Q0,-23 12.5,-32 L10.5,-37 Q0,-30 -10.5,-37 Z"
+            fill="#4338ca"
+            stroke="#1e1b4b"
+            strokeWidth="1.9"
+            strokeLinejoin="round"
+          />
+          <path d="M-10,-31 Q0,-25 10,-31" fill="none" stroke="#fbbf24" strokeWidth="1.6" />
+          <circle cx="0" cy="-29.5" r="2.8" fill="#fbbf24" stroke="#78350f" strokeWidth="1.1" />
+
+          {/* Wooden arcane staff with prismatic crystal held forward */}
+          <path
+            d="M15,6 L18,-44 C18,-51 12,-53 10,-48 C9,-45 11,-43 13,-44"
+            fill="none"
+            stroke="#5c3618"
+            strokeWidth="3.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M18,-44 C24,-49 23,-56 17,-57"
+            fill="none"
+            stroke="#78350f"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+          {/* Prismatic glowing crystal at top of staff */}
+          <g transform="translate(17, -49)" className="animate-portal-pulse">
+            <polygon points="0,-8.5 5.8,-1 0,7.5 -5.8,-1" fill="#67e8f9" stroke="#1e1b4b" strokeWidth="1.4" />
+            <polygon points="0,-8.5 5.8,-1 0,-1" fill="#f472b6" opacity="0.82" />
+            <polygon points="-5.8,-1 0,-1 0,7.5" fill="#fde047" opacity="0.82" />
+            <circle cx="0" cy="-1" r="2" fill="#ffffff" />
+          </g>
+
+          {/* Head, confident teal eyes & spiky dark teal hair */}
+          <circle cx="0" cy="-42.5" r="8.8" fill="#f1c7a5" stroke="#231610" strokeWidth="1.9" />
+          <path d="M-4.8,-43.2 L-1.4,-42.6 M1.4,-42.6 L4.8,-43.2" stroke="#18120e" strokeWidth="2.1" strokeLinecap="round" />
+          <circle cx="-3" cy="-41" r="1.4" fill="#14b8a6" />
+          <circle cx="3" cy="-41" r="1.4" fill="#14b8a6" />
+          <path d="M-2.2,-37.5 Q0,-36.2 2.2,-37.5" fill="none" stroke="#7c4f32" strokeWidth="1.3" strokeLinecap="round" />
+          {/* Spiky dark teal anime hair */}
+          <path
+            d="M-10.5,-42 C-12,-50 -8,-57 -1,-57.5 C3,-59 9.5,-56 10.5,-48 C12,-46 11,-42 9.5,-41 L7.5,-45.5 L4.5,-43 L2,-48 L-1,-43.5 L-4,-47.5 L-6.8,-43.5 L-9,-45 Z"
+            fill="#0f4c5c"
+            stroke="#08242b"
+            strokeWidth="1.9"
+            strokeLinejoin="round"
+          />
+          <path d="M-5,-53 L-1,-55 L4,-52" fill="none" stroke="#2dd4bf" strokeWidth="1.3" opacity="0.6" />
+        </g>
+      </g>
+    );
+  }
+
   // Colt — Fiery Red Skeleton Gunslinger (matches red-fire skeleton cowboy portrait on world map & battle)
   return (
     <g transform={`scale(${flip}, 1)`}>
@@ -918,13 +1027,120 @@ const DRAGON_PALETTES: Record<
     accent: '#b8d14a',
   },
   air: {
-    body: '#168f91',
-    belly: '#f2e09d',
-    wing: '#0f5c73',
-    horn: '#f7efd2',
-    eye: '#fef08a',
-    outline: '#0d2630',
-    accent: '#ffd166',
+    body: '#7e22ce',
+    belly: '#e9d5ff',
+    wing: '#4c1d95',
+    horn: '#f3e8ff',
+    eye: '#fde047',
+    outline: '#1e0a36',
+    accent: '#c084fc',
+  },
+};
+
+const GRIFFIN_PALETTES: Record<
+  'griffin_blue' | 'griffin_red' | 'griffin_green' | 'griffin_sky' | 'griffin_gold_boss',
+  {
+    body: string;
+    shade: string;
+    chest: string;
+    chestShade: string;
+    wingTop: string;
+    wingMid: string;
+    wingTip: string;
+    wingStreak: string;
+    beak: string;
+    beakShade: string;
+    eye: string;
+    outline: string;
+    accent: string;
+    bracer: string;
+    paw: string;
+  }
+> = {
+  griffin_blue: {
+    body: '#1e3a8a',
+    shade: '#102255',
+    chest: '#f4f8ff',
+    chestShade: '#c7d9f2',
+    wingTop: '#f1f5f9',
+    wingMid: '#1d4ed8',
+    wingTip: '#0d1b44',
+    wingStreak: '#60a5fa',
+    beak: '#7c93ad',
+    beakShade: '#425770',
+    eye: '#f59e0b',
+    outline: '#0d1528',
+    accent: '#93c5fd',
+    bracer: '#94a3b8',
+    paw: '#9eb1c8',
+  },
+  griffin_red: {
+    body: '#7f1d1d',
+    shade: '#4a0d0d',
+    chest: '#fff7f5',
+    chestShade: '#e8c7c2',
+    wingTop: '#fef2f2',
+    wingMid: '#b91c1c',
+    wingTip: '#350808',
+    wingStreak: '#f87171',
+    beak: '#788496',
+    beakShade: '#434c59',
+    eye: '#fbbf24',
+    outline: '#1f0a09',
+    accent: '#fca5a5',
+    bracer: '#a8a29e',
+    paw: '#b8a8a6',
+  },
+  griffin_green: {
+    body: '#14532d',
+    shade: '#0a2f18',
+    chest: '#f3fcf5',
+    chestShade: '#c3e0cb',
+    wingTop: '#f0fdf4',
+    wingMid: '#15803d',
+    wingTip: '#052110',
+    wingStreak: '#4ade80',
+    beak: '#7b8c87',
+    beakShade: '#42524d',
+    eye: '#facc15',
+    outline: '#081f11',
+    accent: '#86efac',
+    bracer: '#9aa7a2',
+    paw: '#a7beb2',
+  },
+  griffin_sky: {
+    body: '#581c87',
+    shade: '#3b0764',
+    chest: '#faf5ff',
+    chestShade: '#e0cff0',
+    wingTop: '#f5f3ff',
+    wingMid: '#7e22ce',
+    wingTip: '#2e1065',
+    wingStreak: '#c084fc',
+    beak: '#827c99',
+    beakShade: '#4b4561',
+    eye: '#f59e0b',
+    outline: '#1b0b2e',
+    accent: '#d8b4fe',
+    bracer: '#a1a1aa',
+    paw: '#b6abc4',
+  },
+  griffin_gold_boss: {
+    body: '#f59e0b',
+    shade: '#b45309',
+    chest: '#fffbeb',
+    chestShade: '#fde68a',
+    wingTop: '#fde047',
+    wingMid: '#d97706',
+    wingTip: '#92400e',
+    wingStreak: '#fef08a',
+    beak: '#fef9c3',
+    beakShade: '#b45309',
+    eye: '#ffffff',
+    outline: '#451a03',
+    accent: '#fef08a',
+    bracer: '#fcd34d',
+    paw: '#f59e0b',
   },
 };
 
@@ -933,9 +1149,696 @@ export const DragonSprite: React.FC<{
   element: ElementType;
   facing: 'left' | 'right';
   isBoss?: boolean;
-}> = ({ element, facing, isBoss }) => {
+}> = ({ variant, element, facing, isBoss }) => {
   const pal = DRAGON_PALETTES[element];
-  const flip = facing === 'right' ? -1 : 1; // Default dragon faces left toward heroes
+  const flip = facing === 'right' ? -1 : 1; // Default enemy faces left toward heroes
+  const isGriffin = variant.startsWith('griffin_');
+
+  if (isGriffin) {
+    const gPal =
+      GRIFFIN_PALETTES[
+        variant as 'griffin_blue' | 'griffin_red' | 'griffin_green' | 'griffin_sky' | 'griffin_gold_boss'
+      ];
+    const isGoldBoss = variant === 'griffin_gold_boss' || Boolean(isBoss);
+    const gScale = isGoldBoss ? 1.58 : 1.02;
+
+    if (!isGoldBoss) {
+      // Normal Griffin redesigned to match user's reference artwork:
+      // Tall proud eagle-lion stance, shaggy white mane/chest/belly, dark rich colored wings & rump
+      // with bright elemental feather streaks, far wing arching forward, swept dark-tipped ear tufts,
+      // sleek slate hooked beak, silver ankle bracers, curved dark talons & dark-tipped tufted tail.
+      return (
+        <g transform={`scale(${flip * gScale}, ${gScale})`}>
+          <g className="animate-dragon-breath">
+            {/* Far wing arching forward/left behind the puffed white chest */}
+            <g className="animate-wing-flap-back">
+              <path
+                d="M-6,-28 C-18,-32 -32,-31 -39,-24 C-41,-21 -38,-18 -34,-14 C-36,-11 -32,-9 -28,-11 C-29,-8 -25,-6 -20,-8 L-10,-15 Z"
+                fill={gPal.shade}
+                stroke={gPal.outline}
+                strokeWidth="1.9"
+                strokeLinejoin="round"
+              />
+              {/* Vivid elemental highlight feather streak on far wing */}
+              <path
+                d="M-12,-24 C-22,-24 -30,-21 -35,-17 L-28,-13 C-22,-17 -16,-19 -10,-19 Z"
+                fill={gPal.wingStreak}
+                opacity="0.88"
+              />
+              {/* Feathered rim accent along top edge of far wing */}
+              <path
+                d="M-8,-27 C-19,-30 -31,-29 -37,-23"
+                fill="none"
+                stroke={gPal.wingTop}
+                strokeWidth="1.3"
+                strokeLinecap="round"
+                opacity="0.7"
+              />
+            </g>
+
+            {/* Long slender curved light tail whipping up into a dark-tipped feathered tuft */}
+            <g className="animate-tail-sway">
+              <path
+                d="M17,-18 C25,-12 28,-4 33,0 C38,4 43,1 42,-5"
+                fill="none"
+                stroke={gPal.outline}
+                strokeWidth="4.6"
+                strokeLinecap="round"
+              />
+              <path
+                d="M17,-18 C25,-12 28,-4 33,0 C38,4 43,1 42,-5"
+                fill="none"
+                stroke={gPal.chest}
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              />
+              {/* Soft shadow strand beside tail */}
+              <path
+                d="M19,-15 C24,-7 25,-1 27,3"
+                fill="none"
+                stroke={gPal.chestShade}
+                strokeWidth="1.2"
+                strokeLinecap="round"
+              />
+              {/* Fanned tail feather tuft (white base + dark color tip) */}
+              <path
+                d="M41,-5 C45,-8 47,-14 43,-18 C40,-15 39,-11 36,-14 C35,-9 37,-6 41,-5 Z"
+                fill={gPal.chest}
+                stroke={gPal.outline}
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M43,-18 C46,-15 46,-11 43,-9 C41,-11 40,-14 40,-15 Z"
+                fill={gPal.wingTip}
+              />
+              <path
+                d="M36,-14 C38,-14 39,-12 39,-10 L36,-10 Z"
+                fill={gPal.body}
+              />
+            </g>
+
+            {/* Far rear lion leg */}
+            <path
+              d="M12,-18 C16,-14 17,-6 14,-1 L16,3 L9,4 L8,0 C10,-6 10,-12 6,-16 Z"
+              fill={gPal.chestShade}
+              stroke={gPal.outline}
+              strokeWidth="1.7"
+              strokeLinejoin="round"
+            />
+            <path d="M9,3 L6,5 M11,4 L9,6" stroke={gPal.outline} strokeWidth="1.4" strokeLinecap="round" />
+
+            {/* Far front foreleg (behind front leg) */}
+            <path
+              d="M-8,-15 L-9,-2 L-11,2 L-16,3 L-15,-2 L-14,-16 Z"
+              fill={gPal.chestShade}
+              stroke={gPal.outline}
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+            />
+            {/* Engraved silver ankle bracer on far front leg */}
+            <rect
+              x="-14.8"
+              y="-5.8"
+              width="6.4"
+              height="3.2"
+              rx="0.9"
+              fill={gPal.bracer}
+              stroke={gPal.outline}
+              strokeWidth="1.2"
+            />
+
+            {/* Main proud standing torso (white belly + dark upper back/rump) */}
+            <path
+              d="M-15,-34 C-12,-42 -2,-42 6,-34 C14,-27 20,-22 20,-13 C18,-8 12,-9 6,-12 C1,-14 -4,-13 -9,-16 C-15,-21 -18,-27 -15,-34 Z"
+              fill={gPal.chest}
+              stroke={gPal.outline}
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
+            {/* Belly cool shadow */}
+            <path
+              d="M-6,-15 C-1,-14 4,-14 8,-16 C6,-19 0,-21 -5,-22 Z"
+              fill={gPal.chestShade}
+            />
+
+            {/* Dark colored rump & upper thigh feather cap */}
+            <path
+              d="M4,-25 C12,-28 20,-22 21,-13 C18,-13 15,-16 12,-14 C9,-16 7,-13 4,-17 C3,-20 3,-23 4,-25 Z"
+              fill={gPal.body}
+              stroke={gPal.outline}
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+            />
+
+            {/* Near rear lion leg (muscular fluffy white thigh + light shank + slate paw + dark talons) */}
+            <path
+              d="M5,-16 C9,-15 13,-13 14,-8 C14,-4 10,-2 8,1 L10,4 L2,5 L2,1 C4,-3 3,-8 1,-13 Z"
+              fill={gPal.chest}
+              stroke={gPal.outline}
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+            />
+            {/* Rear paw */}
+            <path
+              d="M1,1 L8,1 L9,5 L0,5 Z"
+              fill={gPal.paw}
+              stroke={gPal.outline}
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M1,4 L-3,6 M3,5 L0,7 M6,5 L4,7"
+              stroke={gPal.outline}
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+
+            {/* Near front foreleg (fluffy white upper thigh, light leg, engraved silver bracer, dark talons) */}
+            <path
+              d="M-11,-21 C-6,-22 -2,-18 -2,-12 L-4,0 L-2,4 L-12,5 L-11,0 C-12,-7 -13,-15 -11,-21 Z"
+              fill={gPal.chest}
+              stroke={gPal.outline}
+              strokeWidth="1.85"
+              strokeLinejoin="round"
+            />
+            {/* Dark shoulder cap blending into front wing */}
+            <path
+              d="M-9,-22 C-5,-23 -1,-20 -1,-16 C-4,-15 -7,-16 -10,-18 Z"
+              fill={gPal.body}
+            />
+            {/* Silver wrist bracer with etched line */}
+            <rect
+              x="-11.2"
+              y="-5.8"
+              width="7.8"
+              height="3.8"
+              rx="1"
+              fill={gPal.bracer}
+              stroke={gPal.outline}
+              strokeWidth="1.35"
+            />
+            <path d="M-10.4,-4 L-4.2,-4" stroke={gPal.chest} strokeWidth="0.9" opacity="0.85" />
+            {/* Front paw & powerful curved talons */}
+            <path
+              d="M-11,0 L-3,0 L-2,4.5 L-13,4.8 Z"
+              fill={gPal.paw}
+              stroke={gPal.outline}
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M-12,3.5 C-15,3.5 -17,5 -17.5,7 M-9,4.5 C-11,5 -12,6.8 -12,8 M-5,4.5 C-6,5.5 -6.5,7 -6,8"
+              stroke={gPal.outline}
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+
+            {/* Upright puffed white chest & shaggy jagged layered mane/ruff */}
+            <path
+              d="M-19,-32 C-22,-25 -19,-18 -12,-14 C-7,-11 -1,-14 0,-21 C-2,-28 -9,-34 -19,-32 Z"
+              fill={gPal.chest}
+              stroke={gPal.outline}
+              strokeWidth="1.9"
+              strokeLinejoin="round"
+            />
+            {/* Layered jagged shaggy mane feathers fanning outward around neck */}
+            <path
+              d="M-17,-44 L-23,-40 L-18,-38 L-24,-34 L-18,-32 L-22,-27 L-14,-28 L-16,-22 L-8,-26 L-5,-21 L-2,-28 L4,-27 L-1,-33 L7,-34 L-2,-38 L4,-41 L-5,-43 L-1,-47 L-10,-46 Z"
+              fill={gPal.chest}
+              stroke={gPal.outline}
+              strokeWidth="1.7"
+              strokeLinejoin="round"
+            />
+            {/* Inner cool-shaded mane tier lines for fluffy volume */}
+            <path
+              d="M-14,-36 L-8,-33 L-12,-30 L-5,-28 M-13,-41 L-7,-39"
+              fill="none"
+              stroke={gPal.chestShade}
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+
+            {/* Massive sweeping near feathered wing stretching high up and far back right */}
+            <g className="animate-wing-flap-front">
+              <path
+                d="M-5,-26 C-1,-40 4,-54 14,-57 C23,-60 36,-56 50,-48 C48,-43 45,-39 40,-37 C46,-33 43,-28 36,-28 C38,-23 32,-19 24,-21 C26,-16 19,-14 13,-17 C9,-14 1,-15 -4,-20 Z"
+                fill={gPal.body}
+                stroke={gPal.outline}
+                strokeWidth="2.1"
+                strokeLinejoin="round"
+              />
+              {/* Crisp bright upper wing edge highlight */}
+              <path
+                d="M8,-52 C17,-57 30,-56 46,-47 C42,-45 36,-46 30,-48 C22,-51 14,-51 8,-49 Z"
+                fill={gPal.wingTop}
+                opacity="0.95"
+              />
+              {/* Layered deep mid-wing coverts */}
+              <path
+                d="M-2,-26 C4,-39 11,-46 21,-45 C29,-44 37,-40 44,-36 C38,-35 31,-35 24,-33 C17,-31 10,-26 2,-22 Z"
+                fill={gPal.wingMid}
+                opacity="0.62"
+              />
+              {/* Iconic vivid elemental feather streaks across outer primaries */}
+              <path
+                d="M17,-50 C27,-48 37,-44 46,-38 L41,-35 C33,-40 24,-44 15,-46 Z"
+                fill={gPal.wingStreak}
+                opacity="0.95"
+              />
+              <path
+                d="M21,-44 C30,-41 38,-37 44,-32 L38,-31 C32,-35 25,-39 19,-41 Z"
+                fill={gPal.accent}
+                opacity="0.72"
+              />
+              {/* Subtle feather separation strokes */}
+              <path
+                d="M6,-34 C12,-41 20,-45 28,-44 M5,-27 C12,-34 21,-36 30,-34 M8,-21 C14,-26 21,-27 27,-25 M16,-19 C20,-22 25,-22 30,-20"
+                fill="none"
+                stroke={gPal.wingTip}
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                opacity="0.78"
+              />
+            </g>
+
+            {/* Regal eagle head, swept-back dark-tipped ear tufts, golden-amber eye & hooked slate beak */}
+            <g transform="translate(-14, -49)">
+              {/* Lower swept-back ear tuft */}
+              <path
+                d="M4,-4 L19,-9 L11,-1 L15,-2 L6,2 Z"
+                fill={gPal.chest}
+                stroke={gPal.outline}
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+              />
+              <path d="M12,-6 L19,-9 L13,-3 Z" fill={gPal.wingTip} />
+              {/* Upper swept-back ear tuft */}
+              <path
+                d="M0,-8 L11,-15 L5,-5 Z"
+                fill={gPal.chest}
+                stroke={gPal.outline}
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+              />
+              <path d="M5,-11 L11,-15 L7,-7 Z" fill={gPal.wingTip} />
+
+              {/* Angular eagle head & neck silhouette */}
+              <path
+                d="M-10,-3 C-10,-9 -3,-11 3,-8 C8,-5 10,2 6,7 C2,10 -5,9 -9,4 Z"
+                fill={gPal.chest}
+                stroke={gPal.outline}
+                strokeWidth="1.9"
+                strokeLinejoin="round"
+              />
+              {/* Subtle cheek shadow under eye */}
+              <path
+                d="M-6,4 C-1,6 3,5 5,3 C3,7 -2,8 -6,5 Z"
+                fill={gPal.chestShade}
+              />
+
+              {/* Fierce golden-amber eye + sharp brow ridge */}
+              <ellipse cx="-3.5" cy="-1.2" rx="2.4" ry="1.8" fill="#fef08a" stroke={gPal.outline} strokeWidth="0.9" />
+              <circle cx="-3.8" cy="-1.2" r="1.2" fill={gPal.eye} />
+              <circle cx="-4.1" cy="-1.2" r="0.65" fill={gPal.outline} />
+              <path
+                d="M-7.5,-3.2 L-0.8,-1.8"
+                stroke={gPal.outline}
+                strokeWidth="1.9"
+                strokeLinecap="round"
+              />
+
+              {/* Sleek hooked steel-grey/slate eagle beak */}
+              <path
+                d="M-8.5,-1.8 C-14.5,-2.4 -18.5,1.2 -17.5,6.8 C-15.8,4.6 -13.6,3.4 -11,3.3 L-8,3.3 Z"
+                fill={gPal.beak}
+                stroke={gPal.outline}
+                strokeWidth="1.75"
+                strokeLinejoin="round"
+              />
+              {/* Beak lower jaw shadow & nostril */}
+              <path
+                d="M-17.2,6.2 C-15,3.2 -12,2.2 -8.5,2.2 L-8.5,3.3 C-12,3.4 -15,4.2 -17.2,6.2 Z"
+                fill={gPal.beakShade}
+              />
+              <circle cx="-11.5" cy="0.3" r="0.7" fill={gPal.outline} />
+            </g>
+          </g>
+        </g>
+      );
+    }
+
+    // Golden Griffin Boss (Aurelios) — monstrous dark-bronze & spotted-gold apex predator
+    // matching user's reference artwork: colossal outstretched splayed wings with amber-gold rim-light,
+    // spiky swept-back savage hackle crest, spotted tawny-gold hindquarters, circular bronze chest
+    // medallion with fluttering royal blue ribbon, fierce glowing yellow eye & obsidian hooked beak.
+    return (
+      <g transform={`scale(${flip * gScale}, ${gScale})`}>
+        <g className="animate-dragon-breath">
+          {/* Ominous dark-bronze & blazing molten-gold boss aura */}
+          <ellipse
+            cx="0"
+            cy="5"
+            rx="34"
+            ry="12"
+            fill="rgba(180,83,9,0.28)"
+            stroke="#fbbf24"
+            strokeWidth="1.5"
+            strokeDasharray="6 3"
+            className="animate-portal-pulse"
+          />
+          <circle cx="0" cy="-30" r="30" fill="rgba(217,119,6,0.14)" className="animate-portal-pulse" />
+          <circle cx="0" cy="-34" r="21" fill="rgba(253,224,71,0.12)" className="animate-portal-pulse" />
+
+          {/* Colossal outstretched FAR wing sweeping wide forward/left with splayed fingered primaries */}
+          <g className="animate-wing-flap-back">
+            <path
+              d="M-6,-28 C-18,-36 -33,-43 -48,-46 C-52,-43 -56,-39 -52,-37 C-58,-34 -59,-30 -51,-29 C-56,-25 -54,-20 -46,-21 C-50,-16 -46,-12 -38,-14 C-41,-10 -36,-7 -28,-10 C-29,-7 -23,-7 -16,-12 L-8,-18 Z"
+              fill="#3d2211"
+              stroke="#160a04"
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+            />
+            {/* Deep bronze covert layers */}
+            <path
+              d="M-8,-28 C-20,-34 -33,-38 -45,-38 C-38,-32 -29,-27 -18,-23 C-14,-21 -10,-22 -8,-28 Z"
+              fill="#5c3317"
+            />
+            {/* Blazing molten-gold sunset glow catching underside primaries */}
+            <path
+              d="M-12,-23 L-47,-39 L-42,-34 L-14,-20 Z M-14,-19 L-49,-27 L-42,-23 L-13,-17 Z M-14,-16 L-44,-18 L-37,-14 L-12,-14 Z M-13,-13 L-35,-10 L-29,-9 L-11,-11 Z"
+              fill="#d97706"
+              opacity="0.72"
+            />
+            <path
+              d="M-28,-29 L-50,-36 M-26,-23 L-48,-25 M-24,-18 L-43,-17 M-22,-13 L-34,-10"
+              stroke="#fde047"
+              strokeWidth="1.15"
+              strokeLinecap="round"
+              opacity="0.82"
+            />
+            {/* Razor feather shadows */}
+            <path
+              d="M-10,-29 L-44,-43 M-10,-24 L-48,-31 M-11,-19 L-44,-21 M-12,-14 L-36,-13"
+              stroke="#1f0f06"
+              strokeWidth="1.1"
+              strokeLinecap="round"
+              opacity="0.7"
+            />
+          </g>
+
+          {/* Whipping tawny-gold lion tail with savage dark bronze tuft */}
+          <g className="animate-tail-sway">
+            <path
+              d="M17,-16 C31,-14 39,-20 43,-31"
+              fill="none"
+              stroke="#1c0e06"
+              strokeWidth="5"
+              strokeLinecap="round"
+            />
+            <path
+              d="M17,-16 C31,-14 39,-20 43,-31"
+              fill="none"
+              stroke="#b78238"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+            />
+            {/* Savage flared dark tail tuft */}
+            <path
+              d="M42,-30 C47,-34 48,-40 42,-43 C39,-38 38,-35 35,-36 C36,-31 39,-29 42,-30 Z"
+              fill="#3d2211"
+              stroke="#160a04"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+            <path d="M41,-32 L44,-40" stroke="#d97706" strokeWidth="1" strokeLinecap="round" opacity="0.8" />
+          </g>
+
+          {/* Far rear spotted lion leg */}
+          <path
+            d="M13,-17 C18,-12 20,-5 19,1 L21,4 L14,4.8 L13,1 C14,-4 12,-10 8,-14 Z"
+            fill="#9a6b2e"
+            stroke="#1c0e06"
+            strokeWidth="1.65"
+            strokeLinejoin="round"
+          />
+          <circle cx="15.5" cy="-9" r="1" fill="#2d170b" />
+          <circle cx="17" cy="-5" r="0.9" fill="#2d170b" />
+
+          {/* Far front muscular spotted foreleg */}
+          <path
+            d="M-6,-15 L-8,-1 L-11,3 L-16,4 L-15,-1 L-13,-16 Z"
+            fill="#ad7b36"
+            stroke="#1c0e06"
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          {/* Thin royal blue ribbon around far ankle */}
+          <path d="M-13.5,-3 L-8.5,-3.2" stroke="#0284c7" strokeWidth="1.5" strokeLinecap="round" />
+
+          {/* Powerful tawny-gold lion hindquarters & spotted belly */}
+          <path
+            d="M-11,-24 C-4,-28 11,-27 19,-19 C22,-13 18,-6 10,-7 C4,-8 -4,-9 -10,-14 C-14,-18 -14,-21 -11,-24 Z"
+            fill="#c79240"
+            stroke="#1c0e06"
+            strokeWidth="1.9"
+            strokeLinejoin="round"
+          />
+          {/* Sunlit gold belly rim & shadow */}
+          <path
+            d="M-6,-14 C0,-10 9,-9 15,-12 C11,-15 4,-17 -3,-18 Z"
+            fill="#8f5d22"
+            opacity="0.55"
+          />
+          {/* Dark leopard/jaguar spots across golden body */}
+          <g fill="#2d170b" opacity="0.88">
+            <circle cx="3" cy="-21" r="1.25" />
+            <circle cx="8" cy="-20" r="1.1" />
+            <circle cx="13" cy="-18" r="1.3" />
+            <circle cx="6" cy="-16" r="1.15" />
+            <circle cx="11" cy="-14" r="1.2" />
+            <circle cx="15.5" cy="-13.5" r="1.05" />
+            <circle cx="1.5" cy="-17" r="1.1" />
+            <circle cx="-1" cy="-21" r="1.2" />
+            <circle cx="-4" cy="-18" r="1.15" />
+          </g>
+
+          {/* Near rear muscular spotted lion leg & razor claws */}
+          <path
+            d="M6,-17 C11,-17 16,-14 16,-9 C15,-4 12,-1 11,2 L13,5 L5,5.5 L5,1.5 C6,-3 4,-9 2,-13 Z"
+            fill="#d4a14d"
+            stroke="#1c0e06"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          <circle cx="10.5" cy="-12" r="1.2" fill="#2d170b" opacity="0.88" />
+          <circle cx="12.5" cy="-8.5" r="1.05" fill="#2d170b" opacity="0.88" />
+          <circle cx="9" cy="-6" r="1" fill="#2d170b" opacity="0.85" />
+          <path
+            d="M5,4.2 L1.5,6.2 M7.5,5.2 L5,7.2 M10.5,5.2 L9,7.2"
+            stroke="#160a04"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+
+          {/* Near front muscular spotted foreleg with bright amber edge-light & razor talons */}
+          <path
+            d="M-11,-22 C-5,-23 -1,-18 -1,-12 L-3,0 L-1,4.5 L-11,5.2 L-10.5,0 C-11.5,-7 -13,-15 -11,-22 Z"
+            fill="#dea950"
+            stroke="#1c0e06"
+            strokeWidth="1.9"
+            strokeLinejoin="round"
+          />
+          {/* Dark front spots */}
+          <circle cx="-7" cy="-16" r="1.2" fill="#2d170b" opacity="0.85" />
+          <circle cx="-5" cy="-12" r="1.1" fill="#2d170b" opacity="0.82" />
+          <circle cx="-8.5" cy="-11" r="0.95" fill="#2d170b" opacity="0.8" />
+          {/* Thin royal blue ankle ribbon + flutter tail */}
+          <path
+            d="M-10.5,-3 L-3,-3.2 M-10.5,-3 L-15,-1.2"
+            stroke="#0284c7"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+          {/* Fearsome dark curved raptor talons */}
+          <path
+            d="M-10.5,3.5 C-14,3.5 -17,5 -18,7.2 M-7.5,4.8 C-10,5.5 -11.5,7 -12,8.5 M-4,4.8 C-5.5,6 -6,7.4 -5.5,8.6"
+            stroke="#160a04"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+
+          {/* Massive dark espresso-brown & bronze shaggy eagle breast/neck */}
+          <path
+            d="M-18,-34 C-22,-27 -19,-18 -11,-14 C-4,-11 3,-14 5,-23 C4,-32 -4,-40 -14,-41 Z"
+            fill="#361d0e"
+            stroke="#140903"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          {/* Jagged bronze chest plume highlights */}
+          <path
+            d="M-16,-31 L-19,-26 L-14,-24 L-16,-19 L-10,-20 L-11,-15 L-5,-18 L-4,-14 L0,-20 L3,-26 L-4,-32 Z"
+            fill="#5e3418"
+            opacity="0.88"
+          />
+          {/* Shaggy dark collar spike transition over spotted belly */}
+          <path
+            d="M-17,-20 L-14,-13 L-10,-16 L-7,-11 L-3,-15 L1,-12 L3,-17"
+            fill="none"
+            stroke="#140903"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+
+          {/* Ornate bronze & gold sun-medallion chest strap + royal blue fluttering ribbon */}
+          <path
+            d="M-14,-20 C-7,-17 0,-18 6,-22"
+            fill="none"
+            stroke="#78350f"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+          />
+          {/* Fluttering royal cerulean blue sash/tassel */}
+          <path
+            d="M-6,-18 C-11,-16 -15,-14 -18,-10 C-14,-11 -11,-13 -7,-15 Z"
+            fill="#0284c7"
+            stroke="#082f49"
+            strokeWidth="1.1"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M-5,-17 C-9,-14 -12,-11 -14,-7"
+            stroke="#38bdf8"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+          {/* Circular antique gold-bronze sun medallion */}
+          <circle cx="-5" cy="-18.5" r="4.2" fill="#92400e" stroke="#1c0e06" strokeWidth="1.35" />
+          <circle cx="-5" cy="-18.5" r="2.7" fill="#d4a14d" stroke="#451a03" strokeWidth="0.9" />
+          <circle cx="-5" cy="-18.5" r="1.2" fill="#fef08a" />
+
+          {/* Colossal soaring NEAR wing sweeping violently UP & BACK with splayed black-gold primaries */}
+          <g className="animate-wing-flap-front">
+            <path
+              d="M2,-22 C4,-38 11,-58 19,-74 C22,-69 24,-62 24,-55 C28,-61 32,-67 36,-72 C36,-63 34,-54 31,-48 C37,-54 42,-59 48,-62 C44,-52 38,-44 33,-38 C39,-42 46,-45 53,-46 C46,-38 39,-32 32,-28 C39,-29 46,-29 52,-28 C44,-22 36,-19 28,-18 C32,-16 37,-14 42,-12 C31,-9 20,-10 11,-14 C5,-16 2,-19 2,-22 Z"
+              fill="#2f190c"
+              stroke="#120803"
+              strokeWidth="1.95"
+              strokeLinejoin="round"
+            />
+            {/* Warm dark-bronze inner wing shoulder & layered coverts */}
+            <path
+              d="M4,-22 C7,-35 12,-48 18,-56 C22,-47 26,-38 30,-30 C24,-22 14,-16 4,-22 Z"
+              fill="#633719"
+            />
+            {/* Blazing golden-amber leading edge & splayed razor feather rim-light */}
+            <path
+              d="M17,-68 C15,-56 11,-44 7,-33 M22,-54 L33,-66 M29,-45 L44,-58 M31,-35 L49,-43 M30,-26 L48,-27"
+              stroke="#fbbf24"
+              strokeWidth="1.45"
+              strokeLinecap="round"
+              opacity="0.88"
+            />
+            {/* Sharp pale-gold outer wing blade gleam */}
+            <path
+              d="M18,-72 C14,-60 9,-48 5,-35 L8,-33 C12,-45 16,-57 20,-67 Z"
+              fill="#fef08a"
+              opacity="0.82"
+            />
+            {/* Dark feather rachis lines for monstrous texture */}
+            <path
+              d="M10,-32 L18,-56 M12,-28 L29,-53 M13,-24 L37,-46 M14,-20 L40,-34 M14,-17 L36,-22"
+              stroke="#140903"
+              strokeWidth="1.1"
+              strokeLinecap="round"
+              opacity="0.8"
+            />
+          </g>
+
+          {/* Fierce predatory raptor head, spiky savage swept hackle crest, golden predator eye & obsidian beak */}
+          <g transform="translate(-13, -44)">
+            {/* Violent spiky swept-back crown & neck hackle feathers */}
+            <path
+              d="M-3,-9 L10,-19 L4,-9 L16,-14 L7,-5 L20,-7 L9,0 L19,1 L8,5 L16,9 L4,7 L-4,2 Z"
+              fill="#30190c"
+              stroke="#120803"
+              strokeWidth="1.65"
+              strokeLinejoin="round"
+            />
+            {/* Bronze-gold edge glint on spiky crest tips */}
+            <path
+              d="M1,-10 L9,-17 M5,-7 L15,-13 M8,-3 L18,-6"
+              stroke="#d97706"
+              strokeWidth="1.15"
+              strokeLinecap="round"
+              opacity="0.85"
+            />
+
+            {/* Sharp angular dark-bronze skull */}
+            <path
+              d="M-11,-3 C-10,-9 -3,-11 4,-8 C9,-5 10,2 6,7 C1,10 -6,9 -10,4 Z"
+              fill="#3d2211"
+              stroke="#120803"
+              strokeWidth="1.9"
+              strokeLinejoin="round"
+            />
+            {/* Golden-amber rim lighting along forehead & cheek */}
+            <path
+              d="M-9,-6 C-4,-9 2,-9 5,-6"
+              fill="none"
+              stroke="#d97706"
+              strokeWidth="1.35"
+              strokeLinecap="round"
+              opacity="0.9"
+            />
+            <path
+              d="M-7,4 C-2,6 3,5 5,2"
+              fill="none"
+              stroke="#b45309"
+              strokeWidth="1.3"
+              strokeLinecap="round"
+              opacity="0.7"
+            />
+
+            {/* Piercing glowing yellow predator eye under low heavy menacing brow */}
+            <ellipse cx="-3.6" cy="-1.2" rx="2.6" ry="1.8" fill="#fef08a" stroke="#120803" strokeWidth="1" />
+            <circle cx="-4" cy="-1.2" r="1.2" fill="#ca8a04" />
+            <rect x="-4.4" y="-2.5" width="0.8" height="2.6" rx="0.4" fill="#120803" />
+            <path
+              d="M-8.6,-3.8 L0.2,-1.6"
+              stroke="#0f0602"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+            />
+
+            {/* Sharp hooked charcoal-obsidian raptor beak with subtle gold edge */}
+            <path
+              d="M-9.2,-2.2 C-16,-3 -20.5,1 -19.5,7.2 C-17.2,4.8 -14.6,3.4 -11.5,3.2 L-8.5,3.2 Z"
+              fill="#27272a"
+              stroke="#0c0704"
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M-9.5,-1.5 C-14.5,-2 -18,0.5 -18.6,4.5"
+              fill="none"
+              stroke="#fbbf24"
+              strokeWidth="0.95"
+              strokeLinecap="round"
+              opacity="0.7"
+            />
+            {/* Nostril & fierce beak crease */}
+            <circle cx="-12.2" cy="0.2" r="0.75" fill="#0c0704" />
+            <path d="M-18.8,6.4 C-16,3 -12.5,2 -9,2.1" stroke="#0c0704" strokeWidth="1.15" fill="none" />
+          </g>
+        </g>
+      </g>
+    );
+  }
+
   const scale = isBoss ? 1.52 : 0.9;
 
   if (isBoss) {

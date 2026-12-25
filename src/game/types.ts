@@ -1,6 +1,6 @@
 export type ElementType = 'fire' | 'water' | 'earth' | 'air';
 
-export type HeroArchetype = 'rogue' | 'portal_mage' | 'gunslinger' | 'bot' | 'beastmaster' | 'beast_hound' | 'spartan';
+export type HeroArchetype = 'rogue' | 'portal_mage' | 'gunslinger' | 'bot' | 'beastmaster' | 'beast_hound' | 'spartan' | 'elemental_mage';
 
 export type DragonVariant =
   | 'fire_drake'
@@ -10,11 +10,16 @@ export type DragonVariant =
   | 'earth_drake'
   | 'earth_boss'
   | 'air_drake'
-  | 'air_boss';
+  | 'air_boss'
+  | 'griffin_blue'
+  | 'griffin_red'
+  | 'griffin_green'
+  | 'griffin_sky'
+  | 'griffin_gold_boss';
 
 export type BiomeType = 'ember' | 'tide' | 'amber' | 'storm';
 
-export type GameScreen = 'title' | 'world' | 'workshop' | 'battle';
+export type GameScreen = 'title' | 'world' | 'battle';
 
 export type BattlePhase =
   | 'player_turn'
@@ -24,7 +29,7 @@ export type BattlePhase =
   | 'victory'
   | 'defeat';
 
-export type StatusType = 'vulnerable' | 'burn' | 'root' | 'frost' | 'fury';
+export type StatusType = 'vulnerable' | 'burn' | 'root' | 'frost' | 'fury' | 'pa_loss' | 'griffin_buff';
 
 export interface StatusEffect {
   type: StatusType;
@@ -178,6 +183,9 @@ export interface Relic {
   bonusPushDmg?: number;
   cost: number;
   dropOnly?: boolean;
+  minLevel?: number;
+  maxLevel?: number;
+  theme?: 'dragon' | 'griffin';
 }
 
 export type HeroEquipment = Record<EquipmentSlot, string | null>;
@@ -227,6 +235,7 @@ export interface Unit {
   hitFlash?: number;
   attackAnim?: number;
   hopAnim?: number;
+  portalAnim?: 'vanish' | 'emerge' | 'dash';
   beastFormTurns?: number;
   beastBuffPa?: number;
   beastBuffPm?: number;
@@ -237,6 +246,8 @@ export interface Unit {
   eagleEyeTurns?: number;
   castsThisTurn?: number;
   hitsByTarget?: Record<string, number>;
+  lastElementCast?: ElementType;
+  elementalAuras?: ElementType[];
 }
 
 export interface StageDefinition {
@@ -312,7 +323,23 @@ export type VfxKind =
   | 'beast_wolf_aura'
   | 'beast_fusion_bond'
   | 'beast_big_bite'
-  | 'beast_roar_leap';
+  | 'beast_roar_leap'
+  | 'portal_dash_trail'
+  | 'portal_vanish_down'
+  | 'portal_emerge'
+  | 'ofuscacion_kamehameha'
+  | 'dimensional_tornado'
+  | 'elem_fireball'
+  | 'elem_ice_lance'
+  | 'elem_rock_pillar'
+  | 'elem_cyclone'
+  | 'elem_convergence'
+  | 'griffin_peck'
+  | 'griffin_claw'
+  | 'griffin_feather_leap'
+  | 'griffin_sky_buff'
+  | 'griffin_fire_wings'
+  | 'griffin_red_fury';
 
 export interface ActiveVfx {
   id: string;

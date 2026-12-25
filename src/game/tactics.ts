@@ -629,6 +629,18 @@ export function computeDamage(params: {
     dmg *= 1 - frost.value / 100;
   }
 
+  // Fury increases attacker damage (e.g., Red Griffin Furia Carmesí +30%)
+  const fury = attacker.statuses.find((s) => s.type === 'fury');
+  if (fury) {
+    dmg *= 1 + fury.value / 100;
+  }
+
+  // Purple Griffin Viento Arcano buff (+10% spell damage)
+  const griffinBuff = attacker.statuses.find((s) => s.type === 'griffin_buff');
+  if (griffinBuff) {
+    dmg *= 1 + griffinBuff.value / 100;
+  }
+
   // Vulnerable increases damage taken
   const vulnerable = defender.statuses.find((s) => s.type === 'vulnerable');
   if (vulnerable) {
@@ -780,7 +792,7 @@ export function getDragonAttackRange(dragon: Unit): number {
   if (dragon.isBoss) return 3;
   if (dragon.element === 'water') return 3; // Dragón azul: 3 de alcance
   if (dragon.element === 'earth') return 1; // Dragón verde: cuerpo a cuerpo
-  if (dragon.element === 'air') return 5;   // Dragón celeste: hasta 5 de alcance
+  if (dragon.element === 'air') return 5;   // Dragón morado: hasta 5 de alcance
   return 3;                                  // Dragón rojo: 3 de alcance
 }
 
@@ -840,7 +852,7 @@ export function chooseDragonAction(
       if (canHit) {
         score += hero.isSummon ? 175 : 200;
         score += Math.max(0, 1 - hero.hp / hero.maxHp) * 90;
-        if (hero.archetype === 'gunslinger' || hero.archetype === 'portal_mage') score += 25;
+        if (hero.archetype === 'gunslinger' || hero.archetype === 'portal_mage' || hero.archetype === 'elemental_mage') score += 25;
         if (dragon.isBoss && dist >= 2 && dist <= 3) score += 18;
         else if (dragon.element === 'air' && dist >= 3) score += 20;
         else if (dragon.element === 'water' && dist >= 2) score += 15;

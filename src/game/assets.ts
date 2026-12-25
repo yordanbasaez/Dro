@@ -16,6 +16,11 @@ export const GAME_ASSETS = {
   world1Map: '/src/assets/images/world1_open_map_1798003273690.jpg',
   world1EastMap: '/src/assets/images/world1_east_ruins_map_1798049088031.jpg',
   world1DungeonMap: '/src/assets/images/world1_dungeon_peak_map_1798049089076.jpg',
+  griffinsValleyMap: '/src/assets/images/griffins_valley_map_1798211604926.jpg',
+  griffinsSkyMap: '/src/assets/images/griffins_sky_map_1798211606635.jpg',
+  griffinsGoldDungeonMap: '/src/assets/images/griffins_gold_dungeon_map_1798211604478.jpg',
+  griffinGoldBossPortrait: '/assets/aistudio/ead26e3d7fa387b05d25d66b615b5ff0_0ba588e9.jpg',
+  elementalMagePortrait: '/src/assets/images/hero_elemental_mage_portrait_1798221842646.jpg',
 } as const;
 
 export const ELEMENT_META: Record<

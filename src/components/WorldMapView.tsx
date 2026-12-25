@@ -1,12 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCcw, Swords } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Backpack, RotateCcw, ShoppingBag, Swords } from 'lucide-react';
 import { ELEMENT_META, GAME_ASSETS } from '../game/assets';
 import { getHeroDef } from '../game/data';
 import { sfx } from '../game/sound';
 import { DragonVariant, ElementType, ProgressionState } from '../game/types';
 import { DragonSprite, HeroSprite } from './UnitSprites';
 
-export type WorldZoneId = 'map_west' | 'map_east' | 'map_dungeon';
+export type WorldZoneId =
+  | 'map_west'
+  | 'map_east'
+  | 'map_dungeon'
+  | 'map_griffins_west'
+  | 'map_griffins_east'
+  | 'map_griffins_dungeon';
 
 export interface WorldEncounter {
   id: string;
@@ -41,7 +47,7 @@ interface WorldZoneMeta {
 export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
   map_west: {
     id: 'map_west',
-    indexLabel: 'Zona 1/3',
+    indexLabel: 'Zona 1/6',
     name: 'Pradera del Alba',
     subtitle: 'Dragones Niv. 1–2',
     image: GAME_ASSETS.world1Map,
@@ -54,7 +60,7 @@ export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
   },
   map_east: {
     id: 'map_east',
-    indexLabel: 'Zona 2/3',
+    indexLabel: 'Zona 2/6',
     name: 'Ruinas de la Tempestad',
     subtitle: 'Dragones Niv. 3–4',
     image: GAME_ASSETS.world1EastMap,
@@ -72,7 +78,7 @@ export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
   },
   map_dungeon: {
     id: 'map_dungeon',
-    indexLabel: 'Zona 3/3',
+    indexLabel: 'Zona 3/6',
     name: 'Cima del Archidragón',
     subtitle: 'Mazmorra · Niv. 5+',
     image: GAME_ASSETS.world1DungeonMap,
@@ -81,7 +87,61 @@ export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
       label: 'Ruinas de la Tempestad',
       entryPos: { x: 830, y: 590 },
     },
+    downZone: {
+      id: 'map_griffins_west',
+      label: 'Valle de los Grifos',
+      entryPos: { x: 790, y: 520 },
+    },
     bounds: { minX: 340, maxX: 1290, minY: 230, maxY: 710, cx: 805, cy: 475, rx: 490, ry: 270 },
+  },
+  map_griffins_west: {
+    id: 'map_griffins_west',
+    indexLabel: 'Zona 4/6',
+    name: 'Valle de los Grifos',
+    subtitle: 'Grifos · 5 PM',
+    image: GAME_ASSETS.griffinsValleyMap,
+    upZone: {
+      id: 'map_dungeon',
+      label: 'Cima del Archidragón',
+      entryPos: { x: 645, y: 520 },
+    },
+    rightZone: {
+      id: 'map_griffins_east',
+      label: 'Santuario Celeste',
+      entryPos: { x: 480, y: 505 },
+    },
+    bounds: { minX: 240, maxX: 1350, minY: 175, maxY: 755, cx: 800, cy: 475, rx: 560, ry: 300 },
+  },
+  map_griffins_east: {
+    id: 'map_griffins_east',
+    indexLabel: 'Zona 5/6',
+    name: 'Santuario Celeste',
+    subtitle: 'Grifos · 5 PM',
+    image: GAME_ASSETS.griffinsSkyMap,
+    leftZone: {
+      id: 'map_griffins_west',
+      label: 'Valle de los Grifos',
+      entryPos: { x: 1120, y: 500 },
+    },
+    downZone: {
+      id: 'map_griffins_dungeon',
+      label: 'Templo del Grifo Dorado',
+      entryPos: { x: 660, y: 520 },
+    },
+    bounds: { minX: 260, maxX: 1340, minY: 185, maxY: 745, cx: 800, cy: 475, rx: 540, ry: 290 },
+  },
+  map_griffins_dungeon: {
+    id: 'map_griffins_dungeon',
+    indexLabel: 'Zona 6/6',
+    name: 'Templo del Grifo Dorado',
+    subtitle: 'Mazmorra · Jefe Dorado',
+    image: GAME_ASSETS.griffinsGoldDungeonMap,
+    upZone: {
+      id: 'map_griffins_east',
+      label: 'Santuario Celeste',
+      entryPos: { x: 800, y: 545 },
+    },
+    bounds: { minX: 360, maxX: 1240, minY: 235, maxY: 705, cx: 800, cy: 475, rx: 455, ry: 255 },
   },
 };
 
@@ -157,6 +217,77 @@ export const WORLD1_ENCOUNTERS: WorldEncounter[] = [
     stageIdx: 0,
     packLabel: '3 Oleadas · Requiere Niv. 5',
   },
+  // Zona 4: Valle de los Grifos (2 mobs: 2 azules & 2 rojos, 5 PM)
+  {
+    id: 'w2_griffin_blue',
+    zoneId: 'map_griffins_west',
+    name: 'Grifos Azules',
+    element: 'water',
+    variant: 'griffin_blue',
+    level: 6,
+    x: 515,
+    y: 350,
+    dungeonId: 'nido_grifo_azul',
+    stageIdx: 0,
+    packLabel: '2 Azules + 1 Aleatorio · 5 PM',
+  },
+  {
+    id: 'w2_griffin_red',
+    zoneId: 'map_griffins_west',
+    name: 'Grifos Rojos',
+    element: 'fire',
+    variant: 'griffin_red',
+    level: 6,
+    x: 1095,
+    y: 605,
+    dungeonId: 'nido_grifo_rojo',
+    stageIdx: 0,
+    packLabel: '2 Rojos + 1 Aleatorio · 5 PM',
+  },
+  // Zona 5: Santuario Celeste (2 mobs: 2 verdes & 2 celestes, 5 PM)
+  {
+    id: 'w2_griffin_green',
+    zoneId: 'map_griffins_east',
+    name: 'Grifos Verdes',
+    element: 'earth',
+    variant: 'griffin_green',
+    level: 7,
+    x: 560,
+    y: 365,
+    dungeonId: 'nido_grifo_verde',
+    stageIdx: 0,
+    packLabel: '2 Verdes + 1 Aleatorio · 5 PM',
+  },
+  {
+    id: 'w2_griffin_sky',
+    zoneId: 'map_griffins_east',
+    name: 'Grifos Morados',
+    element: 'air',
+    variant: 'griffin_sky',
+    level: 7,
+    x: 1085,
+    y: 355,
+    dungeonId: 'nido_grifo_celeste',
+    stageIdx: 0,
+    packLabel: '2 Morados + 1 Aleatorio · 5 PM',
+  },
+  // Zona 6: Templo del Grifo Dorado (Mazmorra con Jefe Dorado, 3 oleadas)
+  {
+    id: 'w2_griffin_dungeon',
+    zoneId: 'map_griffins_dungeon',
+    name: 'Mazmorra · Grifo Dorado',
+    element: 'air',
+    variant: 'griffin_gold_boss',
+    isBoss: true,
+    isDungeon: true,
+    requiredLevel: 5,
+    level: 8,
+    x: 995,
+    y: 380,
+    dungeonId: 'mazmorra_grifo_dorado',
+    stageIdx: 0,
+    packLabel: '3 Oleadas · Jefe Dorado',
+  },
 ];
 
 const WORLD_W = 1600;
@@ -175,6 +306,8 @@ interface WorldMapViewProps {
   nowMs?: number;
   onResetEncounters: () => void;
   onStartEncounter: (encounter: WorldEncounter) => void;
+  onOpenShop: (defaultTier: 'dragon' | 'griffin') => void;
+  onOpenInventory: () => void;
 }
 
 function clampToZone(rawX: number, rawY: number, zone: WorldZoneMeta): { x: number; y: number } {
@@ -200,6 +333,8 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   nowMs,
   onResetEncounters,
   onStartEncounter,
+  onOpenShop,
+  onOpenInventory,
 }) => {
   const zone = WORLD_ZONES[zoneId];
   const heroDef = getHeroDef(progression.selectedHeroId);
@@ -267,9 +402,10 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
     [zoneId]
   );
 
-  const dragonEncounters = WORLD1_ENCOUNTERS.filter((e) => !e.isDungeon);
-  const dragonsCleared = dragonEncounters.filter((e) => defeatedSet.has(e.id)).length;
-  const dungeonCleared = WORLD1_ENCOUNTERS.some((e) => e.isDungeon && defeatedSet.has(e.id));
+  const mobEncounters = WORLD1_ENCOUNTERS.filter((e) => !e.isDungeon);
+  const mobsCleared = mobEncounters.filter((e) => defeatedSet.has(e.id)).length;
+  const dungeonEncounters = WORLD1_ENCOUNTERS.filter((e) => e.isDungeon);
+  const dungeonsCleared = dungeonEncounters.filter((e) => defeatedSet.has(e.id)).length;
   const remainingCount = WORLD1_ENCOUNTERS.filter((e) => !defeatedSet.has(e.id)).length;
 
   // Smooth continuous movement loop toward clicked/tapped point (or enemy pack)
@@ -453,9 +589,17 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
 
   const activeTargetLine = target && Math.hypot(target.x - pos.x, target.y - pos.y) > 12;
 
+  const shopPos =
+    zone.id === 'map_griffins_dungeon'
+      ? { x: 330, y: 545, tier: 'griffin' as const, label: 'TIENDA · Grifos 6–10' }
+      : zone.id === 'map_dungeon'
+        ? { x: 310, y: 550, tier: 'dragon' as const, label: 'TIENDA · Dragones 1–5' }
+        : null;
+
   return (
-    <div className="relative w-full h-[calc(100vh-3.5rem)] overflow-hidden bg-[#1e5f87] select-none">
-      {/* Full-viewport interactive open-world painted canvas */}
+    <div className="relative w-full h-[calc(100vh-2.75rem)] flex items-center justify-center p-2 sm:p-3 overflow-hidden bg-[#123349]/65 select-none">
+      <div className="relative w-full max-w-[1060px] h-full max-h-[610px] rounded-2xl overflow-hidden border-[3px] border-[#2c1d13] shadow-[0_12px_32px_rgba(0,0,0,0.48)] bg-[#1e5f87]">
+      {/* Framed compact interactive open-world painted canvas */}
       <svg
         ref={svgRef}
         viewBox={`0 0 ${WORLD_W} ${WORLD_H}`}
@@ -678,7 +822,9 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                       ? `Bloqueada · Requiere Niv. ${enc.requiredLevel}`
                       : isHov
                         ? 'Entrar Mazmorra · 3 Oleadas'
-                        : 'MAZMORRA · Jefe Aetherion'
+                        : enc.variant === 'griffin_gold_boss'
+                          ? 'MAZMORRA · Grifo Dorado'
+                          : 'MAZMORRA · Jefe Aetherion'
                     : isHov
                       ? `Pelear · ${enc.name} (Niv. ${enc.level})`
                       : `${enc.name} · Niv. ${enc.level}`}
@@ -687,6 +833,50 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
             </g>
           );
         })}
+
+        {/* Interactive Shop Stall inside Dungeon maps */}
+        {shopPos && (
+          <g
+            transform={`translate(${shopPos.x}, ${shopPos.y})`}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              sfx.click();
+              onOpenShop(shopPos.tier);
+            }}
+            className="cursor-pointer"
+          >
+            <ellipse
+              cx="0"
+              cy="14"
+              rx="64"
+              ry="24"
+              fill="rgba(245, 158, 11, 0.24)"
+              stroke="#fde047"
+              strokeWidth="2.6"
+              strokeDasharray="8 5"
+              className="animate-portal-pulse"
+            />
+            {/* Wooden guild stall */}
+            <rect x="-42" y="-36" width="84" height="46" rx="6" fill="#5c3a21" stroke="#23140b" strokeWidth="3" />
+            <rect x="-34" y="-22" width="68" height="22" rx="4" fill="#2b190d" />
+            {/* Counter shelf with glowing potions/gear */}
+            <rect x="-46" y="-2" width="92" height="12" rx="4" fill="#92400e" stroke="#23140b" strokeWidth="2.5" />
+            <circle cx="-22" cy="-8" r="6" fill="#38bdf8" stroke="#082f49" strokeWidth="1.6" />
+            <circle cx="0" cy="-9" r="7" fill="#fde047" stroke="#78350f" strokeWidth="1.6" />
+            <circle cx="22" cy="-8" r="6" fill="#c084fc" stroke="#3b0764" strokeWidth="1.6" />
+            {/* Striped awning roof */}
+            <polygon points="-54,-34 0,-68 54,-34" fill="#b45309" stroke="#23140b" strokeWidth="3" strokeLinejoin="round" />
+            <polygon points="-32,-34 0,-68 32,-34" fill="#fbbf24" opacity="0.9" />
+            <rect x="-52" y="-36" width="104" height="10" rx="4" fill="#991b1b" stroke="#23140b" strokeWidth="2.4" />
+            {/* Floating badge */}
+            <g transform="translate(0, -86)" pointerEvents="none">
+              <rect x="-92" y="-14" width="184" height="26" rx="8" fill="#451a03" fillOpacity="0.94" stroke="#fde047" strokeWidth="2.4" />
+              <text x="0" y="3" textAnchor="middle" fontSize="12" fontWeight="900" fill="#fef08a">
+                {shopPos.label}
+              </text>
+            </g>
+          </g>
+        )}
       </svg>
 
       {/* Compact icon-only directional map transition arrows */}
@@ -719,7 +909,11 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
           type="button"
           onClick={() => handleChangeMap(zone.downZone!)}
           className="btn-tactile absolute bottom-2.5 left-1/2 -translate-x-1/2 z-30 w-10 h-10 rounded-full bg-[#a855f7]/92 hover:bg-[#c084fc] text-white border-2 border-[#2e1065] shadow-[0_3px_10px_rgba(0,0,0,0.45)] flex items-center justify-center cursor-pointer"
-          title={heroLevel < 5 ? `${zone.downZone.label} (Requiere Niv. 5)` : zone.downZone.label}
+          title={
+            heroLevel < 5 && (zone.downZone.id === 'map_dungeon' || zone.downZone.id === 'map_griffins_dungeon')
+              ? `${zone.downZone.label} (Requiere Niv. 5)`
+              : zone.downZone.label
+          }
           aria-label={`Bajar a ${zone.downZone.label}`}
         >
           <ArrowDown className="w-5 h-5 stroke-[2.8]" />
@@ -738,25 +932,38 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
         </button>
       )}
 
-      {/* Minimal top-left zone badge */}
-      <div className="pointer-events-auto absolute top-3 left-3 z-20 panel-wood rounded-2xl px-4 py-2 text-[#fbf4e4] flex items-center gap-3">
+      {/* Compact top-left zone & counters bar */}
+      <div className="pointer-events-auto absolute top-2 left-2 z-20 panel-wood rounded-xl px-2.5 py-1.5 text-[#fbf4e4] flex items-center gap-2">
         <div>
-          <div className="text-[11px] font-bold text-[#fde047] leading-tight">
-            {zone.indexLabel} · {zone.subtitle}
+          <div className="text-[9.5px] font-bold text-[#fde047] leading-tight">
+            {zone.indexLabel}
           </div>
-          <div className="font-display text-base font-bold leading-tight">
+          <div className="font-display text-xs sm:text-sm font-bold leading-tight">
             {zone.name}
           </div>
         </div>
-        <div className="pl-3 border-l border-white/15 flex items-center gap-3 text-xs font-extrabold tabular-nums">
+        <div className="pl-2 border-l border-white/15 flex items-center gap-2 text-[10.5px] font-extrabold tabular-nums">
           <span className="inline-flex items-center gap-1 text-[#fca5a5]">
-            <Swords className="w-4 h-4 text-[#f87171]" />
-            Dragones {dragonsCleared}/{dragonEncounters.length}
+            <Swords className="w-3 h-3 text-[#f87171]" />
+            {mobsCleared}/{mobEncounters.length}
           </span>
           <span className="inline-flex items-center gap-1 text-[#d8b4fe]">
-            Mazmorra {dungeonCleared ? '1/1' : '0/1'}
+            Maz. {dungeonsCleared}/{dungeonEncounters.length}
           </span>
         </div>
+        {shopPos && (
+          <button
+            type="button"
+            onClick={() => {
+              sfx.click();
+              onOpenShop(shopPos.tier);
+            }}
+            className="ml-0.5 px-2 py-1 rounded-lg bg-[#d97706] hover:bg-[#f59e0b] text-white text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer border border-[#fde047]/60"
+          >
+            <ShoppingBag className="w-3 h-3" />
+            Tienda
+          </button>
+        )}
         {defeatedIds.length > 0 && (
           <button
             type="button"
@@ -764,10 +971,10 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               sfx.click();
               onResetEncounters();
             }}
-            className="ml-1 p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[#fde68a] cursor-pointer"
+            className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-[#fde68a] cursor-pointer"
             title="Reaparecer dragones y mazmorra"
           >
-            <RotateCcw className="w-4 h-4" />
+            <RotateCcw className="w-3.5 h-3.5" />
           </button>
         )}
       </div>
@@ -781,23 +988,42 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
         </div>
       )}
 
+      {/* Bottom-left in-map Inventory button */}
+      <button
+        type="button"
+        onClick={() => {
+          sfx.click();
+          onOpenInventory();
+        }}
+        className="btn-tactile absolute bottom-2.5 left-2.5 z-30 px-3.5 py-2 rounded-xl bg-[#2a1d14]/94 hover:bg-[#3b291c] text-[#fef08a] border-2 border-[#f59e0b] shadow-[0_3px_10px_rgba(0,0,0,0.45)] flex items-center gap-1.5 text-xs font-extrabold cursor-pointer"
+        aria-label="Abrir inventario"
+      >
+        <Backpack className="w-4 h-4 text-[#fde047]" />
+        <span>Inventario</span>
+      </button>
+
       {/* Subtle bottom hint (hidden when Down arrow occupies bottom-center) */}
       {!zone.downZone && (
         <div
           aria-hidden={!hintVisible || (hasMovedOnce && remainingCount > 0)}
-          className={`pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 z-10 transition-opacity duration-500 ${
+          className={`pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-10 transition-opacity duration-500 ${
             !hintVisible || (hasMovedOnce && remainingCount > 0) ? 'opacity-0' : 'opacity-100'
           }`}
         >
-          <div className="pointer-events-none panel-wood rounded-2xl px-5 py-2 text-xs sm:text-sm font-bold text-[#fff8e6] flex items-center gap-2 whitespace-nowrap shadow-lg">
+          <div className="pointer-events-none panel-wood rounded-xl px-3.5 py-1.5 text-[11px] font-bold text-[#fff8e6] flex items-center gap-2 whitespace-nowrap shadow-lg">
             {remainingCount === 0
-              ? '¡Todos los dragones y la mazmorra completados! Reinicia para pelear de nuevo.'
+              ? '¡Todos los dragones, grifos y mazmorras completados! Reinicia para pelear de nuevo.'
               : zone.id === 'map_west'
-                ? 'Toca el suelo para caminar · Usa la flecha → para ir a los dragones Niv. 3–4'
-                : 'Toca la Mazmorra para luchar contra Aetherion (3 oleadas, Niv. 5+)'}
+                ? 'Toca el suelo para caminar · Usa → para ir a los dragones Niv. 3–4'
+                : zone.id === 'map_griffins_west'
+                  ? 'Grifos Azules y Rojos (5 PM) · Usa → para Verdes y Morados'
+                  : zone.id === 'map_griffins_dungeon'
+                    ? 'Toca la Tienda o la Mazmorra de Aurelios'
+                    : 'Toca la Tienda o la Mazmorra de Aetherion'}
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };

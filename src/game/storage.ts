@@ -19,6 +19,7 @@ export const DEFAULT_PROGRESSION: ProgressionState = {
     vex: defaultHero(),
     torin: defaultHero(),
     leonidas: defaultHero(),
+    orin: defaultHero(),
   },
   ownedRelics: [],
   clearedDungeons: {},
@@ -45,8 +46,18 @@ function normalizeHeroProg(raw?: Partial<HeroProgression> | null): HeroProgressi
     if (item?.slot === 'rune') equipment.rune = item.id;
     else if (item?.slot === 'relic') equipment.relic = item.id;
   }
+  const heroLevel = typeof raw.level === 'number' && raw.level >= 1 ? raw.level : 1;
+  // Unequip any item whose level requirement is not yet met (item remains safely in ownedRelics)
+  (['helmet', 'chest', 'boots', 'relic', 'rune'] as const).forEach((slot) => {
+    const id = equipment[slot];
+    if (!id) return;
+    const item = getRelicById(id);
+    if (item && heroLevel < (item.minLevel ?? 1)) {
+      equipment[slot] = null;
+    }
+  });
   return {
-    level: typeof raw.level === 'number' && raw.level >= 1 ? raw.level : 1,
+    level: heroLevel,
     xp: typeof raw.xp === 'number' && raw.xp >= 0 ? raw.xp : 0,
     relicId: equipment.rune ?? equipment.relic ?? null,
     equipment,
@@ -59,7 +70,7 @@ export function loadProgression(): ProgressionState {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_PROGRESSION;
     const parsed = JSON.parse(raw) as Partial<ProgressionState>;
-    const validIds = ['rax', 'lira', 'vex', 'torin', 'leonidas'];
+    const validIds = ['rax', 'lira', 'vex', 'torin', 'leonidas', 'orin'];
     const rawSelected = parsed.selectedHeroId === 'kael' ? 'rax' : parsed.selectedHeroId;
     return {
       gold: typeof parsed.gold === 'number' ? parsed.gold : DEFAULT_PROGRESSION.gold,
@@ -73,6 +84,7 @@ export function loadProgression(): ProgressionState {
         vex: normalizeHeroProg(parsed.heroes?.vex),
         torin: normalizeHeroProg(parsed.heroes?.torin),
         leonidas: normalizeHeroProg(parsed.heroes?.leonidas),
+        orin: normalizeHeroProg(parsed.heroes?.orin),
       },
       ownedRelics: Array.isArray(parsed.ownedRelics) ? parsed.ownedRelics : [],
       clearedDungeons: parsed.clearedDungeons ?? {},

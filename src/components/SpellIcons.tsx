@@ -298,6 +298,53 @@ export const SpellGlyph: React.FC<{
       </svg>
     );
   }
+  if (spellId === 'bola_fuego') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M14,3 C18,8 23,11 22,18 C21.5,22.5 18,25 14,25 C9.5,25 6,22 6,17.5 C6,13.5 9,11 10.5,8 C11.5,10 12.5,10.5 13,10 C12.5,6.5 13.5,4 14,3 Z" fill="#f97316" stroke={stroke} strokeWidth="1.9" strokeLinejoin="round" />
+        <circle cx="14" cy="18" r="4" fill="#fef08a" />
+      </svg>
+    );
+  }
+  if (spellId === 'lanza_hielo') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <polygon points="4,24 17,6 24,4 21,11 10,23" fill="#38bdf8" stroke={stroke} strokeWidth="1.9" strokeLinejoin="round" />
+        <line x1="8" y1="20" x2="21" y2="7" stroke="#e0f2fe" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'pilar_roca') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <polygon points="6,24 9,9 14,4 19,8 22,24" fill="#84cc16" stroke={stroke} strokeWidth="1.9" strokeLinejoin="round" />
+        <polygon points="10,24 14,4 18,24" fill="#bef264" opacity="0.6" />
+        <line x1="4" y1="24" x2="24" y2="24" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'ciclon_arcano') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <ellipse cx="14" cy="8" rx="9" ry="3.2" fill="#2dd4bf" stroke={stroke} strokeWidth="1.7" />
+        <ellipse cx="14" cy="14" rx="6.5" ry="2.6" fill="#5eead4" stroke={stroke} strokeWidth="1.6" />
+        <ellipse cx="14" cy="19.5" rx="4" ry="2" fill="#99f6e4" stroke={stroke} strokeWidth="1.5" />
+        <circle cx="14" cy="24" r="1.8" fill={stroke} />
+      </svg>
+    );
+  }
+  if (spellId === 'convergencia_elemental') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="14" r="9.5" fill="none" stroke={stroke} strokeWidth="1.8" strokeDasharray="3 2" />
+        <circle cx="14" cy="5.5" r="3" fill="#f97316" stroke={stroke} strokeWidth="1.2" />
+        <circle cx="22.5" cy="14" r="3" fill="#0ea5e9" stroke={stroke} strokeWidth="1.2" />
+        <circle cx="14" cy="22.5" r="3" fill="#84cc16" stroke={stroke} strokeWidth="1.2" />
+        <circle cx="5.5" cy="14" r="3" fill="#2dd4bf" stroke={stroke} strokeWidth="1.2" />
+        <circle cx="14" cy="14" r="3.6" fill="#fef08a" stroke={stroke} strokeWidth="1.3" />
+      </svg>
+    );
+  }
   if (spellId.includes('tormenta')) {
     return (
       <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">

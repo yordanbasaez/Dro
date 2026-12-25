@@ -286,4 +286,37 @@ export const sfx = {
     noiseBurst(0.24, 0.12, 260, 0.28);
     tone(125, 42, 0.32, 'square', 0.08, 0.28);
   },
+  portalDash() {
+    // Swift shimmering celeste Wakfu dash across portals
+    tone(480, 1480, 0.14, 'sine', 0.09, 0);
+    noiseBurst(0.18, 0.075, 2400, 0.02);
+    tone(1220, 380, 0.16, 'triangle', 0.065, 0.08);
+  },
+  portalSweep() {
+    // Descending vertical portal swallow sweep
+    tone(960, 210, 0.3, 'sine', 0.09, 0);
+    tone(680, 160, 0.28, 'triangle', 0.055, 0.04);
+    noiseBurst(0.24, 0.055, 1400, 0.04);
+  },
+  wakfuKamehameha() {
+    // Rising Wakfu charge -> massive beam blast -> staggered overhead lightning strikes
+    tone(260, 920, 0.2, 'sine', 0.08, 0);
+    tone(420, 1380, 0.2, 'triangle', 0.06, 0.02);
+    // Main energy beam boom
+    tone(180, 620, 0.42, 'sawtooth', 0.085, 0.18);
+    noiseBurst(0.46, 0.11, 1600, 0.18);
+    // Overhead portal Wakfu lightning rain
+    [0.24, 0.34, 0.44, 0.54, 0.64].forEach((d, idx) => {
+      noiseBurst(0.12, 0.09, 2600 + idx * 180, d);
+      tone(1180 - idx * 70, 240, 0.13, 'sawtooth', 0.065, d);
+    });
+  },
+  dimensionalTornado() {
+    // Colossal sky portal tear + roaring swirling cyan cyclone vortex
+    tone(180, 520, 0.32, 'sine', 0.09, 0);
+    tone(110, 280, 0.72, 'sawtooth', 0.075, 0.06);
+    noiseBurst(0.95, 0.12, 920, 0.08);
+    noiseBurst(0.75, 0.09, 1950, 0.18);
+    tone(880, 320, 0.58, 'triangle', 0.06, 0.26);
+  },
 };

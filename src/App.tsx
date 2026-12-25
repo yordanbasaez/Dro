@@ -13,10 +13,13 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { HeroSkillPreviewModal } from './components/HeroSkillPreviewModal';
+import { InventoryModal } from './components/InventoryModal';
 import { IsometricBoard } from './components/IsometricBoard';
+import { ShopModal } from './components/ShopModal';
 import { SpellGlyph } from './components/SpellIcons';
 import { ElementIcon } from './components/UnitSprites';
-import { WorkshopView } from './components/WorkshopView';
+import { VictoryCelebration } from './components/VictoryCelebration';
 import { WorldEncounter, WorldMapView, WorldZoneId } from './components/WorldMapView';
 import { ELEMENT_META, GAME_ASSETS } from './game/assets';
 import { BEAST_HOUND_DEF, DRAGON_BOSS_DROP_IDS, DRAGON_GEAR_DROP_IDS, DUNGEONS, getDungeonById, getHeroDef, getRelicById, HEROES, RELICS, SPARTAN_BONUS_LEAP_SPELL, sumEquipmentStats, TORIN_BEAST_FORM_SPELLS, TYMABOT_DEF } from './game/data';
@@ -103,7 +106,7 @@ function buildHeroUnits(progression: ProgressionState, spawns: GridPos[]): Unit[
       title: def.title,
       team: 'player',
       archetype: def.archetype,
-      element: def.archetype === 'rogue' ? 'fire' : def.archetype === 'portal_mage' ? 'air' : 'earth',
+      element: def.archetype === 'rogue' || def.archetype === 'elemental_mage' ? 'fire' : def.archetype === 'portal_mage' ? 'air' : 'earth',
       pos: { ...spawn },
       facing: 'right',
       hp: maxHp,
@@ -125,9 +128,31 @@ function buildHeroUnits(progression: ProgressionState, spawns: GridPos[]): Unit[
   ];
 }
 
+const NORMAL_GRIFFIN_POOL: Array<{
+  variant: 'griffin_blue' | 'griffin_red' | 'griffin_green' | 'griffin_sky';
+  name: string;
+  title: string;
+  element: Unit['element'];
+  hp: number;
+  atk: number;
+  pm: number;
+}> = [
+  { variant: 'griffin_blue', name: 'Grifo Azul', title: 'Grifo de Agua', element: 'water', hp: 215, atk: 38, pm: 5 },
+  { variant: 'griffin_red', name: 'Grifo Rojo', title: 'Grifo de Fuego', element: 'fire', hp: 225, atk: 42, pm: 5 },
+  { variant: 'griffin_green', name: 'Grifo Verde', title: 'Grifo de Tierra', element: 'earth', hp: 245, atk: 44, pm: 3 },
+  { variant: 'griffin_sky', name: 'Grifo Morado', title: 'Grifo de Aire', element: 'air', hp: 235, atk: 46, pm: 5 },
+];
+
+const EXTRA_GRIFFIN_SPAWNS: Record<string, GridPos> = {
+  nido_grifo_azul: { x: 7, y: 1 },
+  nido_grifo_rojo: { x: 7, y: 3 },
+  nido_grifo_verde: { x: 7, y: 3 },
+  nido_grifo_celeste: { x: 8, y: 3 },
+};
+
 function buildEnemyUnits(dungeon: DungeonDefinition, stageIdx: number): Unit[] {
   const stage = dungeon.stages[stageIdx];
-  return stage.enemies.map((e, idx) => ({
+  const baseEnemies: Unit[] = stage.enemies.map((e, idx) => ({
     id: `enemy_${stageIdx}_${idx}_${e.variant}`,
     name: e.name,
     title: e.title,
@@ -151,6 +176,42 @@ function buildEnemyUnits(dungeon: DungeonDefinition, stageIdx: number): Unit[] {
     cooldowns: {},
     alive: true,
   }));
+
+  // Normal Griffin encounters: 2 of the entered color + 1 random other normal griffin (never golden boss)
+  if (dungeon.id.startsWith('nido_grifo_') && stage.enemies.length > 0) {
+    const primaryVariant = stage.enemies[0].variant;
+    const candidates = NORMAL_GRIFFIN_POOL.filter((g) => g.variant !== primaryVariant);
+    const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+    const extraPos = EXTRA_GRIFFIN_SPAWNS[dungeon.id] ?? { x: 7, y: 3 };
+    if (chosen) {
+      baseEnemies.push({
+        id: `enemy_${stageIdx}_2_${chosen.variant}`,
+        name: chosen.name,
+        title: chosen.title,
+        team: 'enemy',
+        dragonVariant: chosen.variant,
+        isBoss: false,
+        element: chosen.element,
+        pos: { ...extraPos },
+        facing: 'left',
+        hp: Math.round(chosen.hp * 2.8),
+        maxHp: Math.round(chosen.hp * 2.8),
+        shield: 0,
+        pa: 6,
+        maxPa: 6,
+        pm: chosen.pm,
+        maxPm: chosen.pm,
+        atk: Math.round(chosen.atk * 0.85),
+        level: dungeon.recommendedLevel,
+        portrait: undefined,
+        statuses: [],
+        cooldowns: {},
+        alive: true,
+      });
+    }
+  }
+
+  return baseEnemies;
 }
 
 interface RewardSummary {
@@ -220,6 +281,11 @@ export default function App() {
   const [worldRespawnAt, setWorldRespawnAt] = useState<Record<string, number>>({});
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [activeWorldEncounter, setActiveWorldEncounter] = useState<WorldEncounter | null>(null);
+  const [shopTier, setShopTier] = useState<'dragon' | 'griffin' | null>(null);
+  const [inventoryOpen, setInventoryOpen] = useState<boolean>(false);
+  const [previewHeroId, setPreviewHeroId] = useState<string | null>(null);
+  const heroHoldTimerRef = useRef<number | null>(null);
+  const heroHoldFiredRef = useRef<boolean>(false);
 
   const worldDefeatedIds = useMemo(
     () =>
@@ -339,8 +405,6 @@ export default function App() {
       return;
     }
     setShowSpellTooltip(true);
-    const t = window.setTimeout(() => setShowSpellTooltip(false), 3000);
-    return () => window.clearTimeout(t);
   }, [inspectedSpell?.id]);
 
   const addLog = useCallback((text: string, tone: CombatLogEntry['tone'] = 'neutral', element?: CombatLogEntry['element']) => {
@@ -360,29 +424,29 @@ export default function App() {
     const duration =
       kind === 'spartan_leap_crack'
         ? 1950
-        : kind === 'powder_cross'
+        : kind === 'powder_cross' || kind === 'dimensional_tornado' || kind === 'elem_convergence'
           ? 1480
           : kind === 'beast_roar_leap'
             ? 1420
             : kind === 'comic_kboom'
               ? 1220
-              : kind === 'spartan_guard' || kind === 'beast_wolf_aura' || kind === 'beast_fusion_bond'
-                ? 1120
+              : kind === 'spartan_guard' || kind === 'beast_wolf_aura' || kind === 'beast_fusion_bond' || kind === 'ofuscacion_kamehameha' || kind === 'elem_fireball' || kind === 'elem_ice_lance'
+                ? 1280
                 : kind === 'spartan_spear_drag'
                   ? 980
                   : kind === 'hawk_eye' || kind === 'rogue_burrow_swap' || kind === 'rogue_detonator'
                     ? 960
                     : kind === 'bullet_rain'
                       ? 920
-                      : kind === 'spartan_fire_charge' || kind === 'beast_big_bite'
-                        ? 820
+                      : kind === 'spartan_fire_charge' || kind === 'beast_big_bite' || kind === 'elem_rock_pillar' || kind === 'griffin_feather_leap' || kind === 'griffin_sky_buff' || kind === 'griffin_red_fury'
+                        ? 860
                         : kind === 'spartan_wall_slam'
                           ? 760
-                          : kind === 'breath' || kind === 'rogue_giant_kick'
+                          : kind === 'breath' || kind === 'rogue_giant_kick' || kind === 'elem_cyclone' || kind === 'griffin_fire_wings'
                             ? 720
-                            : kind === 'lightning' || kind === 'storm' || kind === 'beast_triple_claw'
+                            : kind === 'lightning' || kind === 'storm' || kind === 'beast_triple_claw' || kind === 'portal_dash_trail'
                               ? 660
-                              : kind === 'portal_burst' || kind === 'spartan_thrust' || kind === 'beast_fang_strike'
+                              : kind === 'portal_burst' || kind === 'spartan_thrust' || kind === 'beast_fang_strike' || kind === 'portal_vanish_down' || kind === 'portal_emerge' || kind === 'griffin_peck' || kind === 'griffin_claw'
                                 ? 560
                                 : 500;
     setVfxList((prev) => [...prev, { id, kind, element, from, to, via }]);
@@ -666,6 +730,563 @@ export default function App() {
 
       const dragon = localUnits[dragonIdx];
       const aiObstacles = [...stage.obstacles, ...spartanWallsRef.current.map((w) => w.pos)];
+
+      // Custom tactical AI for the 4 normal Griffin colors
+      const isNormalGriffin =
+        dragon.dragonVariant === 'griffin_blue' ||
+        dragon.dragonVariant === 'griffin_green' ||
+        dragon.dragonVariant === 'griffin_sky' ||
+        dragon.dragonVariant === 'griffin_red';
+
+      if (isNormalGriffin) {
+        const variant = dragon.dragonVariant!;
+        const activeOwnerAtk = localUnits.find((u) => u.archetype === 'rogue' && u.alive)?.atk ?? 10;
+        const glyphs = computeBombGlyphs(bombsRef.current, stage.obstacles, activeOwnerAtk);
+
+        const moveAlongPath = async (movePath: GridPos[]): Promise<boolean> => {
+          if (movePath.length <= 1) return true;
+          for (let i = 1; i < movePath.length; i++) {
+            if (battleTokenRef.current !== token) return false;
+            const nextStep = movePath[i];
+            const prevX = localUnits.find((u) => u.id === dragonId)?.pos.x ?? nextStep.x;
+            localUnits = localUnits.map((u) =>
+              u.id === dragonId
+                ? {
+                    ...u,
+                    pos: { ...nextStep },
+                    facing: nextStep.x > prevX ? 'right' : nextStep.x < prevX ? 'left' : u.facing,
+                  }
+                : u
+            );
+            setUnits(localUnits);
+            triggerHopAnim(dragonId);
+            sfx.step();
+            await sleep(165);
+
+            const gTile = glyphs.tiles.get(posKey(nextStep));
+            if (gTile) {
+              const curUnit = localUnits.find((u) => u.id === dragonId && u.alive);
+              if (curUnit) {
+                const shieldAbs = Math.min(curUnit.shield, gTile.damage);
+                const nextHp = Math.max(0, curUnit.hp - (gTile.damage - shieldAbs));
+                localUnits = localUnits.map((u) =>
+                  u.id === dragonId
+                    ? {
+                        ...u,
+                        hp: nextHp,
+                        shield: curUnit.shield - shieldAbs,
+                        alive: nextHp > 0,
+                        statuses: applyGlyphWeaken(u.statuses),
+                      }
+                    : u
+                );
+                setUnits(localUnits);
+                flashUnit(dragonId);
+                triggerShake();
+                if (gTile.element === 'fire') sfx.fire();
+                else sfx.air();
+                spawnVfx(gTile.element === 'fire' ? 'explosion' : 'storm', gTile.element, nextStep, nextStep);
+                spawnPopup(nextStep, `GLIFO -${gTile.damage} · -15%`, 'crit');
+                addLog(
+                  `${curUnit.name} cruza un Glifo (${gTile.isDiagonal ? 'diagonal' : 'recto'}) (-${gTile.damage} y -15% daño).`,
+                  'player',
+                  gTile.element
+                );
+                await sleep(220);
+                if (nextHp <= 0) {
+                  const outcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+                  if (outcome === 'stage_clear') {
+                    sfx.victory();
+                    setPhase('stage_clear');
+                    return false;
+                  }
+                  if (outcome === 'victory') {
+                    applyVictoryRewards(dungeon);
+                    setPhase('victory');
+                    return false;
+                  }
+                  advanceTurnRef.current();
+                  return false;
+                }
+              }
+            }
+          }
+          return true;
+        };
+
+        const pickMoveTowardHeroes = (cur: Unit): GridPos[] => {
+          const heroes = localUnits.filter((u) => u.alive && u.team === 'player');
+          if (heroes.length === 0) return [cur.pos];
+          const reachable = computeReachableTiles(cur, localUnits, aiObstacles, portalsRef.current, bombsRef.current);
+          const candidates: Array<{ pos: GridPos; path: GridPos[] }> = [{ pos: cur.pos, path: [cur.pos] }];
+          reachable.forEach((info, key) => {
+            const [x, y] = key.split(',').map(Number);
+            candidates.push({ pos: { x, y }, path: info.path });
+          });
+
+          let bestScore = -Infinity;
+          let bestPath: GridPos[] = [cur.pos];
+          for (const cand of candidates) {
+            for (const hero of heroes) {
+              const dist = manhattan(cand.pos, hero.pos);
+              let score = dist === 1 ? 220 : -dist * 24;
+              if (dist === 1) {
+                score += hero.isSummon ? -15 : 25;
+                score += Math.max(0, 1 - hero.hp / hero.maxHp) * 60;
+              }
+              if (score > bestScore) {
+                bestScore = score;
+                bestPath = cand.path;
+              }
+            }
+          }
+          return bestPath;
+        };
+
+        const findBestLinearLeap = (cur: Unit): { landPos: GridPos; score: number } | null => {
+          const heroes = localUnits.filter((u) => u.alive && u.team === 'player');
+          if (heroes.length === 0) return null;
+          const dirs = [
+            { dx: 1, dy: 0 },
+            { dx: -1, dy: 0 },
+            { dx: 0, dy: 1 },
+            { dx: 0, dy: -1 },
+          ];
+          let best: { landPos: GridPos; score: number } | null = null;
+          for (const d of dirs) {
+            for (let step = 1; step <= 8; step++) {
+              const cand = { x: cur.pos.x + d.dx * step, y: cur.pos.y + d.dy * step };
+              if (!inBounds(cand)) break;
+              if (isObstacle(cand, aiObstacles)) continue;
+              if (bombAt(cand, bombsRef.current)) continue;
+              if (unitAt(cand, localUnits)) continue;
+
+              const adjHeroes = heroes.filter((h) => manhattan(cand, h.pos) === 1);
+              if (adjHeroes.length === 0) continue;
+
+              let score = adjHeroes.length * 100 + step * 3;
+              for (const h of adjHeroes) {
+                const pushPreview = resolvePushPull(cand, h, 1, localUnits, aiObstacles, bombsRef.current, spartanWallsRef.current);
+                if (pushPreview.collidedUnit) score += 160;
+                else if (pushPreview.collisions > 0) score += 95;
+                score += Math.max(0, 1 - h.hp / h.maxHp) * 40;
+              }
+              if (!best || score > best.score) {
+                best = { landPos: cand, score };
+              }
+            }
+          }
+          return best;
+        };
+
+        const getNearestAdjHero = (cur: Unit): Unit | null => {
+          const adj = localUnits.filter((u) => u.alive && u.team === 'player' && manhattan(cur.pos, u.pos) === 1);
+          if (adj.length === 0) return null;
+          adj.sort((a, b) => {
+            if (Boolean(a.isSummon) !== Boolean(b.isSummon)) return a.isSummon ? 1 : -1;
+            return a.hp / a.maxHp - b.hp / b.maxHp;
+          });
+          return adj[0];
+        };
+
+        const checkDefeatOrContinue = async (): Promise<boolean> => {
+          await sleep(360);
+          if (battleTokenRef.current !== token) return false;
+          const outcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+          if (outcome === 'defeat') {
+            sfx.defeat();
+            setPhase('defeat');
+            return false;
+          }
+          return true;
+        };
+
+        // 1. Move closer with PM first
+        const curStart = localUnits.find((u) => u.id === dragonId && u.alive);
+        if (!curStart) {
+          advanceTurnRef.current();
+          return;
+        }
+        const initialPath = pickMoveTowardHeroes(curStart);
+        // If green griffin can reach via Salto de Plumas instead of walking away from alignment, keep position if already aligned & far
+        if (variant === 'griffin_green') {
+          const currentLeap = findBestLinearLeap(curStart);
+          const alreadyAdj = Boolean(getNearestAdjHero(curStart));
+          if (alreadyAdj || !currentLeap) {
+            const moved = await moveAlongPath(initialPath);
+            if (!moved) return;
+          }
+        } else {
+          const moved = await moveAlongPath(initialPath);
+          if (!moved) return;
+        }
+
+        let remainingPa = localUnits.find((u) => u.id === dragonId)?.pa ?? dragon.pa;
+        let featherLeapUsed = false;
+        let fireWingsUses = 0;
+
+        // 2. Multi-action PA skill loop
+        for (let guard = 0; guard < 6; guard++) {
+          if (battleTokenRef.current !== token) return;
+          const cur = localUnits.find((u) => u.id === dragonId && u.alive);
+          if (!cur || remainingPa <= 0) break;
+
+          // --- PURPLE GRIFFIN: Viento Arcano (4 PA, cd 4) + Garras (2 PA) ---
+          if (variant === 'griffin_sky') {
+            if (remainingPa >= 4 && !(cur.cooldowns.sky_wind_buff > 0)) {
+              const otherGriffins = localUnits.filter(
+                (u) =>
+                  u.alive &&
+                  u.team === 'enemy' &&
+                  u.id !== cur.id &&
+                  (u.dragonVariant?.startsWith('griffin_') ?? false)
+              );
+              otherGriffins.sort((a, b) => {
+                const aBuff = a.statuses.some((s) => s.type === 'griffin_buff') ? 1 : 0;
+                const bBuff = b.statuses.some((s) => s.type === 'griffin_buff') ? 1 : 0;
+                return aBuff - bBuff;
+              });
+              const allyTarget = otherGriffins[0];
+              const buffIds = new Set<string>([cur.id]);
+              if (allyTarget) buffIds.add(allyTarget.id);
+
+              remainingPa -= 4;
+              // Immediate +1 PA bonus for self so the buff takes effect right away
+              remainingPa += 1;
+
+              localUnits = localUnits.map((u) => {
+                if (buffIds.has(u.id)) {
+                  const otherSt = u.statuses.filter((s) => s.type !== 'griffin_buff');
+                  return {
+                    ...u,
+                    pa: u.id === cur.id ? remainingPa : u.pa,
+                    cooldowns: u.id === cur.id ? { ...u.cooldowns, sky_wind_buff: 4 } : u.cooldowns,
+                    statuses: [...otherSt, { type: 'griffin_buff', turns: 2, value: 10 }],
+                  };
+                }
+                return u;
+              });
+              setUnits(localUnits);
+              sfx.air();
+              spawnVfx('griffin_sky_buff', 'air', cur.pos, cur.pos);
+              spawnPopup(cur.pos, '+1 PA +1 PM +10%', 'portal');
+              if (allyTarget) {
+                spawnVfx('griffin_sky_buff', 'air', cur.pos, allyTarget.pos);
+                spawnPopup(allyTarget.pos, '+1 PA +1 PM +10%', 'portal');
+              }
+              addLog(
+                allyTarget
+                  ? `${cur.name} lanza Viento Arcano sobre sí mismo y ${allyTarget.name} (+1 PA, +1 PM, +10% daño · 2t).`
+                  : `${cur.name} lanza Viento Arcano (+1 PA, +1 PM, +10% daño · 2t).`,
+                'enemy',
+                'air'
+              );
+              await sleep(560);
+              continue;
+            }
+
+            const target = getNearestAdjHero(cur);
+            if (target && remainingPa >= 2) {
+              remainingPa -= 2;
+              const facing = target.pos.x >= cur.pos.x ? 'right' : 'left';
+              localUnits = localUnits.map((u) => (u.id === cur.id ? { ...u, facing, pa: remainingPa } : u));
+              setUnits(localUnits);
+              triggerAttackAnim(cur.id);
+              sfx.air();
+              spawnVfx('griffin_claw', 'air', cur.pos, target.pos);
+              await sleep(220);
+
+              const dmgCalc = computeDamage({
+                baseDamage: 18,
+                attacker: cur,
+                defender: target,
+                element: 'air',
+                distance: 1,
+              });
+              const shieldAbsorb = Math.min(target.shield, dmgCalc.amount);
+              const nextHp = Math.max(0, target.hp - (dmgCalc.amount - shieldAbsorb));
+              localUnits = localUnits.map((u) =>
+                u.id === target.id ? { ...u, hp: nextHp, shield: target.shield - shieldAbsorb, alive: nextHp > 0 } : u
+              );
+              setUnits(localUnits);
+              flashUnit(target.id);
+              if (dmgCalc.isCrit) triggerShake();
+              spawnPopup(target.pos, `-${dmgCalc.amount}${dmgCalc.isCrit ? '!' : ''}`, dmgCalc.isCrit ? 'crit' : 'damage');
+              addLog(`${cur.name} golpea a ${target.name} con Garras (-${dmgCalc.amount}).`, 'enemy', 'air');
+              if (!(await checkDefeatOrContinue())) return;
+              continue;
+            }
+            break;
+          }
+
+          // --- RED GRIFFIN: Furia Carmesí (2 PA, cd 3) + Alas de Fuego (2 PA, max 2/turn) ---
+          if (variant === 'griffin_red') {
+            const target = getNearestAdjHero(cur);
+            if (target && remainingPa >= 2 && !(cur.cooldowns.red_fury > 0)) {
+              remainingPa -= 2;
+              localUnits = localUnits.map((u) => {
+                if (u.id !== cur.id) return u;
+                const clean = u.statuses.filter((s) => s.type !== 'fury' && s.type !== 'vulnerable');
+                return {
+                  ...u,
+                  pa: remainingPa,
+                  cooldowns: { ...u.cooldowns, red_fury: 3 },
+                  statuses: [
+                    ...clean,
+                    { type: 'fury', turns: 1, value: 30 },
+                    { type: 'vulnerable', turns: 2, value: 20 },
+                  ],
+                };
+              });
+              setUnits(localUnits);
+              sfx.fire();
+              triggerShake();
+              spawnVfx('griffin_red_fury', 'fire', cur.pos, cur.pos);
+              spawnPopup(cur.pos, 'FURIA +30% / +20% REC.', 'crit');
+              addLog(`${cur.name} entra en Furia Carmesí (+30% daño 1t · +20% daño recibido 2t).`, 'enemy', 'fire');
+              await sleep(580);
+              continue;
+            }
+
+            if (target && fireWingsUses < 2 && remainingPa >= 2) {
+              remainingPa -= 2;
+              fireWingsUses += 1;
+              const facing = target.pos.x >= cur.pos.x ? 'right' : 'left';
+              localUnits = localUnits.map((u) => (u.id === cur.id ? { ...u, facing, pa: remainingPa } : u));
+              setUnits(localUnits);
+              triggerAttackAnim(cur.id);
+              sfx.fire();
+              spawnVfx('griffin_fire_wings', 'fire', cur.pos, target.pos);
+              await sleep(250);
+
+              const dmgCalc = computeDamage({
+                baseDamage: 22,
+                attacker: localUnits.find((u) => u.id === cur.id) ?? cur,
+                defender: target,
+                element: 'fire',
+                distance: 1,
+              });
+              const shieldAbsorb = Math.min(target.shield, dmgCalc.amount);
+              const nextHp = Math.max(0, target.hp - (dmgCalc.amount - shieldAbsorb));
+              localUnits = localUnits.map((u) =>
+                u.id === target.id ? { ...u, hp: nextHp, shield: target.shield - shieldAbsorb, alive: nextHp > 0 } : u
+              );
+              setUnits(localUnits);
+              flashUnit(target.id);
+              triggerShake();
+              spawnPopup(target.pos, `-${dmgCalc.amount}${dmgCalc.isCrit ? '!' : ''}`, dmgCalc.isCrit ? 'crit' : 'damage');
+              addLog(`${cur.name} golpea a ${target.name} con Alas de Fuego (-${dmgCalc.amount}).`, 'enemy', 'fire');
+              if (!(await checkDefeatOrContinue())) return;
+              continue;
+            }
+            break;
+          }
+
+          // --- BLUE GRIFFIN: Garras de Empuje (4 PA, cd 3, push 2 + 50/50 -1/-2 PA on wall/edge) + Picotazo (3 PA) ---
+          if (variant === 'griffin_blue') {
+            const target = getNearestAdjHero(cur);
+            if (!target) break;
+
+            if (remainingPa >= 4 && !(cur.cooldowns.blue_push_claws > 0)) {
+              remainingPa -= 4;
+              const facing = target.pos.x >= cur.pos.x ? 'right' : 'left';
+              localUnits = localUnits.map((u) =>
+                u.id === cur.id
+                  ? { ...u, facing, pa: remainingPa, cooldowns: { ...u.cooldowns, blue_push_claws: 3 } }
+                  : u
+              );
+              setUnits(localUnits);
+              triggerAttackAnim(cur.id);
+              sfx.water();
+              spawnVfx('griffin_claw', 'water', cur.pos, target.pos);
+              await sleep(230);
+
+              const dmgCalc = computeDamage({
+                baseDamage: 20,
+                attacker: cur,
+                defender: target,
+                element: 'water',
+                distance: 1,
+              });
+              const pushRes = resolvePushPull(cur.pos, target, 2, localUnits, aiObstacles, bombsRef.current, spartanWallsRef.current);
+              const hitWallOrEdge = pushRes.collisions > 0 && !pushRes.collidedUnit;
+              const collisionDmg = pushRes.collisions > 0 ? 12 * pushRes.collisions : 0;
+              const totalDmg = dmgCalc.amount + collisionDmg;
+              const shieldAbsorb = Math.min(target.shield, totalDmg);
+              const nextHp = Math.max(0, target.hp - (totalDmg - shieldAbsorb));
+              const paDrain = hitWallOrEdge && nextHp > 0 ? (Math.random() < 0.5 ? 1 : 2) : 0;
+
+              localUnits = localUnits.map((u) => {
+                if (u.id !== target.id) return u;
+                const nextStatuses =
+                  paDrain > 0
+                    ? [...u.statuses.filter((s) => s.type !== 'pa_loss'), { type: 'pa_loss' as const, turns: 1, value: paDrain }]
+                    : u.statuses;
+                return {
+                  ...u,
+                  pos: pushRes.finalPos,
+                  hp: nextHp,
+                  shield: target.shield - shieldAbsorb,
+                  alive: nextHp > 0,
+                  statuses: nextStatuses,
+                };
+              });
+              setUnits(localUnits);
+              flashUnit(target.id);
+              triggerShake();
+              spawnPopup(
+                pushRes.finalPos,
+                `-${totalDmg}${dmgCalc.isCrit ? '!' : ''}`,
+                pushRes.collisions > 0 ? 'collision' : dmgCalc.isCrit ? 'crit' : 'damage'
+              );
+              if (paDrain > 0) {
+                spawnPopup(pushRes.finalPos, `-${paDrain} PA (1t)`, 'status');
+                addLog(
+                  `¡${cur.name} empuja a ${target.name} contra el muro/borde con Garras (-${totalDmg}) y le quita ${paDrain} PA por 1 turno!`,
+                  'enemy',
+                  'water'
+                );
+              } else {
+                addLog(`${cur.name} golpea y empuja a ${target.name} con Garras (-${totalDmg}).`, 'enemy', 'water');
+              }
+              if (!(await checkDefeatOrContinue())) return;
+              continue;
+            }
+
+            if (remainingPa >= 3) {
+              remainingPa -= 3;
+              const facing = target.pos.x >= cur.pos.x ? 'right' : 'left';
+              localUnits = localUnits.map((u) => (u.id === cur.id ? { ...u, facing, pa: remainingPa } : u));
+              setUnits(localUnits);
+              triggerAttackAnim(cur.id);
+              sfx.water();
+              spawnVfx('griffin_peck', 'water', cur.pos, target.pos);
+              await sleep(220);
+
+              const dmgCalc = computeDamage({
+                baseDamage: 18,
+                attacker: cur,
+                defender: target,
+                element: 'water',
+                distance: 1,
+              });
+              const shieldAbsorb = Math.min(target.shield, dmgCalc.amount);
+              const nextHp = Math.max(0, target.hp - (dmgCalc.amount - shieldAbsorb));
+              localUnits = localUnits.map((u) =>
+                u.id === target.id ? { ...u, hp: nextHp, shield: target.shield - shieldAbsorb, alive: nextHp > 0 } : u
+              );
+              setUnits(localUnits);
+              flashUnit(target.id);
+              if (dmgCalc.isCrit) triggerShake();
+              spawnPopup(target.pos, `-${dmgCalc.amount}${dmgCalc.isCrit ? '!' : ''}`, dmgCalc.isCrit ? 'crit' : 'damage');
+              addLog(`${cur.name} ataca a ${target.name} con Picotazo (-${dmgCalc.amount}).`, 'enemy', 'water');
+              if (!(await checkDefeatOrContinue())) return;
+              continue;
+            }
+            break;
+          }
+
+          // --- GREEN GRIFFIN: Salto de Plumas (3 PA, 1/turn, linear, no LoS, range 8, push 1, +1 PA on collision) + Picotazo (2 PA) ---
+          if (variant === 'griffin_green') {
+            const adjTarget = getNearestAdjHero(cur);
+            if (!featherLeapUsed && remainingPa >= 3) {
+              const leapPlan = findBestLinearLeap(cur);
+              if (leapPlan && (!adjTarget || leapPlan.score >= 180)) {
+                featherLeapUsed = true;
+                remainingPa -= 3;
+                const oldPos = { ...cur.pos };
+                const facing = leapPlan.landPos.x >= oldPos.x ? 'right' : 'left';
+
+                spawnVfx('griffin_feather_leap', 'earth', oldPos, leapPlan.landPos);
+                sfx.earth();
+                localUnits = localUnits.map((u) =>
+                  u.id === cur.id ? { ...u, pos: { ...leapPlan.landPos }, facing, pa: remainingPa } : u
+                );
+                setUnits(localUnits);
+                triggerHopAnim(cur.id);
+                triggerShake();
+                await sleep(340);
+
+                // Push all adjacent living player units 1 tile away
+                const adjHeroes = localUnits.filter(
+                  (u) => u.alive && u.team === 'player' && manhattan(leapPlan.landPos, u.pos) === 1
+                );
+                let grantedPa = false;
+                for (const h of adjHeroes) {
+                  const pushRes = resolvePushPull(leapPlan.landPos, h, 1, localUnits, aiObstacles, bombsRef.current, spartanWallsRef.current);
+                  const collided = pushRes.collisions > 0;
+                  const cDmg = collided ? 14 : 0;
+                  const shieldAbs = Math.min(h.shield, cDmg);
+                  const nextHp = Math.max(0, h.hp - (cDmg - shieldAbs));
+                  localUnits = localUnits.map((u) =>
+                    u.id === h.id
+                      ? { ...u, pos: pushRes.finalPos, hp: nextHp, shield: h.shield - shieldAbs, alive: nextHp > 0 }
+                      : u
+                  );
+                  if (collided) {
+                    grantedPa = true;
+                    flashUnit(h.id);
+                    spawnPopup(pushRes.finalPos, `CHOQUE -${cDmg}`, 'collision');
+                  }
+                }
+                if (grantedPa) {
+                  remainingPa += 1;
+                  localUnits = localUnits.map((u) => (u.id === cur.id ? { ...u, pa: remainingPa } : u));
+                  spawnPopup(leapPlan.landPos, '+1 PA', 'portal');
+                }
+                setUnits(localUnits);
+                addLog(
+                  grantedPa
+                    ? `${cur.name} usa Salto de Plumas, empuja al aterrizar y provoca choque (+1 PA).`
+                    : `${cur.name} usa Salto de Plumas y empuja a los objetivos cercanos.`,
+                  'enemy',
+                  'earth'
+                );
+                if (!(await checkDefeatOrContinue())) return;
+                continue;
+              }
+            }
+
+            const target = getNearestAdjHero(cur);
+            if (target && remainingPa >= 2) {
+              remainingPa -= 2;
+              const facing = target.pos.x >= cur.pos.x ? 'right' : 'left';
+              localUnits = localUnits.map((u) => (u.id === cur.id ? { ...u, facing, pa: remainingPa } : u));
+              setUnits(localUnits);
+              triggerAttackAnim(cur.id);
+              sfx.earth();
+              spawnVfx('griffin_peck', 'earth', cur.pos, target.pos);
+              await sleep(210);
+
+              const dmgCalc = computeDamage({
+                baseDamage: 16,
+                attacker: cur,
+                defender: target,
+                element: 'earth',
+                distance: 1,
+              });
+              const shieldAbsorb = Math.min(target.shield, dmgCalc.amount);
+              const nextHp = Math.max(0, target.hp - (dmgCalc.amount - shieldAbsorb));
+              localUnits = localUnits.map((u) =>
+                u.id === target.id ? { ...u, hp: nextHp, shield: target.shield - shieldAbsorb, alive: nextHp > 0 } : u
+              );
+              setUnits(localUnits);
+              flashUnit(target.id);
+              if (dmgCalc.isCrit) triggerShake();
+              spawnPopup(target.pos, `-${dmgCalc.amount}${dmgCalc.isCrit ? '!' : ''}`, dmgCalc.isCrit ? 'crit' : 'damage');
+              addLog(`${cur.name} ataca a ${target.name} con Picotazo (-${dmgCalc.amount}).`, 'enemy', 'earth');
+              if (!(await checkDefeatOrContinue())) return;
+              continue;
+            }
+            break;
+          }
+        }
+
+        if (battleTokenRef.current !== token) return;
+        advanceTurnRef.current();
+        return;
+      }
+
       const action = chooseDragonAction(dragon, localUnits, aiObstacles, portalsRef.current, bombsRef.current);
 
       // Step-by-step dragon movement (triggers Tymador straight & diagonal bomb glyphs!)
@@ -915,8 +1536,11 @@ export default function App() {
     setSelectedSpellId(null);
     setHoveredSpellId(null);
 
-    // Process start-of-turn cooldowns, PA/PM refresh, Burn damage, Root PM penalty
+    // Process start-of-turn cooldowns, PA/PM refresh, Burn damage, Root PM penalty, PA loss, Griffin Buff
     let pmPenalty = 0;
+    let paPenalty = 0;
+    let griffinBuffPa = 0;
+    let griffinBuffPm = 0;
     let burnDmg = 0;
     const updatedStatuses = nextUnit.statuses
       .map((st) => {
@@ -928,6 +1552,11 @@ export default function App() {
           }
         }
         if (st.type === 'root') pmPenalty += st.value;
+        if (st.type === 'pa_loss') paPenalty += st.value;
+        if (st.type === 'griffin_buff') {
+          griffinBuffPa += 1;
+          griffinBuffPm += 1;
+        }
         return { ...st, turns: st.turns - 1 };
       })
       .filter((st) => st.turns > 0);
@@ -985,8 +1614,8 @@ export default function App() {
       u.id === nextUnit!.id
         ? {
             ...u,
-            pa: u.maxPa + activeBuffPa,
-            pm: Math.max(0, u.maxPm - pmPenalty + activeBuffPm),
+            pa: Math.max(0, u.maxPa + activeBuffPa + griffinBuffPa - paPenalty),
+            pm: Math.max(0, u.maxPm - pmPenalty + activeBuffPm + griffinBuffPm),
             hp: newHp,
             shield: newShieldStart,
             alive: newHp > 0,
@@ -1023,6 +1652,10 @@ export default function App() {
     }
     if (pmPenalty > 0) {
       spawnPopup(nextUnit.pos, `-${pmPenalty} PM`, 'status');
+    }
+    if (paPenalty > 0) {
+      spawnPopup(nextUnit.pos, `-${paPenalty} PA`, 'status');
+      addLog(`${nextUnit.name} inicia turno con -${paPenalty} PA.`, nextUnit.team === 'enemy' ? 'player' : 'enemy', 'water');
     }
 
     const outcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
@@ -1086,40 +1719,79 @@ export default function App() {
       setSelectedSpellId(null);
 
       let localUnits = unitsRef.current;
-      for (let i = 1; i < path.length; i++) {
-        if (battleTokenRef.current !== token) return;
-        const step = path[i];
-        const prev = localUnits.find((u) => u.id === unitId)?.pos ?? step;
-        const isTeleportJump = manhattan(prev, step) > 1;
+      const movingUnit = localUnits.find((u) => u.id === unitId);
+      const isPortalMage = movingUnit?.archetype === 'portal_mage';
 
-        if (isTeleportJump) {
-          sfx.portalWarp();
-          spawnVfx('portal_burst', 'air', prev, prev);
-          spawnVfx('portal_burst', 'air', step, step);
-          spawnPopup(step, '¡PORTAL!', 'portal');
-        } else {
-          sfx.step();
-        }
+      // When Portal Mage teleports through a portal, dash smoothly between portals with a celeste Wakfu trail instead of walking!
+      if (isPortalMage && viaPortal && path.length > 1) {
+        for (let i = 1; i < path.length; i++) {
+          if (battleTokenRef.current !== token) return;
+          const step = path[i];
+          const prev = localUnits.find((u) => u.id === unitId)?.pos ?? step;
+          const isTeleportJump = manhattan(prev, step) > 1;
 
-        localUnits = localUnits.map((u) =>
-          u.id === unitId
-            ? {
-                ...u,
-                pos: { ...step },
-                facing: step.x > prev.x ? 'right' : step.x < prev.x ? 'left' : u.facing,
-              }
-            : u
-        );
-        setUnits(localUnits);
-        if (!isTeleportJump) {
-          triggerHopAnim(unitId);
+          sfx.portalDash();
+          spawnVfx('portal_dash_trail', 'air', prev, step);
+          if (isTeleportJump) {
+            spawnPopup(step, '¡PORTAL!', 'portal');
+          }
+
+          localUnits = localUnits.map((u) =>
+            u.id === unitId
+              ? {
+                  ...u,
+                  pos: { ...step },
+                  facing: step.x > prev.x ? 'right' : step.x < prev.x ? 'left' : u.facing,
+                  portalAnim: 'dash',
+                }
+              : u
+          );
+          setUnits(localUnits);
+          await sleep(isTeleportJump ? 260 : 140);
+          if (battleTokenRef.current !== token) return;
+          localUnits = localUnits.map((u) => (u.id === unitId ? { ...u, portalAnim: undefined } : u));
+          setUnits(localUnits);
         }
-        await sleep(isTeleportJump ? 200 : 155);
+      } else {
+        for (let i = 1; i < path.length; i++) {
+          if (battleTokenRef.current !== token) return;
+          const step = path[i];
+          const prev = localUnits.find((u) => u.id === unitId)?.pos ?? step;
+          const isTeleportJump = manhattan(prev, step) > 1;
+
+          if (isTeleportJump) {
+            sfx.portalDash();
+            spawnVfx('portal_dash_trail', 'air', prev, step);
+            spawnPopup(step, '¡PORTAL!', 'portal');
+          } else {
+            sfx.step();
+          }
+
+          localUnits = localUnits.map((u) =>
+            u.id === unitId
+              ? {
+                  ...u,
+                  pos: { ...step },
+                  facing: step.x > prev.x ? 'right' : step.x < prev.x ? 'left' : u.facing,
+                  portalAnim: isTeleportJump ? 'dash' : undefined,
+                }
+              : u
+          );
+          setUnits(localUnits);
+          if (!isTeleportJump) {
+            triggerHopAnim(unitId);
+          }
+          await sleep(isTeleportJump ? 230 : 155);
+          if (isTeleportJump) {
+            localUnits = localUnits.map((u) => (u.id === unitId ? { ...u, portalAnim: undefined } : u));
+            setUnits(localUnits);
+          }
+        }
       }
 
       if (battleTokenRef.current !== token) return;
       setUnits((prev) =>
-        prev.map((u) => (u.id === unitId ? { ...u, pm: Math.max(0, u.pm - cost) } : u))
+        prev.map((u) => (u.id === unitId ? { ...u, pm: Math.max(0, u.pm - cost), portalAnim: undefined } : u))
       );
       if (viaPortal) {
         addLog(`${unitsRef.current.find((u) => u.id === unitId)?.name ?? 'Héroe'} atravesó un Portal Astral.`, 'portal', 'air');
@@ -2124,9 +2796,20 @@ export default function App() {
       if (spell.teleport) {
         const oldPos = { ...caster.pos };
         const isSpartanLeap = spell.id === 'salto_espartano';
+        const isPortalLeap = spell.id === 'salto_eter';
         if (isSpartanLeap) {
           sfx.spartanAuu();
           triggerHopAnim(caster.id);
+        } else if (isPortalLeap) {
+          // Portal sweeps top-to-bottom over Lira, vanishing her inside!
+          sfx.portalSweep();
+          spawnVfx('portal_vanish_down', 'air', oldPos, oldPos);
+          localUnits = localUnits.map((u) =>
+            u.id === caster.id ? { ...u, portalAnim: 'vanish' } : u
+          );
+          setUnits(localUnits);
+          await sleep(340);
+          if (battleTokenRef.current !== token) return;
         } else {
           sfx.portalWarp();
           spawnVfx('portal_burst', spell.element, oldPos, oldPos);
@@ -2136,6 +2819,7 @@ export default function App() {
             ? {
                 ...u,
                 pos: { ...finalPos },
+                portalAnim: isPortalLeap ? 'emerge' : undefined,
                 bonusLeapCharges: spell.spartanBonusLeap
                   ? Math.max(0, (u.bonusLeapCharges ?? 1) - 1)
                   : u.bonusLeapCharges,
@@ -2146,10 +2830,19 @@ export default function App() {
         if (isSpartanLeap) {
           spawnVfx('spartan_leap_crack', spell.element, oldPos, finalPos);
           triggerHeavyShake();
+        } else if (isPortalLeap) {
+          // New portal opens at destination and Lira materializes from it!
+          sfx.portalWarp();
+          spawnVfx('portal_emerge', 'air', finalPos, finalPos);
         } else {
           spawnVfx('portal_burst', spell.element, finalPos, finalPos);
         }
-        await sleep(isSpartanLeap ? 260 : 180);
+        await sleep(isSpartanLeap ? 260 : isPortalLeap ? 380 : 180);
+        if (isPortalLeap) {
+          if (battleTokenRef.current !== token) return;
+          localUnits = localUnits.map((u) => (u.id === caster.id ? { ...u, portalAnim: undefined } : u));
+          setUnits(localUnits);
+        }
 
         if (spell.healSelfPercent) {
           const selfCaster = localUnits.find((u) => u.id === caster.id);
@@ -2291,9 +2984,64 @@ export default function App() {
       } else if (spell.id.includes('flecha') || spell.id.includes('disparo')) {
         sfx.arrow();
         spawnVfx('arrow', spell.element, caster.pos, finalPos, via);
-      } else if (spell.id.includes('tormenta')) {
-        sfx.air();
-        spawnVfx('storm', spell.element, caster.pos, finalPos, via);
+      } else if (spell.id === 'bola_fuego' || spell.id === 'lanza_hielo' || spell.id === 'pilar_roca' || spell.id === 'ciclon_arcano') {
+        if (spell.id === 'bola_fuego') {
+          sfx.fire();
+          spawnVfx('elem_fireball', 'fire', caster.pos, finalPos, via);
+          window.setTimeout(() => triggerShake(), 360);
+        } else if (spell.id === 'lanza_hielo') {
+          sfx.water();
+          spawnVfx('elem_ice_lance', 'water', caster.pos, finalPos, via);
+          window.setTimeout(() => triggerShake(), 320);
+        } else if (spell.id === 'pilar_roca') {
+          sfx.earth();
+          spawnVfx('elem_rock_pillar', 'earth', caster.pos, finalPos, via);
+        } else {
+          sfx.air();
+          spawnVfx('elem_cyclone', 'air', caster.pos, finalPos, via);
+        }
+        const prevAuras = caster.elementalAuras ?? [];
+        const nextAuras = [...prevAuras, spell.element].slice(-4);
+        localUnits = localUnits.map((u) =>
+          u.id === caster.id ? { ...u, elementalAuras: nextAuras } : u
+        );
+        spawnPopup(caster.pos, `AURA ${nextAuras.length}/4 (+${nextAuras.length * 20}%)`, 'portal');
+        addLog(
+          `${caster.name} acumula Aura de ${ELEMENT_META[spell.element].label} (${nextAuras.length}/4 · +${nextAuras.length * 20}% daño en Convergencia Elemental).`,
+          'player',
+          spell.element
+        );
+        triggerShake();
+      } else if (spell.id === 'convergencia_elemental') {
+        const auraCount = Math.min(4, caster.elementalAuras?.length ?? 0);
+        if (auraCount > 0) {
+          localUnits = localUnits.map((u) =>
+            u.id === caster.id ? { ...u, elementalAuras: [] } : u
+          );
+          spawnPopup(caster.pos, `CONVERGENCIA +${auraCount * 20}%`, 'crit');
+          addLog(
+            `${caster.name} consume ${auraCount} Aura${auraCount === 1 ? '' : 's'} Elemental${auraCount === 1 ? '' : 'es'} (+${auraCount * 20}% daño en Convergencia Elemental).`,
+            'player',
+            'fire'
+          );
+        }
+        sfx.fire();
+        sfx.dimensionalTornado();
+        spawnVfx('elem_convergence', 'fire', caster.pos, finalPos, via);
+        triggerHeavyShake();
+      } else if (spell.id === 'ofuscacion') {
+        sfx.wakfuKamehameha();
+        spawnVfx('ofuscacion_kamehameha', 'air', caster.pos, finalPos, via);
+        triggerHeavyShake();
+      } else if (spell.id === 'tormenta_dimensional' || spell.id.includes('tormenta')) {
+        if (spell.id === 'tormenta_dimensional') {
+          sfx.dimensionalTornado();
+          spawnVfx('dimensional_tornado', 'air', caster.pos, finalPos, via);
+          triggerHeavyShake();
+        } else {
+          sfx.air();
+          spawnVfx('storm', spell.element, caster.pos, finalPos, via);
+        }
       } else if (spell.id.includes('rayo')) {
         if (spell.element === 'water') sfx.water();
         else sfx.air();
@@ -2380,13 +3128,25 @@ export default function App() {
         if (spell.baseDamage) {
           const curStacks = freshCaster.spellStacks?.[spell.id] ?? 0;
           const scaleMult = spell.infiniteScalePct ? 1 + curStacks * spell.infiniteScalePct : 1;
+          const isElementalMastery =
+            freshCaster.archetype === 'elemental_mage' &&
+            Boolean(freshCaster.lastElementCast && freshCaster.lastElementCast !== spell.element);
+          const masteryMult = isElementalMastery ? 1.2 : 1;
+          const auraBonusCount =
+            spell.id === 'convergencia_elemental'
+              ? Math.min(4, caster.elementalAuras?.length ?? 0)
+              : 0;
+          const auraMult = 1 + auraBonusCount * 0.2;
+          if (isElementalMastery && hitUnitIds.size === 1) {
+            spawnPopup(freshCaster.pos, 'MAESTRÍA +20%', 'portal');
+          }
           const calc = computeDamage({
             baseDamage: spell.baseDamage,
             attacker: freshCaster,
             defender: target,
             element: spell.element,
             distance: manhattan(freshCaster.pos, target.pos),
-            portalMultiplier: portalMult * scaleMult,
+            portalMultiplier: portalMult * scaleMult * masteryMult * auraMult,
             timingMultiplier: timingOutcome?.multiplier ?? 1,
             distanceBonus: spell.distanceBonus,
             missingHpBonus: spell.missingHpBonus,
@@ -2417,9 +3177,17 @@ export default function App() {
             if (u.id === target.id) {
               return { ...u, hp: nextHp, shield: nextShield, alive: nextHp > 0, statuses: nextStatuses };
             }
-            if (u.id === freshCaster.id && spell.maxCastsPerTarget && target.team === 'enemy') {
-              const prevHits = u.hitsByTarget ?? {};
-              return { ...u, hitsByTarget: { ...prevHits, [target.id]: (prevHits[target.id] ?? 0) + 1 } };
+            if (u.id === freshCaster.id) {
+              const nextLastEl = u.archetype === 'elemental_mage' ? spell.element : u.lastElementCast;
+              if (spell.maxCastsPerTarget && target.team === 'enemy') {
+                const prevHits = u.hitsByTarget ?? {};
+                return {
+                  ...u,
+                  lastElementCast: nextLastEl,
+                  hitsByTarget: { ...prevHits, [target.id]: (prevHits[target.id] ?? 0) + 1 },
+                };
+              }
+              return { ...u, lastElementCast: nextLastEl };
             }
             return u;
           });
@@ -2940,38 +3708,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeHeroDef, activeUnit, advanceTurn, confirmPendingCast, inspectedUnitId, lockTimingShot, pendingCastPos, phase, screen]);
 
-  // Workshop handlers
-  const handleTrainHero = (heroId: string, cost: number) => {
-    if (progression.gold < cost) return;
-    sfx.levelUp();
-    setProgression((prev) => {
-      const h = prev.heroes[heroId];
-      return {
-        ...prev,
-        gold: prev.gold - cost,
-        heroes: {
-          ...prev.heroes,
-          [heroId]: { ...h, level: h.level + 1, xp: 0 },
-        },
-      };
-    });
-  };
-
-  const handleResetHeroLevel = (heroId: string) => {
-    const h = progression.heroes[heroId];
-    if (!h || (h.level === 1 && h.xp === 0)) return;
-    sfx.click();
-    setProgression((prev) => {
-      const cur = prev.heroes[heroId];
-      return {
-        ...prev,
-        heroes: {
-          ...prev.heroes,
-          [heroId]: { ...cur, level: 1, xp: 0 },
-        },
-      };
-    });
-  };
+  // Economy & equipment handlers
 
   const handleBuyRelic = (relicId: string) => {
     const relic = RELICS.find((r) => r.id === relicId);
@@ -2985,6 +3722,11 @@ export default function App() {
   };
 
   const handleEquipItem = (heroId: string, slot: EquipmentSlot, itemId: string | null) => {
+    if (itemId) {
+      const item = RELICS.find((r) => r.id === itemId);
+      const heroLevel = progression.heroes[heroId]?.level ?? 1;
+      if (item && heroLevel < (item.minLevel ?? 1)) return;
+    }
     sfx.click();
     setProgression((prev) => {
       const heroProg = prev.heroes[heroId];
@@ -3034,7 +3776,7 @@ export default function App() {
 
       {/* Top Bar Contract (3 zones) — hidden on title screen for clean full-viewport splash */}
       {screen !== 'title' && (
-        <header className="relative z-20 flex items-center justify-between gap-4 md:gap-8 px-4 md:px-6 h-14 bg-[#221812]/90 backdrop-blur-sm border-b-2 border-[#120c09] text-[#fbf4e4]">
+        <header className="relative z-20 flex items-center justify-between gap-3 md:gap-6 px-3 md:px-5 h-11 bg-[#221812]/90 backdrop-blur-sm border-b-2 border-[#120c09] text-[#fbf4e4]">
           <button
             onClick={() => {
               sfx.click();
@@ -3042,12 +3784,12 @@ export default function App() {
               setActiveWorldEncounter(null);
               setScreen('title');
             }}
-            className="font-display text-xl font-bold tracking-tight text-[#ffe8ad] whitespace-nowrap shrink-0 cursor-pointer"
+            className="font-display text-lg font-bold tracking-tight text-[#ffe8ad] whitespace-nowrap shrink-0 cursor-pointer"
           >
             Drakoa
           </button>
 
-          <nav className="flex items-center gap-5 text-sm font-semibold text-[#ede2cc]">
+          <nav className="flex items-center gap-3.5 sm:gap-4 text-xs sm:text-sm font-semibold text-[#ede2cc]">
             <button
               onClick={() => {
                 sfx.click();
@@ -3071,40 +3813,29 @@ export default function App() {
             >
               Mundo 1
             </button>
-            <button
-              onClick={() => {
-                sfx.click();
-                setScreen('workshop');
-              }}
-              className={`hover:text-[#ffd166] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                screen === 'workshop' ? 'text-[#ffd166] underline underline-offset-4' : ''
-              }`}
-            >
-              Taller · Inventario
-            </button>
             {screen === 'battle' && (
               <button
                 onClick={() => {
                   sfx.click();
                   setShowLog((v) => !v);
                 }}
-                className="hover:text-[#ffd166] transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+                className="hover:text-[#ffd166] transition-colors whitespace-nowrap shrink-0 flex items-center gap-1 cursor-pointer"
               >
-                <ScrollText className="w-4 h-4" />
+                <ScrollText className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Registro</span>
               </button>
             )}
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
-            <span className="text-sm font-bold text-[#fde047] flex items-center gap-1.5 tabular-nums whitespace-nowrap">
-              <Coins className="w-4 h-4" />
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-xs sm:text-sm font-bold text-[#fde047] flex items-center gap-1 tabular-nums whitespace-nowrap">
+              <Coins className="w-3.5 h-3.5" />
               {progression.gold}
             </span>
             <button
               onClick={toggleMute}
               aria-label={progression.muted ? 'Activar sonido' : 'Silenciar'}
-              className="p-2 rounded-lg hover:bg-white/10 text-[#f3e6cb] cursor-pointer"
+              className="p-1.5 rounded-lg hover:bg-white/10 text-[#f3e6cb] cursor-pointer"
             >
               {progression.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </button>
@@ -3128,18 +3859,42 @@ export default function App() {
             {/* 4 Hero Selector Cards (Choose 1 playable champion) */}
             <div className="space-y-2.5">
               <p className="text-xs sm:text-sm font-bold text-[#ffe8a8] drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
-                Elige 1 personaje para jugar
+                Toca o mantén un personaje para ver sus habilidades
               </p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 max-w-5xl mx-auto">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 max-w-6xl mx-auto">
                 {HEROES.map((h) => {
                   const selected = progression.selectedHeroId === h.id;
+                  const clearHold = () => {
+                    if (heroHoldTimerRef.current !== null) {
+                      window.clearTimeout(heroHoldTimerRef.current);
+                      heroHoldTimerRef.current = null;
+                    }
+                  };
                   return (
                     <button
                       key={h.id}
                       type="button"
+                      onPointerDown={() => {
+                        heroHoldFiredRef.current = false;
+                        clearHold();
+                        heroHoldTimerRef.current = window.setTimeout(() => {
+                          heroHoldFiredRef.current = true;
+                          sfx.selectSpell();
+                          setProgression((prev) => ({ ...prev, selectedHeroId: h.id }));
+                          setPreviewHeroId(h.id);
+                        }, 320);
+                      }}
+                      onPointerUp={clearHold}
+                      onPointerCancel={clearHold}
+                      onPointerLeave={clearHold}
                       onClick={() => {
+                        if (heroHoldFiredRef.current) {
+                          heroHoldFiredRef.current = false;
+                          return;
+                        }
                         sfx.selectSpell();
                         setProgression((prev) => ({ ...prev, selectedHeroId: h.id }));
+                        setPreviewHeroId(h.id);
                       }}
                       className={`panel-parchment rounded-2xl p-2 sm:p-2.5 flex flex-col items-center gap-2 transition-transform cursor-pointer ${
                         selected
@@ -3160,7 +3915,7 @@ export default function App() {
                           {h.name}
                         </div>
                         <div className="text-[11px] font-semibold text-[#6b4f3d] truncate">
-                          {selected ? 'Elegido' : h.title}
+                          {selected ? 'Ver habilidades' : h.title}
                         </div>
                       </div>
                     </button>
@@ -3180,15 +3935,6 @@ export default function App() {
                 className="btn-tactile px-8 py-3.5 rounded-2xl bg-[#c9382b] text-[#fffaf0] font-display text-xl font-bold border-3 border-[#3b1c0f] shadow-[0_5px_0_#3b1c0f] cursor-pointer"
               >
                 Entrar a Mundo 1 ({getHeroDef(progression.selectedHeroId).name})
-              </button>
-              <button
-                onClick={() => {
-                  sfx.click();
-                  setScreen('workshop');
-                }}
-                className="btn-tactile px-6 py-3.5 rounded-2xl bg-[#0e8897] text-white font-bold text-base border-3 border-[#14353c] shadow-[0_5px_0_#14353c] cursor-pointer"
-              >
-                Taller e Inventario
               </button>
             </div>
           </div>
@@ -3211,29 +3957,20 @@ export default function App() {
             respawnAt={worldRespawnAt}
             nowMs={nowMs}
             onResetEncounters={() => setWorldRespawnAt({})}
+            onOpenShop={(tier) => {
+              sfx.click();
+              setShopTier(tier);
+            }}
+            onOpenInventory={() => {
+              sfx.click();
+              setInventoryOpen(true);
+            }}
             onStartEncounter={(enc) => {
               const curLevel = progressionRef.current.heroes[progressionRef.current.selectedHeroId]?.level ?? 1;
               if (enc.requiredLevel && curLevel < enc.requiredLevel) return;
               setActiveWorldEncounter(enc);
               activeWorldEncounterRef.current = enc;
               setupBattleStage(enc.dungeonId, enc.stageIdx);
-            }}
-          />
-        </main>
-      )}
-
-      {/* WORKSHOP / PROGRESSION SCREEN */}
-      {screen === 'workshop' && (
-        <main className="flex-1 overflow-y-auto">
-          <WorkshopView
-            progression={progression}
-            onTrainHero={handleTrainHero}
-            onResetHeroLevel={handleResetHeroLevel}
-            onBuyRelic={handleBuyRelic}
-            onEquipItem={handleEquipItem}
-            onOpenMap={() => {
-              sfx.click();
-              setScreen('world');
             }}
           />
         </main>
@@ -3471,6 +4208,20 @@ export default function App() {
                   detail: `+${st.value}% daño · ${st.turns}t`,
                   isBuff: true,
                 });
+              } else if (st.type === 'pa_loss') {
+                statusEntries.push({
+                  key: `pa_loss-${idx}`,
+                  label: 'Pérdida de PA',
+                  detail: `-${st.value} PA · ${st.turns}t`,
+                  isBuff: false,
+                });
+              } else if (st.type === 'griffin_buff') {
+                statusEntries.push({
+                  key: `gbuff-${idx}`,
+                  label: 'Viento Arcano',
+                  detail: `+1 PA · +1 PM · +${st.value}% daño · ${st.turns}t`,
+                  isBuff: true,
+                });
               }
             });
             return (
@@ -3628,12 +4379,12 @@ export default function App() {
 
           {/* Bottom Tactile Command Dock */}
           <div className="relative z-20 px-2 md:px-5 pb-2.5">
-            {/* Floating Spell Tooltip (auto-hides after 3 seconds, never blocks board interaction) */}
+            {/* Floating Spell Tooltip (dismissible with X so it never blocks board vision) */}
             {inspectedSpell && showSpellTooltip && phase === 'player_turn' && (
               <div className="absolute bottom-full left-0 right-0 mb-2 px-2 md:px-5 flex justify-center pointer-events-none z-30">
-                <div className="panel-wood rounded-xl px-4 py-2 text-[#fbf4e4] max-w-xl w-full flex items-center justify-between gap-4 pointer-events-none">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 text-sm font-bold">
+                <div className="panel-wood rounded-xl px-3.5 py-2.5 text-[#fbf4e4] max-w-xl w-full flex items-start justify-between gap-3 pointer-events-auto shadow-xl">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-bold leading-tight">
                       <ElementIcon element={inspectedSpell.element} className="w-4 h-4 shrink-0" />
                       <span>{inspectedSpell.name}</span>
                       <span className="text-xs font-semibold text-[#ffd166] tabular-nums">
@@ -3642,8 +4393,22 @@ export default function App() {
                         {!inspectedSpell.requiresLos ? ' · Sin LdV' : ''}
                       </span>
                     </div>
-                    <p className="text-xs text-[#e5d8bf] mt-0.5 leading-snug">{inspectedSpell.description}</p>
+                    <p className="text-xs text-[#e5d8bf] mt-1 leading-snug">{inspectedSpell.description}</p>
                   </div>
+                  <button
+                    type="button"
+                    aria-label="Cerrar descripción de habilidad"
+                    title="Cerrar descripción"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setHoveredSpellId(null);
+                      setShowSpellTooltip(false);
+                    }}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    className="shrink-0 w-7 h-7 rounded-lg bg-[#fffaf0]/15 hover:bg-[#fffaf0]/25 active:scale-95 border border-[#f3cb78]/45 text-[#fbf4e4] flex items-center justify-center transition cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
             )}
@@ -3682,7 +4447,9 @@ export default function App() {
                               ? `Hombre Bestia · ${activeUnit.beastFormTurns}t (+50%)`
                               : activeUnit.eagleEyeTurns && activeUnit.eagleEyeTurns > 0
                                 ? `Ojo de Halcón · ${activeUnit.eagleEyeTurns}t (+3 Alc)`
-                                : `Niv. ${activeUnit.level}`}
+                                : activeUnit.archetype === 'elemental_mage'
+                                  ? `Auras: ${activeUnit.elementalAuras?.length ?? 0}/4 (+${(activeUnit.elementalAuras?.length ?? 0) * 20}% Conv.)${activeUnit.lastElementCast ? ` · ${ELEMENT_META[activeUnit.lastElementCast].label}` : ''}`
+                                  : `Niv. ${activeUnit.level}`}
                       </span>
                     </div>
                     <div className="flex items-center gap-2.5 mt-1 text-xs font-extrabold tabular-nums">
@@ -3876,8 +4643,9 @@ export default function App() {
 
           {/* VICTORY OVERLAY */}
           {phase === 'victory' && rewardSummary && (
-            <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-              <div className="panel-parchment rounded-3xl p-7 max-w-md w-full text-center space-y-5 animate-fade-in-scale">
+            <div className="fixed inset-0 z-40 overflow-hidden bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+              <VictoryCelebration />
+              <div className="panel-parchment relative z-10 rounded-3xl p-7 max-w-md w-full text-center space-y-5 animate-fade-in-scale">
                 <div>
                   <div className="text-xs font-extrabold text-[#15803d]">
                     {activeWorldEncounter && !activeWorldEncounter.isDungeon ? '¡Dragón Vencido!' : '¡Mazmorra Completada!'}
@@ -3933,16 +4701,6 @@ export default function App() {
                     onClick={() => {
                       sfx.click();
                       setActiveWorldEncounter(null);
-                      setScreen('workshop');
-                    }}
-                    className="btn-tactile flex-1 py-3 rounded-xl bg-[#0e8897] text-white font-bold text-sm border-2 border-[#13353c] shadow-[0_3px_0_#13353c] cursor-pointer"
-                  >
-                    Ir al Taller
-                  </button>
-                  <button
-                    onClick={() => {
-                      sfx.click();
-                      setActiveWorldEncounter(null);
                       setScreen('world');
                     }}
                     className="btn-tactile flex-1 py-3 rounded-xl bg-[#e85d2a] text-white font-bold text-sm border-2 border-[#3c1b0e] shadow-[0_3px_0_#3c1b0e] cursor-pointer"
@@ -3988,6 +4746,36 @@ export default function App() {
             </div>
           )}
         </main>
+      )}
+      {inventoryOpen && (
+        <InventoryModal
+          progression={progression}
+          onEquipItem={handleEquipItem}
+          onClose={() => setInventoryOpen(false)}
+        />
+      )}
+
+      {shopTier !== null && (
+        <ShopModal
+          progression={progression}
+          defaultTier={shopTier}
+          onBuyItem={handleBuyRelic}
+          onClose={() => setShopTier(null)}
+        />
+      )}
+
+      {previewHeroId !== null && (
+        <HeroSkillPreviewModal
+          hero={getHeroDef(previewHeroId)}
+          onPlay={() => {
+            sfx.selectSpell();
+            setProgression((prev) => ({ ...prev, selectedHeroId: previewHeroId }));
+            setPreviewHeroId(null);
+            setActiveWorldEncounter(null);
+            setScreen('world');
+          }}
+          onClose={() => setPreviewHeroId(null)}
+        />
       )}
     </div>
   );
