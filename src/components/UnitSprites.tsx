@@ -100,87 +100,169 @@ export const HeroSprite: React.FC<{
   const flip = facing === 'left' ? -1 : 1;
 
   if (archetype === 'rogue') {
-    // Rax — Tymador-inspired bandit sapper with wide-brimmed hat, brass goggles, trench coat & lit bomb
+    // Rax — Hooded Tymador sapper matching user's artwork (slate cloak, brass goggles, mask, dual lit bombs, keys & gold glyph)
     return (
       <g transform={`scale(${flip}, 1)`}>
         <g className="animate-unit-bob">
-          {/* Flowing dark crimson-charcoal coat cape */}
+          {/* Subtle glowing golden arcane rune circle beneath boots */}
+          <ellipse
+            cx="0"
+            cy="3.5"
+            rx="21"
+            ry="8.5"
+            fill="none"
+            stroke="#f5c06b"
+            strokeWidth="1.2"
+            strokeDasharray="6 3"
+            opacity="0.72"
+            className="animate-portal-pulse"
+          />
+
+          {/* Fluttering scarf tail behind cloak */}
           <path
-            d="M-8,-29 C-22,-22 -27,-7 -22,6 L-6,2 Z"
-            fill="#4c1d24"
-            stroke="#1a1114"
-            strokeWidth="2.1"
+            d="M-8,-31 C-16,-31 -21,-33 -25,-30 C-21,-27 -15,-27 -9,-28 Z"
+            fill="#394452"
+            stroke="#161a20"
+            strokeWidth="1.4"
             strokeLinejoin="round"
             className="animate-cape-sway"
           />
-          {/* Boots & dark trousers */}
+
+          {/* Tattered slate-blue-grey cloak with ragged hem */}
           <path
-            d="M-9,-9 L-11,4 L-3,5 L-2,-8 Z"
-            fill="#2d2320"
-            stroke="#181210"
+            d="M-8,-30 C-21,-24 -27,-9 -24,6 L-18,2 L-14,7 L-9,1 L-4,4 L0,-10 Z"
+            fill="#3f4b5a"
+            stroke="#161b22"
             strokeWidth="2"
             strokeLinejoin="round"
+            className="animate-cape-sway"
           />
           <path
-            d="M2,-9 L4,5 L12,4 L9,-9 Z"
-            fill="#241c19"
-            stroke="#181210"
-            strokeWidth="2"
+            d="M-19,-10 L-13,-12 L-12,-6 L-18,-4 Z"
+            fill="#564a3e"
+            stroke="#1b1815"
+            strokeWidth="0.9"
+            opacity="0.75"
+            className="animate-cape-sway"
+          />
+
+          {/* Patched dark slate trousers & tall buckled brown leather boots */}
+          <path
+            d="M-9,-12 L-12,4 L-4,5.5 L-1.5,-10 Z"
+            fill="#28303b"
+            stroke="#14181e"
+            strokeWidth="1.9"
             strokeLinejoin="round"
           />
-          {/* Rugged brown leather trench coat torso */}
           <path
-            d="M-12,-32 L12,-32 L11,-10 L-11,-10 Z"
-            fill="#5c3d28"
-            stroke="#1f140d"
-            strokeWidth="2.2"
+            d="M2,-12 L4.5,5.5 L12.5,4 L9,-12 Z"
+            fill="#222a34"
+            stroke="#14181e"
+            strokeWidth="1.9"
             strokeLinejoin="round"
           />
-          {/* Inner cream vest */}
-          <path d="M-4,-31 L4,-31 L3,-12 L-3,-12 Z" fill="#c7b28f" stroke="#24170e" strokeWidth="1.4" />
-          {/* Bandolier strap with glowing amber & teal rune bombs */}
-          <line x1="-10" y1="-31" x2="10" y2="-13" stroke="#362216" strokeWidth="3.6" strokeLinecap="round" />
-          <circle cx="-4" cy="-25" r="2.7" fill="#f59e0b" stroke="#241509" strokeWidth="1.2" />
-          <circle cx="1.5" cy="-20" r="2.7" fill="#2dd4bf" stroke="#142926" strokeWidth="1.2" />
-          <circle cx="6.5" cy="-16" r="2.4" fill="#f97316" stroke="#241509" strokeWidth="1.2" />
-          {/* Belt with brass buckle */}
-          <rect x="-11" y="-13" width="22" height="4" rx="1" fill="#3a2316" stroke="#1b110a" strokeWidth="1.4" />
-          <rect x="-3" y="-13.6" width="6" height="5.2" rx="1" fill="#d9a13c" stroke="#261907" strokeWidth="1.2" />
-          {/* High collar scarf mask */}
-          <path
-            d="M-11,-34 Q0,-29 11,-34 L9,-28 Q0,-24 -9,-28 Z"
-            fill="#3c2f34"
-            stroke="#181214"
-            strokeWidth="1.8"
-          />
-          {/* Lit brass bomb held forward in gloved hand */}
-          <g transform="translate(17, -23)">
-            <circle cx="0" cy="2" r="6.8" fill="#473c36" stroke="#1c140e" strokeWidth="1.9" />
-            <circle cx="0" cy="2" r="3.4" fill="#f59e0b" className="animate-portal-pulse" />
-            <rect x="-2.4" y="-6.5" width="4.8" height="3" rx="1" fill="#d9a13c" stroke="#1c140e" strokeWidth="1.1" />
-            <path d="M0,-6.5 Q3,-11 6,-9" fill="none" stroke="#a88b68" strokeWidth="1.4" strokeLinecap="round" />
-            <circle cx="6.5" cy="-9" r="2.6" fill="#fef08a" className="animate-portal-pulse" />
+          {/* Knee patch */}
+          <rect x="-8.5" y="-6.5" width="4.4" height="3.8" rx="0.6" fill="#6b513b" stroke="#221911" strokeWidth="0.9" />
+          {/* Tall brown boots with turned-down cuffs & buckles */}
+          <path d="M-12,-2 L-3,-1 L-3.5,5.5 L-12,4.5 Z" fill="#6b482e" stroke="#21160d" strokeWidth="1.6" />
+          <path d="M3.5,-1 L12.5,-2 L12.5,4.5 L4,5.5 Z" fill="#5d3d26" stroke="#21160d" strokeWidth="1.6" />
+          <path d="M-11.2,0.5 H-3.8 M-11.5,2.7 H-3.8 M4.2,0.5 H11.6" stroke="#d4a04a" strokeWidth="1" opacity="0.85" />
+
+          {/* Dark rolled shirt sleeve & bandaged back arm holding hip bomb */}
+          <path d="M-9,-28 L-14,-21 L-12,-14 L-8,-15 L-10,-21 L-6,-25 Z" fill="#d9b492" stroke="#241810" strokeWidth="1.4" />
+          {/* Cloth forearm wraps */}
+          <path d="M-14.2,-20 L-9.5,-21 M-13.8,-17.8 L-9,-18.8" stroke="#e5dbc5" strokeWidth="1.8" strokeLinecap="round" />
+          {/* Second small lit bomb at hip */}
+          <g transform="translate(-12, -10.5)">
+            <circle cx="0" cy="0" r="4.2" fill="#3a414a" stroke="#14181c" strokeWidth="1.4" />
+            <path d="M-4,0 H4" stroke="#b98b3e" strokeWidth="1.2" />
+            <path d="M1,-4 Q3,-7 5,-6" fill="none" stroke="#c8b08a" strokeWidth="1.1" />
+            <circle cx="5.2" cy="-6.2" r="1.8" fill="#fde047" className="animate-portal-pulse" />
           </g>
-          {/* Head */}
-          <circle cx="0" cy="-41.5" r="9.2" fill="#e8ba96" stroke="#241610" strokeWidth="2.1" />
-          {/* Sharp sly amber eyes & grin */}
-          <circle cx="3.8" cy="-41" r="1.5" fill="#d97706" />
-          <circle cx="-2" cy="-41" r="1.5" fill="#d97706" />
-          <path d="M-1.5,-36.5 Q2.5,-34.8 5.5,-37.2" stroke="#2a1610" strokeWidth="1.4" strokeLinecap="round" fill="none" />
-          {/* Wide-brimmed dark bandit hat */}
-          <ellipse cx="0" cy="-46.5" rx="17" ry="4.4" fill="#3a232b" stroke="#170d11" strokeWidth="2" />
+
+          {/* Rugged brown leather sapper vest torso */}
           <path
-            d="M-10,-47 C-9,-58 6,-62 12,-53 C10,-50 11,-48 10,-47 Z"
-            fill="#4d2633"
-            stroke="#170d11"
-            strokeWidth="2"
+            d="M-10.5,-31 L10.5,-31 L9.5,-11 L-9.5,-11 Z"
+            fill="#6c4930"
+            stroke="#1e140d"
+            strokeWidth="2.1"
             strokeLinejoin="round"
           />
-          {/* Brass goggles perched on hat */}
-          <circle cx="-3.5" cy="-50.5" r="3.4" fill="#b87c24" stroke="#24160a" strokeWidth="1.4" />
-          <circle cx="-3.5" cy="-50.5" r="2" fill="#fde68a" />
-          <circle cx="4.2" cy="-50.5" r="3.4" fill="#b87c24" stroke="#24160a" strokeWidth="1.4" />
-          <circle cx="4.2" cy="-50.5" r="2" fill="#bae6fd" />
+          {/* Slate shoulder cowl/scarf wrap */}
+          <path
+            d="M-11.5,-32 Q0,-26.5 11.5,-32 L10,-27 Q0,-23 -10,-27 Z"
+            fill="#343f4d"
+            stroke="#141920"
+            strokeWidth="1.7"
+          />
+
+          {/* Diagonal leather bandolier with metallic bombs */}
+          <line x1="-8.5" y1="-30" x2="6.5" y2="-13" stroke="#3c2416" strokeWidth="3.8" strokeLinecap="round" />
+          <circle cx="-6" cy="-27" r="2.6" fill="#4b5563" stroke="#14181e" strokeWidth="1.1" />
+          <circle cx="-1.5" cy="-22" r="2.6" fill="#4b5563" stroke="#14181e" strokeWidth="1.1" />
+          <circle cx="2.5" cy="-17.5" r="2.4" fill="#4b5563" stroke="#14181e" strokeWidth="1.1" />
+          {/* Tiny red-tipped matches & brass pocket watch on vest */}
+          <path d="M-4,-19 L-3.2,-23 M-2.2,-18.8 L-1.4,-22.8" stroke="#dc2626" strokeWidth="1.2" strokeLinecap="round" />
+          <circle cx="4.8" cy="-21.5" r="2.4" fill="#fef3c7" stroke="#b8842c" strokeWidth="1.3" />
+
+          {/* Leather belt, buckle, pouches & hanging brass keys */}
+          <rect x="-10.5" y="-13" width="21" height="4" rx="1" fill="#422818" stroke="#1a110a" strokeWidth="1.4" />
+          <rect x="-2.8" y="-13.6" width="5.6" height="5.2" rx="0.9" fill="#d9a13c" stroke="#261907" strokeWidth="1.1" />
+          <rect x="-9.5" y="-10.5" width="4.4" height="5.2" rx="1" fill="#5e3b24" stroke="#1d130c" strokeWidth="1.1" />
+          {/* Hanging key ring */}
+          <circle cx="-3.5" cy="-8.5" r="1.6" fill="none" stroke="#cbd5e1" strokeWidth="1" />
+          <path d="M-4,-7 L-4.5,-2.5 M-2.8,-7 L-2.2,-2" stroke="#cbd5e1" strokeWidth="1.1" strokeLinecap="round" />
+
+          {/* Forward wrapped arm raising large lit iron bomb */}
+          <path d="M7,-27 L14,-24 L17.5,-28" fill="none" stroke="#d9b492" strokeWidth="4.4" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M12.5,-25 L16,-27" stroke="#4f3728" strokeWidth="4" strokeLinecap="round" />
+          {/* Large lit iron bomb with riveted brass band & sparkling fuse */}
+          <g transform="translate(19.5, -31)">
+            <circle cx="0" cy="1" r="6.4" fill="#3a424c" stroke="#14181e" strokeWidth="1.9" />
+            <path d="M-6.2,1 H6.2" stroke="#c8963e" strokeWidth="2.1" />
+            <circle cx="-3" cy="1" r="0.85" fill="#fef08a" />
+            <circle cx="0" cy="1" r="0.85" fill="#fef08a" />
+            <circle cx="3" cy="1" r="0.85" fill="#fef08a" />
+            <rect x="-2" y="-6.8" width="4" height="2.6" rx="0.8" fill="#525d69" stroke="#14181e" strokeWidth="1.1" />
+            <path d="M0,-6.8 Q2.5,-11.5 6,-10" fill="none" stroke="#bfa27a" strokeWidth="1.4" strokeLinecap="round" />
+            <circle cx="6.2" cy="-10.2" r="2.8" fill="#fb923c" opacity="0.88" className="animate-portal-pulse" />
+            <circle cx="6.2" cy="-10.2" r="1.4" fill="#fef9c3" className="animate-portal-pulse" />
+          </g>
+
+          {/* Head + messy dark hair + cloth face mask + glowing golden eyes */}
+          <circle cx="0" cy="-41.5" r="8.8" fill="#e5bd99" stroke="#221610" strokeWidth="1.9" />
+          {/* Dark cloth mask covering nose & mouth */}
+          <path
+            d="M-8.5,-40.5 Q0,-37.5 8.5,-40.5 L7.2,-33.5 Q0,-31.5 -7.2,-33.5 Z"
+            fill="#2b313a"
+            stroke="#13161b"
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          {/* Intense glowing golden amber eyes */}
+          <path d="M-4.6,-41.8 L-1,-41.2" stroke="#18120e" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M1.4,-41.2 L5.2,-41.8" stroke="#18120e" strokeWidth="2.2" strokeLinecap="round" />
+          <circle cx="-2.6" cy="-40.5" r="1.45" fill="#fbbf24" />
+          <circle cx="3.2" cy="-40.5" r="1.45" fill="#fbbf24" />
+          {/* Messy dark brown hair fringe */}
+          <path d="M-8.5,-44 L-5,-48 L-2,-44.5 L1,-48.5 L4.5,-44 L8,-47 L8.5,-43.5 L-8.5,-43.5 Z" fill="#2c1d16" />
+
+          {/* Pointed patched slate-blue-grey hood */}
+          <path
+            d="M-12.5,-38 C-14.5,-48 -10,-57 -1,-58.5 C-3,-55.5 -6,-57 -8,-55 C2,-59 10.5,-55 11.5,-45 C12,-41 11,-38 9.5,-37 C10,-43 7,-49 0,-50 C-7,-49 -10,-44 -9.5,-38 Z"
+            fill="#435061"
+            stroke="#141920"
+            strokeWidth="2.1"
+            strokeLinejoin="round"
+          />
+          {/* Stitched brown cloth patch on hood */}
+          <path d="M-7.5,-53 L-2.5,-55 L-1,-50.5 L-6.2,-48.8 Z" fill="#6b523e" stroke="#1d1610" strokeWidth="1" />
+
+          {/* Brass steampunk goggles resting on forehead under hood */}
+          <circle cx="-3" cy="-46.8" r="3.4" fill="#b87c24" stroke="#211408" strokeWidth="1.4" />
+          <circle cx="-3" cy="-46.8" r="2.1" fill="#fde047" />
+          <circle cx="4.2" cy="-46.8" r="3.4" fill="#b87c24" stroke="#211408" strokeWidth="1.4" />
+          <circle cx="4.2" cy="-46.8" r="2.1" fill="#fde047" />
         </g>
       </g>
     );
@@ -381,11 +463,27 @@ export const HeroSprite: React.FC<{
           <circle cx="0" cy="-14.3" r="1.4" fill="#fef08a" />
           <circle cx="9" cy="-16" r="1.4" fill="#fef08a" />
 
-          {/* Fierce glowing fiery eyes */}
-          <path d="M-9,-27 L-2,-24 L-8,-22 Z" fill="#fb923c" stroke="#450a0a" strokeWidth="1" strokeLinejoin="round" />
-          <path d="M9,-27 L2,-24 L8,-22 Z" fill="#fb923c" stroke="#450a0a" strokeWidth="1" strokeLinejoin="round" />
-          <circle cx="-5.5" cy="-24.6" r="1.3" fill="#fef08a" />
-          <circle cx="5.5" cy="-24.6" r="1.3" fill="#fef08a" />
+          {/* Menacing bone-white skull face painted on the bomb */}
+          <path
+            d="M-10.5,-25 C-10.5,-34.5 10.5,-34.5 10.5,-25 C10.5,-20.5 7.2,-19 6.5,-16.5 L-6.5,-16.5 C-7.2,-19 -10.5,-20.5 -10.5,-25 Z"
+            fill="#f5f0e1"
+            stroke="#111827"
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          {/* Hollow dark eye sockets with blazing orange fire pupils */}
+          <ellipse cx="-4.3" cy="-25.5" rx="3" ry="3.3" fill="#181210" />
+          <ellipse cx="4.3" cy="-25.5" rx="3" ry="3.3" fill="#181210" />
+          <circle cx="-4.3" cy="-25.3" r="1.6" fill="#f97316" className="animate-portal-pulse" />
+          <circle cx="4.3" cy="-25.3" r="1.6" fill="#f97316" className="animate-portal-pulse" />
+          <circle cx="-4.3" cy="-25.3" r="0.8" fill="#fef08a" />
+          <circle cx="4.3" cy="-25.3" r="0.8" fill="#fef08a" />
+          {/* Nasal cavity */}
+          <polygon points="0,-23.2 -1.6,-20.4 1.6,-20.4" fill="#181210" />
+          {/* Grinning skull teeth slits */}
+          <line x1="-3.4" y1="-19" x2="-3.4" y2="-16.5" stroke="#181210" strokeWidth="1.2" />
+          <line x1="0" y1="-19" x2="0" y2="-16.5" stroke="#181210" strokeWidth="1.2" />
+          <line x1="3.4" y1="-19" x2="3.4" y2="-16.5" stroke="#181210" strokeWidth="1.2" />
 
           {/* Iron fuse collar */}
           <rect x="-5.5" y="-42" width="11" height="5.5" rx="2" fill="#475569" stroke="#0f172a" strokeWidth="2" />
@@ -607,72 +705,182 @@ export const HeroSprite: React.FC<{
     );
   }
 
-  // Colt — Wild West gunslinger with cowboy hat, red bandana, leather duster & six-shooter revolver
+  // Colt — Fiery Red Skeleton Gunslinger (matches red-fire skeleton cowboy portrait on world map & battle)
   return (
     <g transform={`scale(${flip}, 1)`}>
       <g className="animate-unit-bob">
-        {/* Flowing desert duster coat tails */}
+        {/* Glowing fiery crimson crescent moon floating behind left shoulder & hat */}
         <path
-          d="M-10,-28 C-21,-18 -22,-3 -16,6 L-6,2 L0,-10 Z"
-          fill="#5c361e"
-          stroke="#23140b"
+          d="M-13,-56 C-26,-52 -30,-37 -21,-27 C-17,-23 -11,-22 -7,-25 C-15,-26 -20,-33 -19,-42 C-18,-49 -15,-53 -13,-56 Z"
+          fill="#ff2e2e"
+          fillOpacity="0.88"
+          stroke="#7f1d1d"
+          strokeWidth="1.2"
+          className="animate-portal-pulse"
+        />
+        <path
+          d="M-15,-53 C-24,-49 -26,-38 -20,-30 C-17,-27 -13,-26 -10,-27 C-16,-29 -20,-35 -19,-43 C-18,-48 -16,-51 -15,-53 Z"
+          fill="#ff8a4c"
+          opacity="0.72"
+          className="animate-portal-pulse"
+        />
+
+        {/* Fiery red spectral shoulder flames & ember sparks */}
+        <g className="animate-portal-pulse">
+          <path
+            d="M-12,-33 C-17,-39 -16,-45 -11,-43 C-13,-39 -10,-36 -9,-33 Z"
+            fill="#ef4444"
+          />
+          <path
+            d="M11,-32 C16,-38 16,-44 11,-42 C12,-38 9,-35 8,-32 Z"
+            fill="#ef4444"
+          />
+          <rect x="-24" y="-34" width="2.2" height="2.2" fill="#ff5a36" />
+          <rect x="15" y="-44" width="2" height="2" fill="#ff7847" />
+          <circle cx="-18" cy="-16" r="1.2" fill="#ff4d4d" />
+          <circle cx="19" cy="-12" r="1.1" fill="#ff6b3d" />
+        </g>
+
+        {/* Tattered dark charcoal cape with faint crimson hem tint */}
+        <path
+          d="M-9,-31 C-21,-22 -24,-6 -19,7 L-13,2 L-10,5 L-5,-2 L1,-11 Z"
+          fill="#2d2628"
+          stroke="#140d0e"
           strokeWidth="2"
           strokeLinejoin="round"
           className="animate-cape-sway"
         />
-        {/* Legs & spurred leather boots */}
-        <path d="M-8,-9 L-10,4 L-3,5 L-1,-9 Z" fill="#334155" stroke="#18120e" strokeWidth="2" />
-        <path d="M2,-9 L4,5 L11,4 L8,-9 Z" fill="#293548" stroke="#18120e" strokeWidth="2" />
-        <path d="M-10,1 L-3,2 L-3,5 L-10,4 Z" fill="#5c361e" stroke="#18120e" strokeWidth="1.5" />
-        <path d="M4,2 L11,1 L11,4 L4,5 Z" fill="#4a2b17" stroke="#18120e" strokeWidth="1.5" />
-        {/* Tiny brass spurs */}
-        <circle cx="-11.5" cy="3.5" r="1.8" fill="#eab308" stroke="#291a06" strokeWidth="0.9" />
-        {/* Cream shirt torso & leather vest */}
         <path
-          d="M-10,-33 L10,-33 L10,-10 L-10,-10 Z"
-          fill="#f2e6cf"
-          stroke="#23170d"
-          strokeWidth="2.1"
+          d="M-18,5 L-13,2 L-10,5 L-6,-1"
+          fill="none"
+          stroke="#7f1d1d"
+          strokeWidth="1.2"
+          opacity="0.7"
+          className="animate-cape-sway"
+        />
+
+        {/* Glowing fiery red energy lasso coiled on Colt's side */}
+        <g opacity="0.92" className="animate-portal-pulse">
+          <ellipse cx="12" cy="-7" rx="4.2" ry="7.8" fill="none" stroke="#ff2e2e" strokeWidth="1.6" />
+          <ellipse cx="13.5" cy="-6" rx="2.6" ry="6.2" fill="none" stroke="#ff7a59" strokeWidth="1" />
+          <path d="M9,-14 Q6,-4 4,4" fill="none" stroke="#ff2e2e" strokeWidth="1.3" strokeLinecap="round" />
+        </g>
+
+        {/* Dark jeans, brown leather chaps, exposed bone knees & spurred boots */}
+        <path d="M-8,-11 L-10,4 L-3,5 L-1,-11 Z" fill="#1e2430" stroke="#120d0c" strokeWidth="1.8" />
+        <path d="M2,-11 L4,5 L11,4 L8,-11 Z" fill="#1a202c" stroke="#120d0c" strokeWidth="1.8" />
+        {/* Brown leather chaps */}
+        <path d="M-8.5,-11 L-4,-11 L-3.5,-5 L-9,-5 Z" fill="#6b3e26" stroke="#1a100c" strokeWidth="1.2" />
+        <path d="M3,-11 L8.2,-11 L9,-5 L3.5,-5 Z" fill="#5b341f" stroke="#1a100c" strokeWidth="1.2" />
+        {/* Exposed bone knees */}
+        <ellipse cx="-6.2" cy="-3.2" rx="2.4" ry="2.2" fill="#e8dec3" stroke="#1c1510" strokeWidth="1.1" />
+        <ellipse cx="6.2" cy="-3.2" rx="2.4" ry="2.2" fill="#e8dec3" stroke="#1c1510" strokeWidth="1.1" />
+        {/* Dark boots with crimson swirl marks */}
+        <path d="M-10,0 L-3,1 L-3,5.5 L-10,4.5 Z" fill="#2c2426" stroke="#120d0c" strokeWidth="1.5" />
+        <path d="M3.5,1 L11,0 L11,4.5 L4,5.5 Z" fill="#261e20" stroke="#120d0c" strokeWidth="1.5" />
+        <path d="M-7,1.2 L-5.5,3.2" stroke="#dc2626" strokeWidth="1" strokeLinecap="round" />
+        <path d="M6.5,1.2 L8,3.2" stroke="#dc2626" strokeWidth="1" strokeLinecap="round" />
+        {/* Silver spur */}
+        <circle cx="-11.5" cy="3.6" r="1.8" fill="#cbd5e1" stroke="#1e293b" strokeWidth="0.8" />
+
+        {/* Skeleton torso / ribcage beneath dark leather vest */}
+        <path
+          d="M-9.5,-32 L9.5,-32 L8.5,-11 L-8.5,-11 Z"
+          fill="#1b1414"
+          stroke="#120c0c"
+          strokeWidth="1.9"
           strokeLinejoin="round"
         />
-        <path d="M-10,-33 L-2,-22 L-3,-10 L-10,-10 Z" fill="#7c4724" stroke="#23140b" strokeWidth="1.7" />
-        <path d="M10,-33 L2,-22 L3,-10 L10,-10 Z" fill="#6b3b1d" stroke="#23140b" strokeWidth="1.7" />
-        {/* Brass gunbelt & buckle */}
-        <rect x="-11" y="-12" width="22" height="4" rx="1.2" fill="#4a2b17" stroke="#1d120a" strokeWidth="1.4" />
-        <rect x="-3.5" y="-12.5" width="7" height="5" rx="1" fill="#eab308" stroke="#3b2606" strokeWidth="1.2" />
-        {/* Crimson cowboy bandana */}
+        {/* Exposed pale ivory ribs & spine */}
+        <rect x="-1.2" y="-27" width="2.4" height="14" rx="0.8" fill="#dcd1b6" />
+        <path d="M-5.8,-24.5 Q0,-23 5.8,-24.5 M-5.5,-21 Q0,-19.5 5.5,-21 M-5,-17.5 Q0,-16 5,-17.5" fill="none" stroke="#eee5ce" strokeWidth="2" strokeLinecap="round" />
+        {/* Brown leather vest panels */}
+        <path d="M-10,-32 L-4.2,-25 L-4.8,-11 L-9.5,-11 Z" fill="#5e3722" stroke="#1a0f0a" strokeWidth="1.6" />
+        <path d="M10,-32 L4.2,-25 L4.8,-11 L9.5,-11 Z" fill="#512f1d" stroke="#1a0f0a" strokeWidth="1.6" />
+
+        {/* Diagonal leather bandolier with fiery red-tipped bullets */}
+        <path d="M-8,-29 L8,-13" stroke="#4a2b18" strokeWidth="4.2" strokeLinecap="round" />
+        <path d="M-8,-29 L8,-13" stroke="#1c110a" strokeWidth="1" strokeDasharray="0.5 3.6" />
+        <circle cx="-5.5" cy="-26.5" r="1.25" fill="#ef4444" />
+        <circle cx="-2.8" cy="-23.8" r="1.25" fill="#f97316" />
+        <circle cx="-0.1" cy="-21.1" r="1.25" fill="#ef4444" />
+        <circle cx="2.6" cy="-18.4" r="1.25" fill="#f97316" />
+        <circle cx="5.3" cy="-15.7" r="1.25" fill="#ef4444" />
+
+        {/* Leather gunbelt & silver buckle */}
+        <rect x="-10.5" y="-13" width="21" height="4" rx="1.2" fill="#4a2b17" stroke="#1a100a" strokeWidth="1.4" />
+        <rect x="-3.4" y="-13.6" width="6.8" height="5" rx="0.9" fill="#94a3b8" stroke="#1e293b" strokeWidth="1.1" />
+
+        {/* Deep crimson cowboy bandana with fluttering back tail */}
+        <path d="M-9,-33 L-16,-35 L-14,-29 Z" fill="#991b1b" stroke="#2b0c0c" strokeWidth="1.3" strokeLinejoin="round" />
         <path
-          d="M-11,-34 Q0,-29 11,-34 L8,-25 L0,-21 L-8,-25 Z"
-          fill="#c92a2a"
+          d="M-11,-34 Q0,-28.5 11,-34 L8,-25.5 L0,-21.5 L-8,-25.5 Z"
+          fill="#b91c1c"
           stroke="#2b0c0c"
           strokeWidth="1.9"
           strokeLinejoin="round"
         />
-        {/* Extended forearm & gloved hand holding brass six-shooter */}
-        <path d="M6,-27 L17,-25 L16,-20 L5,-22 Z" fill="#f2e6cf" stroke="#23170d" strokeWidth="1.8" />
-        <circle cx="17" cy="-22.5" r="3.4" fill="#4a2b17" stroke="#1d120a" strokeWidth="1.6" />
-        {/* Six-shooter revolver */}
-        <path d="M16,-24.5 L30,-24.5 L30,-21.2 L20,-21.2 L18,-18 L15,-19 Z" fill="#cbd5e1" stroke="#1c1917" strokeWidth="1.6" strokeLinejoin="round" />
-        <rect x="19.5" y="-24.6" width="5" height="3.8" rx="0.8" fill="#eab308" stroke="#291a06" strokeWidth="1.2" />
-        <circle cx="32.2" cy="-22.8" r="2.1" fill="#fde047" opacity="0.85" />
-        {/* Head */}
-        <circle cx="0" cy="-42" r="8.8" fill="#efc097" stroke="#241810" strokeWidth="2.1" />
-        {/* Light stubble */}
-        <path d="M-7,-39 Q0,-34 7,-39 Q5,-33 0,-33 Q-5,-33 -7,-39 Z" fill="#5c4033" opacity="0.4" />
-        {/* Sharp cowboy eyes & confident grin */}
-        <circle cx="3.6" cy="-41.5" r="1.4" fill="#1f1610" />
-        <circle cx="-2" cy="-41.5" r="1.4" fill="#1f1610" />
-        <path d="M-1.5,-37 Q2,-35.6 4.8,-37.2" stroke="#3b2618" strokeWidth="1.4" fill="none" strokeLinecap="round" />
-        {/* Wide-brimmed cowboy hat with gold band */}
-        <ellipse cx="0" cy="-48" rx="18" ry="4.5" fill="#5c361e" stroke="#21120a" strokeWidth="2" />
+        <path d="M-7,-30 Q0,-26.5 7,-30" fill="none" stroke="#ef4444" strokeWidth="1" opacity="0.7" />
+
+        {/* Skeletal back arm reaching toward hip holster */}
+        <path d="M-9,-28 L-13,-19 L-9,-13" fill="none" stroke="#e8dec3" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M-9,-28 L-13,-19 L-9,-13" fill="none" stroke="#2b2019" strokeWidth="0.9" strokeLinecap="round" />
+
+        {/* Extended sleeve & skeletal bone forearm holding steel revolver */}
+        <path d="M6,-28 L12,-26 L11,-21.5 L5,-23 Z" fill="#334155" stroke="#120f12" strokeWidth="1.6" />
+        <path d="M11.5,-24.5 L17.5,-23.5" stroke="#e8dec3" strokeWidth="3.2" strokeLinecap="round" />
+        <circle cx="17.8" cy="-23.2" r="2.9" fill="#e8dec3" stroke="#1d1610" strokeWidth="1.3" />
+        {/* Steel six-shooter revolver with fiery red glowing muzzle */}
         <path
-          d="M-10,-48 C-9,-58 -5,-61 -1,-59 C1,-58 3,-61 7,-59 C9,-58 10,-52 10,-48 Z"
-          fill="#6e4124"
-          stroke="#21120a"
-          strokeWidth="2"
+          d="M17,-25.5 L31.5,-25.5 L31.5,-22 L21,-22 L19,-18.5 L16,-19.5 Z"
+          fill="#cbd5e1"
+          stroke="#1c1917"
+          strokeWidth="1.6"
           strokeLinejoin="round"
         />
-        <rect x="-10" y="-50.5" width="20" height="3" rx="1" fill="#eab308" stroke="#3b2606" strokeWidth="1.1" />
+        <rect x="20" y="-25.5" width="5.2" height="3.8" rx="0.8" fill="#94a3b8" stroke="#1e293b" strokeWidth="1.1" />
+        <circle cx="32.6" cy="-23.7" r="2.6" fill="#ff2e2e" opacity="0.9" className="animate-portal-pulse" />
+        <circle cx="32.6" cy="-23.7" r="1.2" fill="#fde047" />
+
+        {/* Skeleton Skull head */}
+        <path
+          d="M-8.5,-44 C-8.5,-50.5 8.5,-50.5 8.5,-44 C8.5,-40 6.8,-37.5 5.2,-36.8 L4.6,-33.2 L-4.6,-33.2 L-5.2,-36.8 C-6.8,-37.5 -8.5,-40 -8.5,-44 Z"
+          fill="#efe7d2"
+          stroke="#1b1410"
+          strokeWidth="2.1"
+          strokeLinejoin="round"
+        />
+        {/* Teeth markings */}
+        <path d="M-3.5,-34.8 H3.5 M-2.2,-36.3 V-33.5 M0,-36.3 V-33.5 M2.2,-36.3 V-33.5" stroke="#2c221b" strokeWidth="0.95" />
+        {/* Nasal cavity */}
+        <path d="M0.8,-40.2 L-0.4,-37.8 L2,-37.8 Z" fill="#1c1310" />
+        {/* Dark eye sockets with blazing fiery red flame eyes */}
+        <ellipse cx="-2.2" cy="-42.2" rx="2.9" ry="2.6" fill="#140909" />
+        <ellipse cx="4.2" cy="-42.2" rx="2.9" ry="2.6" fill="#140909" />
+        <g className="animate-portal-pulse">
+          <path d="M-4,-42.2 C-4,-44.5 -2,-45.8 -1,-43.4 C-1,-41.2 -3.4,-41 -4,-42.2 Z" fill="#ff2e2e" />
+          <circle cx="-2.2" cy="-42.2" r="1.2" fill="#ff9f43" />
+          <path d="M2.4,-42.2 C2.4,-44.5 4.4,-45.8 5.4,-43.4 C5.4,-41.2 3,-41 2.4,-42.2 Z" fill="#ff2e2e" />
+          <circle cx="4.2" cy="-42.2" r="1.2" fill="#ff9f43" />
+        </g>
+
+        {/* Weathered dark cowboy hat with crimson red band, silver studs & mini skull emblem */}
+        <ellipse cx="0" cy="-48.5" rx="18.5" ry="4.6" fill="#3a3130" stroke="#181210" strokeWidth="2.1" />
+        <path
+          d="M-10.5,-48.5 C-9.5,-58.5 -5,-61.5 -1,-59.2 C1,-58 3.5,-61.5 7.5,-59 C9.5,-57.5 10.5,-52 10.5,-48.5 Z"
+          fill="#4a3f3e"
+          stroke="#181210"
+          strokeWidth="2.1"
+          strokeLinejoin="round"
+        />
+        <rect x="-10.3" y="-51" width="20.6" height="3.2" rx="1" fill="#b91c1c" stroke="#2b0c0c" strokeWidth="1.2" />
+        {/* Silver hatband studs */}
+        <circle cx="-6.8" cy="-49.4" r="0.95" fill="#cbd5e1" />
+        <circle cx="6.8" cy="-49.4" r="0.95" fill="#cbd5e1" />
+        {/* Tiny skull buckle on hat */}
+        <circle cx="0.2" cy="-49.6" r="2.6" fill="#efe7d2" stroke="#1c1410" strokeWidth="1" />
+        <circle cx="-0.6" cy="-49.7" r="0.55" fill="#1c1410" />
+        <circle cx="1.0" cy="-49.7" r="0.55" fill="#1c1410" />
       </g>
     </g>
   );
@@ -728,7 +936,180 @@ export const DragonSprite: React.FC<{
 }> = ({ element, facing, isBoss }) => {
   const pal = DRAGON_PALETTES[element];
   const flip = facing === 'right' ? -1 : 1; // Default dragon faces left toward heroes
-  const scale = isBoss ? 1.24 : 0.94;
+  const scale = isBoss ? 1.52 : 0.9;
+
+  if (isBoss) {
+    // Towering Dungeon Boss Red Dragon matching user's artwork (chained horns, molten chest cracks, tattered wings, gold bands, spiked tail & golden rune circle)
+    return (
+      <g transform={`scale(${flip * scale}, ${scale})`}>
+        <g className="animate-dragon-breath">
+          {/* Glowing golden arcane rune ring under boss feet */}
+          <ellipse
+            cx="0"
+            cy="5"
+            rx="30"
+            ry="11"
+            fill="rgba(234,88,12,0.16)"
+            stroke="#fbbf24"
+            strokeWidth="1.2"
+            strokeDasharray="6 3"
+            className="animate-portal-pulse"
+          />
+
+          {/* Massive tattered back bat-wing */}
+          <g className="animate-wing-flap-back">
+            <path
+              d="M4,-32 C16,-62 42,-70 50,-42 C46,-41 44,-36 42,-39 C38,-35 35,-38 30,-32 C24,-31 20,-24 14,-22 Z"
+              fill="#6e1614"
+              stroke="#240907"
+              strokeWidth="2.1"
+              strokeLinejoin="round"
+            />
+            {/* Wing tears & glowing ember veins */}
+            <path d="M10,-34 L34,-54 M12,-30 L42,-44 M10,-26 L30,-33" stroke="#b91c1c" strokeWidth="1.5" strokeLinecap="round" />
+            <polygon points="34,-54 37,-60 40,-53" fill="#e5d5b7" stroke="#240907" strokeWidth="0.9" />
+            {/* Small golden tattered banner hanging off wing elbow */}
+            <path d="M22,-31 L25,-19 L21,-22 L19,-18 Z" fill="#b48a4e" stroke="#2e1d0a" strokeWidth="0.8" />
+          </g>
+
+          {/* Long muscular spiked crimson tail with pale bony blade tip */}
+          <g className="animate-tail-sway">
+            <path
+              d="M12,-8 C28,-6 37,5 45,-5 C41,7 29,14 10,4 Z"
+              fill="#a8241d"
+              stroke="#240907"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
+            {/* Spikes along tail & pale serrated tip */}
+            <path d="M22,-2 L24,-7 L27,-2 M30,1 L33,-4 L35,1" fill="#443c3a" stroke="#1c0d0c" strokeWidth="0.8" />
+            <polygon points="40,-1 48,-8 46,2 42,4" fill="#d9cbb0" stroke="#240907" strokeWidth="1.1" />
+          </g>
+
+          {/* Back clawed leg */}
+          <path d="M6,-10 L13,5 L3,8 L-1,-4 Z" fill="#7c1914" stroke="#240907" strokeWidth="1.9" strokeLinejoin="round" />
+          <path d="M3,7 L0,9 M6,7 L4,9.5 M10,6 L9,8.5" stroke="#271c19" strokeWidth="1.6" strokeLinecap="round" />
+
+          {/* Muscular crimson armored torso */}
+          <path
+            d="M-11,-30 C2,-35 20,-24 17,-4 C14,8 -6,10 -14,-5 C-18,-15 -17,-25 -11,-30 Z"
+            fill="#b82920"
+            stroke="#240907"
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
+          {/* Segmented chest plates with glowing molten magma cracks */}
+          <path
+            d="M-12,-23 C-2,-23 4,-14 2,2 C-4,6 -12,1 -14,-11 Z"
+            fill="#8c261c"
+            stroke="#240907"
+            strokeWidth="1.6"
+          />
+          <path
+            d="M-11,-17 Q-4,-15 2,-17 M-12,-11 Q-5,-9 2,-11 M-10,-5 Q-5,-3 1,-5"
+            fill="none"
+            stroke="#fb923c"
+            strokeWidth="1.4"
+            opacity="0.92"
+            className="animate-portal-pulse"
+          />
+          {/* Shoulder dark spikes */}
+          <polygon points="-2,-26 1,-32 4,-25" fill="#4b4240" stroke="#1f0e0d" strokeWidth="1" />
+          <polygon points="4,-23 8,-29 10,-22" fill="#4b4240" stroke="#1f0e0d" strokeWidth="1" />
+          <polygon points="8,-19 13,-24 14,-17" fill="#4b4240" stroke="#1f0e0d" strokeWidth="1" />
+
+          {/* Heavy front clawed arm with ornate golden cuff & forearm spikes */}
+          <path
+            d="M-9,-6 L-18,7 L-7,10 L-1,1 Z"
+            fill="#b82920"
+            stroke="#240907"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          {/* Ornate gold wrist cuff */}
+          <path d="M-15.5,2.5 L-6,5.5" stroke="#d9a13c" strokeWidth="3.6" strokeLinecap="round" />
+          <path d="M-15.5,2.5 L-6,5.5" stroke="#fef08a" strokeWidth="1" strokeDasharray="1.5 2.5" strokeLinecap="round" />
+          {/* Dark sharp claws */}
+          <path d="M-17,7.5 L-21,9.5 M-13,8.8 L-16,11 M-8.5,9.5 L-10.5,11.5" stroke="#1f1715" strokeWidth="1.9" strokeLinecap="round" />
+
+          {/* Massive tattered front wing crest with gold ring */}
+          <g className="animate-wing-flap-front">
+            <path
+              d="M9,-27 C24,-52 46,-46 47,-18 C42,-20 39,-16 34,-21 C28,-16 22,-20 15,-16 Z"
+              fill="#9e1f1a"
+              stroke="#240907"
+              strokeWidth="2.1"
+              strokeLinejoin="round"
+            />
+            <path d="M14,-26 L38,-37 M16,-22 L42,-25" stroke="#d93829" strokeWidth="1.4" strokeLinecap="round" />
+            <ellipse cx="22" cy="-31" rx="2.6" ry="3.8" fill="none" stroke="#d9a13c" strokeWidth="1.8" />
+            <polygon points="36,-38 39,-45 42,-36" fill="#dfd0b2" stroke="#240907" strokeWidth="0.9" />
+          </g>
+
+          {/* Powerful spiked dragon neck & fierce head */}
+          <path
+            d="M-10,-25 C-19,-37 -18,-51 -4,-54 C7,-56 12,-45 6,-33 L2,-22 Z"
+            fill="#b82920"
+            stroke="#240907"
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
+          {/* Neck dorsal spines */}
+          <path d="M6,-46 L11,-49 L8,-41 M8,-38 L13,-40 L9,-33 M6,-31 L11,-32 L6,-26" fill="#524644" stroke="#1c0d0c" strokeWidth="0.9" />
+          {/* Armored lower jaw & roaring fiery mouth */}
+          <path
+            d="M-12,-48 L-28,-44 C-31,-39 -27,-32 -20,-31 L-9,-35 Z"
+            fill="#c73226"
+            stroke="#240907"
+            strokeWidth="2.1"
+            strokeLinejoin="round"
+          />
+          {/* Blazing inner fire glow inside jaws + wisps of smoke */}
+          <path d="M-27,-37 L-15,-36 L-19,-32 L-25,-33 Z" fill="#ff7b00" className="animate-portal-pulse" />
+          <path d="M-26,-36 L-18,-35 L-21,-33 Z" fill="#fef08a" className="animate-portal-pulse" />
+          {/* Jagged ivory fangs */}
+          <polygon points="-25,-37 -23,-32 -21,-37" fill="#fffbeb" stroke="#240907" strokeWidth="0.8" />
+          <polygon points="-19,-36 -17,-31 -15,-36" fill="#fffbeb" stroke="#240907" strokeWidth="0.8" />
+          {/* Tiny curling nostril ember */}
+          <circle cx="-27" cy="-42.5" r="1.4" fill="#fb923c" opacity="0.85" className="animate-portal-pulse" />
+
+          {/* Dark ridged sweeping horns with gold rings & dangling steel chain */}
+          <path
+            d="M-6,-52 C-12,-70 5,-76 16,-66 C7,-62 1,-57 -1,-50 Z"
+            fill="#3f3636"
+            stroke="#1c0d0c"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M2,-50 C8,-62 20,-59 24,-50 C16,-49 10,-47 6,-42 Z"
+            fill="#352d2d"
+            stroke="#1c0d0c"
+            strokeWidth="1.9"
+            strokeLinejoin="round"
+          />
+          {/* Gold band around horn */}
+          <path d="M-2,-60 L6,-58" stroke="#eab308" strokeWidth="2.8" strokeLinecap="round" />
+          {/* Silver chain hanging off lower horn */}
+          <path d="M6,-51 L2,-44 L-1,-38" fill="none" stroke="#94a3b8" strokeWidth="1.5" strokeDasharray="1.8 1.5" strokeLinecap="round" />
+
+          {/* Blazing golden-orange dragon eye */}
+          <polygon points="-17,-45.5 -9,-48 -10,-41.5" fill="#fde047" stroke="#240907" strokeWidth="1.3" />
+          <ellipse cx="-12.5" cy="-44.5" rx="1.6" ry="2.1" fill="#ea580c" />
+          <circle cx="-12.5" cy="-44.5" r="0.85" fill="#1c0905" />
+
+          {/* Fiery crown crest */}
+          <path
+            d="M-5,-53 L-2,-61 L2,-55 L6,-62 L9,-52"
+            fill="#dc2626"
+            stroke="#240907"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+        </g>
+      </g>
+    );
+  }
 
   return (
     <g transform={`scale(${flip * scale}, ${scale})`}>

@@ -133,6 +133,8 @@ export interface Spell {
   timingShot?: boolean;
   missingHpBonus?: boolean;
   infiniteScalePct?: number;
+  maxCastsPerTurn?: number;
+  maxCastsPerTarget?: number;
   statusChance?: number;
   applyStatus?: StatusEffect;
   canUsePortal?: boolean;
@@ -233,6 +235,8 @@ export interface Unit {
   pushDmg?: number;
   spellStacks?: Record<string, number>;
   eagleEyeTurns?: number;
+  castsThisTurn?: number;
+  hitsByTarget?: Record<string, number>;
 }
 
 export interface StageDefinition {
@@ -289,7 +293,26 @@ export type VfxKind =
   | 'wind'
   | 'heal'
   | 'shield'
-  | 'breath';
+  | 'breath'
+  | 'hawk_eye'
+  | 'bullet_rain'
+  | 'powder_cross'
+  | 'spartan_guard'
+  | 'spartan_spear_drag'
+  | 'spartan_wall_slam'
+  | 'spartan_fire_charge'
+  | 'spartan_thrust'
+  | 'spartan_leap_crack'
+  | 'rogue_burrow_swap'
+  | 'rogue_giant_kick'
+  | 'rogue_detonator'
+  | 'comic_kboom'
+  | 'beast_triple_claw'
+  | 'beast_fang_strike'
+  | 'beast_wolf_aura'
+  | 'beast_fusion_bond'
+  | 'beast_big_bite'
+  | 'beast_roar_leap';
 
 export interface ActiveVfx {
   id: string;

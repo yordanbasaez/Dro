@@ -142,6 +142,7 @@ interface IsometricBoardProps {
   popups: FloatingPopup[];
   vfxList: ActiveVfx[];
   shaking: boolean;
+  heavyShaking?: boolean;
   isPlayerTurn: boolean;
   timingShot?: TimingShotState | null;
   timingValueRef?: React.MutableRefObject<number>;
@@ -331,6 +332,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
   popups,
   vfxList,
   shaking,
+  heavyShaking = false,
   isPlayerTurn,
   timingShot,
   timingValueRef,
@@ -676,7 +678,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
   return (
     <div
       className={`relative w-full h-full flex items-center justify-center select-none ${
-        shaking ? 'animate-arena-shake' : ''
+        heavyShaking ? 'animate-arena-shake-heavy' : shaking ? 'animate-arena-shake' : ''
       }`}
     >
       <svg
@@ -1489,27 +1491,44 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                         <circle
                           cx="0"
                           cy="0"
-                          r="13.5"
-                          fill={isFireBomb ? '#3f2720' : '#1e3538'}
+                          r="13.8"
+                          fill={isFireBomb ? '#2c1d18' : '#16282b'}
                           stroke={charge >= 2 ? (isFireBomb ? '#fde047' : '#5eead4') : '#140f0c'}
                           strokeWidth={charge >= 2 ? 2.5 : 2.2}
                         />
-                        {/* Glowing elemental core window */}
-                        <circle
-                          cx="0"
-                          cy="1"
-                          r={6.8 + charge * 0.5}
-                          fill={isFireBomb ? '#f97316' : '#14b8a6'}
-                          stroke={isFireBomb ? '#7c2d12' : '#134e4a'}
-                          strokeWidth="1.6"
+                        {/* Crisp bone-white skull face on the bomb */}
+                        <path
+                          d="M-8.8,-1.6 C-8.8,-9.2 8.8,-9.2 8.8,-1.6 C8.8,2.2 6.2,3.4 5.4,6.4 L-5.4,6.4 C-6.2,3.4 -8.8,2.2 -8.8,-1.6 Z"
+                          fill="#f5f0e1"
+                          stroke="#140f0c"
+                          strokeWidth="1.5"
+                          strokeLinejoin="round"
                         />
+                        {/* Dark eye sockets with glowing elemental pupils */}
+                        <ellipse cx="-3.6" cy="-1.6" rx="2.6" ry="2.9" fill="#181210" />
+                        <ellipse cx="3.6" cy="-1.6" rx="2.6" ry="2.9" fill="#181210" />
                         <circle
-                          cx="-1.5"
-                          cy="-0.8"
-                          r={2.8 + charge * 0.35}
-                          fill={isFireBomb ? '#fef08a' : '#ccfbf1'}
+                          cx="-3.6"
+                          cy="-1.5"
+                          r={1.4 + charge * 0.14}
+                          fill={isFireBomb ? '#f97316' : '#14b8a6'}
                           className="animate-portal-pulse"
                         />
+                        <circle
+                          cx="3.6"
+                          cy="-1.5"
+                          r={1.4 + charge * 0.14}
+                          fill={isFireBomb ? '#f97316' : '#14b8a6'}
+                          className="animate-portal-pulse"
+                        />
+                        <circle cx="-3.6" cy="-1.5" r="0.7" fill={isFireBomb ? '#fef08a' : '#ccfbf1'} />
+                        <circle cx="3.6" cy="-1.5" r="0.7" fill={isFireBomb ? '#fef08a' : '#ccfbf1'} />
+                        {/* Skull nose cavity */}
+                        <polygon points="0,0.6 -1.4,3.1 1.4,3.1" fill="#181210" />
+                        {/* Grinning skull teeth slits */}
+                        <line x1="-2.8" y1="4.2" x2="-2.8" y2="6.4" stroke="#181210" strokeWidth="1.2" />
+                        <line x1="0" y1="4.2" x2="0" y2="6.4" stroke="#181210" strokeWidth="1.2" />
+                        <line x1="2.8" y1="4.2" x2="2.8" y2="6.4" stroke="#181210" strokeWidth="1.2" />
                         {/* Brass collar & fuse */}
                         <rect x="-4.5" y="-16" width="9" height="4.8" rx="1.4" fill="#d9a13c" stroke="#24170a" strokeWidth="1.4" />
                         <path d="M0,-16 Q5,-23 9,-20" fill="none" stroke="#c8ab80" strokeWidth="2" strokeLinecap="round" />
@@ -1594,7 +1613,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                 )}
 
                 {/* Ground drop shadow */}
-                <ellipse cx="0" cy="4" rx={u.isBoss ? 29 : 21} ry={u.isBoss ? 12 : 9} fill="rgba(18,12,8,0.42)" />
+                <ellipse cx="0" cy="4" rx={u.isBoss ? 39 : 21} ry={u.isBoss ? 16 : 9} fill="rgba(18,12,8,0.44)" />
 
                 {/* Cel-shaded Character / Dragon Sprite with directional action motion */}
                 <g
@@ -1630,7 +1649,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                 </g>
 
                 {/* Crisp floating HP & Shield bar directly above head */}
-                <g transform={`translate(0, ${u.isBoss ? -88 : u.beastFormTurns ? -86 : -70})`} pointerEvents="none">
+                <g transform={`translate(0, ${u.isBoss ? -116 : u.beastFormTurns ? -86 : -70})`} pointerEvents="none">
                   {u.beastFormTurns && u.beastFormTurns > 0 && (
                     <text
                       x="0"
@@ -1645,6 +1664,19 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                     >
                       BESTIA {u.beastFormTurns}t
                     </text>
+                  )}
+                  {u.eagleEyeTurns && u.eagleEyeTurns > 0 && (
+                    <g transform="translate(0, -32)" className="animate-portal-pulse">
+                      <path
+                        d="M-13,0 Q0,-9.5 13,0 Q0,9.5 -13,0 Z"
+                        fill="#7f1d1d"
+                        stroke="#ef4444"
+                        strokeWidth="1.8"
+                      />
+                      <circle cx="0" cy="0" r="4.2" fill="#dc2626" stroke="#fecaca" strokeWidth="1" />
+                      <circle cx="0" cy="0" r="1.9" fill="#1c0905" />
+                      <circle cx="-1.1" cy="-1.1" r="0.85" fill="#fef08a" />
+                    </g>
                   )}
                   <rect
                     x="-28"
@@ -2049,7 +2081,1085 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
               );
             }
 
-            if (fx.kind === 'beam' || fx.kind === 'breath') {
+            if (fx.kind === 'hawk_eye') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 96})`}>
+                  <ellipse cx="0" cy="0" rx="34" ry="18" fill="none" stroke="#ef4444" strokeWidth="2.8" className="animate-ring-expand" />
+                  <ellipse cx="0" cy="0" rx="22" ry="11" fill="none" stroke="#fca5a5" strokeWidth="1.8" className="animate-ring-expand" />
+                  <g className="animate-hawk-eye">
+                    <path
+                      d="M-26,0 Q0,-19 26,0 Q0,19 -26,0 Z"
+                      fill="#450a0a"
+                      stroke="#ef4444"
+                      strokeWidth="3.2"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d="M-19,0 Q0,-12 19,0 Q0,12 -19,0 Z"
+                      fill="#dc2626"
+                      opacity="0.92"
+                    />
+                    <ellipse cx="0" cy="0" rx="6.5" ry="9" fill="#fef08a" stroke="#7f1d1d" strokeWidth="1.4" />
+                    <ellipse cx="0" cy="0" rx="2.6" ry="6.2" fill="#1c0905" />
+                    <circle cx="-2.4" cy="-2.8" r="1.8" fill="#ffffff" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'bullet_rain') {
+              const drops = [
+                { ox: -18, oy: -4, delay: '0ms' },
+                { ox: 12, oy: -8, delay: '55ms' },
+                { ox: -4, oy: 2, delay: '110ms' },
+                { ox: 20, oy: 4, delay: '165ms' },
+                { ox: -14, oy: 8, delay: '220ms' },
+                { ox: 4, oy: -6, delay: '275ms' },
+                { ox: -2, oy: 6, delay: '330ms' },
+              ];
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 8})`}>
+                  <ellipse cx="0" cy="8" rx="34" ry="15" fill="none" stroke="#f59e0b" strokeWidth="2.8" className="animate-ring-expand" />
+                  {drops.map((dr, idx) => (
+                    <g
+                      key={`bd-${idx}`}
+                      transform={`translate(${dr.ox}, ${dr.oy})`}
+                    >
+                      {/* Falling brass bullet + glowing streak */}
+                      <g className="animate-bullet-drop" style={{ animationDelay: dr.delay }}>
+                        <line x1="0" y1="-44" x2="0" y2="-8" stroke="#fde68a" strokeWidth="3.2" strokeLinecap="round" opacity="0.82" />
+                        <line x1="0" y1="-34" x2="0" y2="-6" stroke="#f97316" strokeWidth="1.8" strokeLinecap="round" />
+                        <path d="M-3.2,-12 L3.2,-12 L3.2,-3 Q0,4 -3.2,-3 Z" fill="#facc15" stroke="#451a03" strokeWidth="1.2" />
+                        <ellipse cx="0" cy="4" rx="8" ry="3.5" fill="none" stroke="#fef08a" strokeWidth="2" />
+                      </g>
+                    </g>
+                  ))}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'powder_cross') {
+              const crossTiles = getAoeTiles(fx.to, 'cross3');
+              return (
+                <g key={fx.id}>
+                  {/* First pass: fiery blast wave spreading outward along the 3-tile cross */}
+                  {crossTiles.map((tp, idx) => {
+                    const s = isoToScreen(tp.x, tp.y);
+                    const dist = manhattan(fx.to, tp);
+                    const fireDelay = `${dist * 70}ms`;
+                    const smokeDelay = `${dist * 70 + 340}ms`;
+                    return (
+                      <g key={`pc-${idx}`} transform={`translate(${s.sx}, ${s.sy})`}>
+                        {/* Spreading fire wave */}
+                        <g className="animate-cross-fire" style={{ animationDelay: fireDelay }}>
+                          <polygon
+                            points="0,-16 32,0 0,16 -32,0"
+                            fill="#dc2626"
+                            fillOpacity="0.65"
+                            stroke="#fde047"
+                            strokeWidth="2"
+                          />
+                          <path
+                            d="M-12,6 C-16,-8 -6,-18 -2,-28 C3,-16 10,-10 8,6 Z"
+                            fill="#f97316"
+                          />
+                          <path
+                            d="M-5,5 C-7,-4 0,-12 3,-18 C8,-10 9,-2 5,5 Z"
+                            fill="#fef08a"
+                          />
+                        </g>
+                        {/* Billowing black gunpowder smoke rising right after the fire */}
+                        <g className="animate-powder-smoke" style={{ animationDelay: smokeDelay }}>
+                          <circle cx="-10" cy="-6" r="13" fill="#18181b" opacity="0.82" />
+                          <circle cx="9" cy="-9" r="11" fill="#27272a" opacity="0.78" />
+                          <circle cx="0" cy="-16" r="14" fill="#09090b" opacity="0.76" />
+                          <circle cx="3" cy="-5" r="9" fill="#3f3f46" opacity="0.65" />
+                        </g>
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'spartan_guard') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy})`}>
+                  {/* Forceful radial release shockwaves pushing outward on the floor */}
+                  <ellipse cx="0" cy="2" rx="44" ry="22" fill="none" stroke="#f59e0b" strokeWidth="4.2" className="animate-spartan-release" />
+                  <ellipse cx="0" cy="2" rx="34" ry="17" fill="none" stroke="#dc2626" strokeWidth="3.4" className="animate-spartan-release" style={{ animationDelay: '90ms' }} />
+                  <ellipse cx="0" cy="2" rx="26" ry="13" fill="none" stroke="#fef08a" strokeWidth="2.4" className="animate-spartan-release" style={{ animationDelay: '180ms' }} />
+
+                  {/* Cardinal push chevron bursts */}
+                  {[
+                    { dx: 48, dy: -16, rot: -26 },
+                    { dx: -48, dy: -16, rot: 206 },
+                    { dx: 48, dy: 20, rot: 26 },
+                    { dx: -48, dy: 20, rot: 154 },
+                  ].map((arr, idx) => (
+                    <g key={`sg-a-${idx}`} transform={`translate(${arr.dx}, ${arr.dy}) rotate(${arr.rot})`}>
+                      <path
+                        d="M-12,-9 L4,0 L-12,9"
+                        fill="none"
+                        stroke="#fef08a"
+                        strokeWidth="3.4"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="animate-ring-expand"
+                      />
+                    </g>
+                  ))}
+
+                  {/* Spartan warcry aura + Corinthian helmet emblem rising overhead */}
+                  <g transform="translate(0, -96)">
+                    <g className="animate-spartan-aura">
+                      {/* Radiant crimson-gold battle aura halo */}
+                      <circle cx="0" cy="0" r="32" fill="#f59e0b" opacity="0.28" />
+                      <circle cx="0" cy="0" r="24" fill="#dc2626" opacity="0.26" />
+                      {/* Corinthian helmet crest silhouette */}
+                      <path
+                        d="M-15,-14 C-14,-29 10,-32 18,-18 L12,-10 C6,-18 -6,-18 -11,-10 Z"
+                        fill="#dc2626"
+                        stroke="#450a0a"
+                        strokeWidth="2"
+                        strokeLinejoin="round"
+                      />
+                      <path
+                        d="M-12,-6 C-12,-16 12,-16 12,-6 L12,11 L5,15 L3,3 L-3,3 L-5,15 L-12,11 Z"
+                        fill="#f59e0b"
+                        stroke="#451a03"
+                        strokeWidth="2.1"
+                        strokeLinejoin="round"
+                      />
+                      <polygon points="-7,-3 -2,-1 -3,2 -8,0" fill="#1c0905" />
+                      <polygon points="7,-3 2,-1 3,2 8,0" fill="#1c0905" />
+                      {/* Warcry sound arcs */}
+                      <path d="M-24,-6 Q-31,0 -24,6" fill="none" stroke="#fef08a" strokeWidth="2.6" strokeLinecap="round" />
+                      <path d="M24,-6 Q31,0 24,6" fill="none" stroke="#fef08a" strokeWidth="2.6" strokeLinecap="round" />
+                      <text
+                        x="0"
+                        y="-32"
+                        textAnchor="middle"
+                        fontSize="12"
+                        fontWeight="900"
+                        fill="#fef08a"
+                        stroke="#7f1d1d"
+                        strokeWidth="3.6"
+                        paintOrder="stroke"
+                      >
+                        ¡ESPARTA!
+                      </text>
+                    </g>
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'spartan_spear_drag') {
+              const pEnd = fx.via && fx.via.length > 0 ? isoToScreen(fx.via[0].x, fx.via[0].y) : pTo;
+              const sx1 = pFrom.sx;
+              const sy1 = pFrom.sy - 26;
+              const sx2 = pEnd.sx;
+              const sy2 = pEnd.sy - 26;
+              const dx = sx2 - sx1;
+              const dy = sy2 - sy1;
+              const dist = Math.max(48, Math.hypot(dx, dy));
+              const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+              return (
+                <g key={fx.id}>
+                  {/* Glowing golden chain/rope dragging target back to Leonidas */}
+                  <line
+                    x1={pTo.sx}
+                    y1={pTo.sy - 24}
+                    x2={sx1}
+                    y2={sy1}
+                    stroke="#f59e0b"
+                    strokeWidth="4.6"
+                    strokeDasharray="10 6"
+                    strokeLinecap="round"
+                    className="animate-dash-arc"
+                  />
+                  <line
+                    x1={pTo.sx}
+                    y1={pTo.sy - 24}
+                    x2={sx1}
+                    y2={sy1}
+                    stroke="#fef08a"
+                    strokeWidth="2"
+                    strokeDasharray="10 6"
+                    strokeLinecap="round"
+                    className="animate-dash-arc"
+                  />
+                  {/* Giant Spartan spear streaking to the very end of the spell line */}
+                  <g transform={`translate(${sx1}, ${sy1}) rotate(${angleDeg})`}>
+                    <g className="animate-spartan-spear">
+                      <line x1="0" y1="0" x2={dist} y2="0" stroke="#7c2d12" strokeWidth="9" strokeLinecap="round" opacity="0.55" />
+                      <line x1="0" y1="0" x2={dist - 12} y2="0" stroke="#b45309" strokeWidth="5.4" strokeLinecap="round" />
+                      <line x1="0" y1="-1" x2={dist - 14} y2="-1" stroke="#fde68a" strokeWidth="2" strokeLinecap="round" />
+                      {/* Giant bronze spearhead */}
+                      <polygon
+                        points={`${dist + 18},0 ${dist - 18},-11 ${dist - 10},0 ${dist - 18},11`}
+                        fill="#fef08a"
+                        stroke="#7c2d12"
+                        strokeWidth="2.2"
+                        strokeLinejoin="round"
+                      />
+                      {/* Crimson tassel */}
+                      <path
+                        d={`M${dist - 20},0 L${dist - 36},-10 L${dist - 30},0 L${dist - 36},10 Z`}
+                        fill="#dc2626"
+                        stroke="#450a0a"
+                        strokeWidth="1.2"
+                      />
+                    </g>
+                  </g>
+                  {/* Impact bursts at target & far end of line */}
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 22})`}>
+                    <circle cx="0" cy="0" r="24" fill="none" stroke="#f59e0b" strokeWidth="3.2" className="animate-ring-expand" />
+                  </g>
+                  <g transform={`translate(${pEnd.sx}, ${pEnd.sy - 20})`}>
+                    <circle cx="0" cy="0" r="28" fill="none" stroke="#fef08a" strokeWidth="3.2" className="animate-ring-expand" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'spartan_wall_slam') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy})`}>
+                  {/* Dust & stone ring when the spear slams the floor and raises the wall */}
+                  <ellipse cx="0" cy="4" rx="34" ry="16" fill="none" stroke="#f59e0b" strokeWidth="4" className="animate-ring-expand" />
+                  <ellipse cx="0" cy="4" rx="22" ry="10" fill="none" stroke="#fef08a" strokeWidth="2.6" className="animate-ring-expand" />
+                  {/* Vertical slamming spear hitting the tile */}
+                  <g className="animate-spartan-wall-slam">
+                    <line x1="0" y1="-82" x2="0" y2="2" stroke="#92400e" strokeWidth="6" strokeLinecap="round" />
+                    <line x1="-1.5" y1="-80" x2="-1.5" y2="-4" stroke="#fde68a" strokeWidth="2" strokeLinecap="round" />
+                    <polygon points="0,10 -9,-12 0,-6 9,-12" fill="#fef08a" stroke="#7c2d12" strokeWidth="1.8" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'spartan_fire_charge') {
+              const sx1 = pFrom.sx;
+              const sy1 = pFrom.sy - 22;
+              const sx2 = pTo.sx;
+              const sy2 = pTo.sy - 22;
+              const dx = sx2 - sx1;
+              const dy = sy2 - sy1;
+              const dist = Math.max(44, Math.hypot(dx, dy));
+              const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+              return (
+                <g key={fx.id}>
+                  <g transform={`translate(${sx1}, ${sy1}) rotate(${angleDeg})`}>
+                    <g className="animate-spartan-fire-rush">
+                      {/* Outer blazing crimson fire envelope */}
+                      <path
+                        d={`M-10,-16 L${dist * 0.45},-28 Q${dist + 18},0 ${dist * 0.45},28 L-10,16 Q-20,0 -10,-16 Z`}
+                        fill="#dc2626"
+                        opacity="0.72"
+                      />
+                      {/* Mid orange flame wake */}
+                      <path
+                        d={`M0,-12 L${dist * 0.55},-20 L${dist + 8},0 L${dist * 0.55},20 L0,12 Z`}
+                        fill="#f97316"
+                        opacity="0.88"
+                      />
+                      {/* Hot white-gold charging trail */}
+                      <path
+                        d={`M4,-6 L${dist * 0.72},-10 L${dist + 2},0 L${dist * 0.72},10 L4,6 Z`}
+                        fill="#fef08a"
+                        opacity="0.92"
+                      />
+                      {/* Bronze Spartan round shield hurtling forward at front */}
+                      <g transform={`translate(${dist - 6}, 0)`}>
+                        <ellipse cx="0" cy="0" rx="11" ry="18" fill="#d9a13c" stroke="#7c2d12" strokeWidth="2.4" />
+                        <path d="M-3,6 L1,-7 L5,6" fill="none" stroke="#991b1b" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                      </g>
+                    </g>
+                  </g>
+                  {/* Explosive fiery shield impact at the end of the charge */}
+                  <g transform={`translate(${sx2}, ${sy2})`}>
+                    <circle cx="0" cy="0" r="28" fill="none" stroke="#f97316" strokeWidth="4" className="animate-ring-expand" />
+                    <circle cx="0" cy="0" r="18" fill="none" stroke="#fef08a" strokeWidth="2.6" className="animate-ring-expand" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'spartan_thrust') {
+              const sx1 = pFrom.sx;
+              const sy1 = pFrom.sy - 24;
+              const sx2 = pTo.sx;
+              const sy2 = pTo.sy - 24;
+              const dx = sx2 - sx1;
+              const dy = sy2 - sy1;
+              const dist = Math.max(40, Math.hypot(dx, dy));
+              const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+              return (
+                <g key={fx.id}>
+                  <g transform={`translate(${sx1}, ${sy1}) rotate(${angleDeg})`}>
+                    <g className="animate-spartan-thrust">
+                      {/* Speed wind streak behind the thrust */}
+                      <line x1="-14" y1="-6" x2={dist * 0.8} y2="-3" stroke="#fed7aa" strokeWidth="2.4" strokeLinecap="round" opacity="0.72" />
+                      <line x1="-14" y1="6" x2={dist * 0.8} y2="3" stroke="#fef08a" strokeWidth="2.4" strokeLinecap="round" opacity="0.72" />
+                      {/* Hoplite bronze spear shaft */}
+                      <line x1="-8" y1="0" x2={dist} y2="0" stroke="#92400e" strokeWidth="6" strokeLinecap="round" />
+                      <line x1="-6" y1="-1" x2={dist - 6} y2="-1" stroke="#fde68a" strokeWidth="2.2" strokeLinecap="round" />
+                      {/* Piercing diamond spearhead */}
+                      <polygon
+                        points={`${dist + 16},0 ${dist - 14},-8.5 ${dist - 6},0 ${dist - 14},8.5`}
+                        fill="#ffffff"
+                        stroke="#dc2626"
+                        strokeWidth="2"
+                        strokeLinejoin="round"
+                      />
+                    </g>
+                  </g>
+                  <g transform={`translate(${sx2}, ${sy2})`}>
+                    <circle cx="0" cy="0" r="22" fill="none" stroke="#fef08a" strokeWidth="3.2" className="animate-ring-expand" />
+                    <polygon
+                      points="0,-16 3,-4 16,0 3,4 0,16 -3,4 -16,0 -3,-4"
+                      fill="#fef08a"
+                      stroke="#dc2626"
+                      strokeWidth="1.4"
+                      className="animate-projectile-pop"
+                    />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'spartan_leap_crack') {
+              const midX = (pFrom.sx + pTo.sx) / 2;
+              const midY = Math.min(pFrom.sy, pTo.sy) - 96;
+              return (
+                <g key={fx.id}>
+                  {/* Heroic leaping arc trail */}
+                  <path
+                    d={`M${pFrom.sx},${pFrom.sy - 20} Q${midX},${midY} ${pTo.sx},${pTo.sy - 16}`}
+                    fill="none"
+                    stroke="#f59e0b"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    className="animate-spartan-leap-arc"
+                  />
+                  <path
+                    d={`M${pFrom.sx},${pFrom.sy - 20} Q${midX},${midY} ${pTo.sx},${pTo.sy - 16}`}
+                    fill="none"
+                    stroke="#fef08a"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    className="animate-spartan-leap-arc"
+                  />
+
+                  {/* Deep ground crack fissure left on landing tile */}
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy + 2})`}>
+                    <ellipse cx="0" cy="0" rx="40" ry="19" fill="none" stroke="#f59e0b" strokeWidth="3.6" className="animate-spartan-release" />
+                    <g className="animate-spartan-crack">
+                      <ellipse cx="0" cy="0" rx="22" ry="10.5" fill="#1c120d" opacity="0.58" />
+                      <polyline points="-34,-5 -18,-2 -9,-6 0,0 13,4 28,2 38,6" fill="none" stroke="#0c0704" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+                      <polyline points="-24,10 -10,5 0,0 11,-5 22,-11" fill="none" stroke="#0c0704" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                      <polyline points="-18,-2 -12,-12 -6,-16" fill="none" stroke="#0c0704" strokeWidth="2.2" strokeLinecap="round" />
+                      <polyline points="13,4 16,13 24,16" fill="none" stroke="#0c0704" strokeWidth="2.2" strokeLinecap="round" />
+                      <polyline points="-34,-5 -18,-2 -9,-6 0,0 13,4 28,2" fill="none" stroke="#f59e0b" strokeWidth="1.2" opacity="0.7" strokeLinecap="round" />
+                      <polyline points="-24,10 -10,5 0,0 11,-5 22,-11" fill="none" stroke="#fde047" strokeWidth="1" opacity="0.65" strokeLinecap="round" />
+                    </g>
+                  </g>
+
+                  {/* Iconic 300-style triple warcry: ¡AU! ¡AU! ¡AU! */}
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 88})`}>
+                    <g className="animate-spartan-auu" style={{ animationDelay: '0ms' }}>
+                      <text
+                        x="-36"
+                        y="2"
+                        textAnchor="middle"
+                        fontSize="16"
+                        fontWeight="900"
+                        fill="#fef08a"
+                        stroke="#7f1d1d"
+                        strokeWidth="4.2"
+                        paintOrder="stroke"
+                      >
+                        ¡AU!
+                      </text>
+                    </g>
+                    <g className="animate-spartan-auu" style={{ animationDelay: '300ms' }}>
+                      <text
+                        x="0"
+                        y="-16"
+                        textAnchor="middle"
+                        fontSize="19"
+                        fontWeight="900"
+                        fill="#facc15"
+                        stroke="#7f1d1d"
+                        strokeWidth="4.6"
+                        paintOrder="stroke"
+                      >
+                        ¡AU!
+                      </text>
+                    </g>
+                    <g className="animate-spartan-auu" style={{ animationDelay: '600ms' }}>
+                      <text
+                        x="38"
+                        y="0"
+                        textAnchor="middle"
+                        fontSize="21"
+                        fontWeight="900"
+                        fill="#fb923c"
+                        stroke="#450a0a"
+                        strokeWidth="4.8"
+                        paintOrder="stroke"
+                      >
+                        ¡AU!
+                      </text>
+                    </g>
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'rogue_burrow_swap') {
+              const steps = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0];
+              return (
+                <g key={fx.id}>
+                  {/* Cracked earthen tunnel line beneath the ground */}
+                  <line
+                    x1={pFrom.sx}
+                    y1={pFrom.sy + 2}
+                    x2={pTo.sx}
+                    y2={pTo.sy + 2}
+                    stroke="#3e2723"
+                    strokeWidth="9"
+                    strokeLinecap="round"
+                    strokeDasharray="10 8"
+                    opacity="0.72"
+                    className="animate-dash-arc"
+                  />
+                  {/* Sequential mole-tunnel dirt mounds racing underground */}
+                  {steps.map((t, idx) => {
+                    const mx = pFrom.sx + (pTo.sx - pFrom.sx) * t;
+                    const my = pFrom.sy + (pTo.sy - pFrom.sy) * t + 3;
+                    return (
+                      <g key={`rbm-${idx}`} transform={`translate(${mx}, ${my})`}>
+                        <g className="animate-rogue-mound" style={{ animationDelay: `${idx * 65}ms` }}>
+                          <ellipse cx="0" cy="0" rx="15" ry="7" fill="#5d4037" stroke="#271711" strokeWidth="1.6" />
+                          <ellipse cx="0" cy="-3" rx="9" ry="5" fill="#8d6e63" />
+                        </g>
+                      </g>
+                    );
+                  })}
+                  {/* Erupting dirt clods at BOTH endpoints as hero & bomb pop up */}
+                  {[pFrom, pTo].map((pt, ei) => (
+                    <g key={`rbe-${ei}`} transform={`translate(${pt.sx}, ${pt.sy + 2})`}>
+                      <ellipse cx="0" cy="0" rx="30" ry="14" fill="none" stroke="#a16207" strokeWidth="3.2" className="animate-ring-expand" />
+                      {[
+                        { dx: '-22px', r: 5, d: '0ms' },
+                        { dx: '-10px', r: 6.5, d: '55ms' },
+                        { dx: '4px', r: 5.5, d: '30ms' },
+                        { dx: '18px', r: 6, d: '85ms' },
+                        { dx: '26px', r: 4.5, d: '110ms' },
+                      ].map((cl, ci) => (
+                        <circle
+                          key={`cl-${ci}`}
+                          cx="0"
+                          cy="0"
+                          r={cl.r}
+                          fill={ci % 2 === 0 ? '#6d4c41' : '#a1887f'}
+                          stroke="#271711"
+                          strokeWidth="1.4"
+                          className="animate-rogue-dirt"
+                          style={{ '--dx': cl.dx, animationDelay: `${ei * 220 + parseInt(cl.d, 10)}ms` } as React.CSSProperties}
+                        />
+                      ))}
+                    </g>
+                  ))}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'rogue_giant_kick') {
+              const kickDir = pTo.sx >= pFrom.sx ? 1 : -1;
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 8})`}>
+                  {/* Big outward radial knockback shockwave pushing everyone away */}
+                  <ellipse cx="0" cy="10" rx="48" ry="24" fill="none" stroke="#fde047" strokeWidth="4.2" className="animate-spartan-release" />
+                  <ellipse cx="0" cy="10" rx="36" ry="18" fill="none" stroke="#f97316" strokeWidth="3.4" className="animate-spartan-release" style={{ animationDelay: '75ms' }} />
+
+                  {/* 4-direction push arrows */}
+                  {[
+                    { dx: 52, dy: -12, rot: -26 },
+                    { dx: -52, dy: -12, rot: 206 },
+                    { dx: 52, dy: 24, rot: 26 },
+                    { dx: -52, dy: 24, rot: 154 },
+                  ].map((arr, idx) => (
+                    <g key={`rk-a-${idx}`} transform={`translate(${arr.dx}, ${arr.dy}) rotate(${arr.rot})`}>
+                      <path
+                        d="M-12,-9 L4,0 L-12,9"
+                        fill="none"
+                        stroke="#fef08a"
+                        strokeWidth="3.6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="animate-ring-expand"
+                      />
+                    </g>
+                  ))}
+
+                  {/* Giant cel-shaded kicking boot bursting in with motion lines */}
+                  <g transform={`scale(${kickDir}, 1)`}>
+                    <g className="animate-rogue-kick">
+                      {/* Speed lines */}
+                      <line x1="-58" y1="-20" x2="-16" y2="-10" stroke="#fef08a" strokeWidth="3.4" strokeLinecap="round" />
+                      <line x1="-64" y1="-4" x2="-22" y2="-2" stroke="#ffffff" strokeWidth="2.8" strokeLinecap="round" />
+                      <line x1="-52" y1="12" x2="-16" y2="6" stroke="#f97316" strokeWidth="3" strokeLinecap="round" />
+                      {/* Giant boot leg + cuff */}
+                      <path
+                        d="M-34,-28 L-12,-28 L-4,2 L26,-2 C34,-2 38,8 32,14 L-12,18 C-18,18 -24,10 -26,2 Z"
+                        fill="#3b261d"
+                        stroke="#140f0c"
+                        strokeWidth="3"
+                        strokeLinejoin="round"
+                      />
+                      {/* Steel-toe brass cap & heavy sole */}
+                      <path d="M16,-1 L26,-2 C34,-2 38,8 32,14 L18,15 Z" fill="#94a3b8" stroke="#140f0c" strokeWidth="2.2" />
+                      <path d="M-18,16 L32,14 L32,19 L-18,22 Z" fill="#d9a13c" stroke="#140f0c" strokeWidth="2" />
+                      {/* Boot strap */}
+                      <line x1="-18" y1="-8" x2="-3" y2="-8" stroke="#d9a13c" strokeWidth="4" strokeLinecap="round" />
+                      {/* Impact starburst right at the toe */}
+                      <polygon
+                        points="36,-22 40,-6 54,-8 42,2 52,14 38,8 34,24 30,8 18,14 26,2"
+                        fill="#fef08a"
+                        stroke="#ea580c"
+                        strokeWidth="1.6"
+                      />
+                    </g>
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'rogue_detonator') {
+              const bx = pFrom.sx + (pTo.sx >= pFrom.sx ? -32 : 32);
+              const by = pFrom.sy - 4;
+              return (
+                <g key={fx.id}>
+                  {/* Sparking electrical detonator wire connecting plunger box to bomb */}
+                  <path
+                    d={`M${bx},${by - 12} Q${(bx + pTo.sx) / 2},${Math.max(by, pTo.sy) + 22} ${pTo.sx},${pTo.sy - 6}`}
+                    fill="none"
+                    stroke="#1c1917"
+                    strokeWidth="3.8"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d={`M${bx},${by - 12} Q${(bx + pTo.sx) / 2},${Math.max(by, pTo.sy) + 22} ${pTo.sx},${pTo.sy - 6}`}
+                    fill="none"
+                    stroke="#fde047"
+                    strokeWidth="2.4"
+                    strokeDasharray="10 12"
+                    strokeLinecap="round"
+                    className="animate-dash-arc"
+                  />
+
+                  {/* Cartoon TNT Plunger Detonator Box */}
+                  <g transform={`translate(${bx}, ${by})`}>
+                    <g className="animate-rogue-box">
+                      {/* Animated plunging T-handle slamming DOWN */}
+                      <g className="animate-rogue-plunger">
+                        <rect x="-3" y="-32" width="6" height="24" fill="#cbd5e1" stroke="#181210" strokeWidth="1.8" />
+                        <rect x="-15" y="-38" width="30" height="7" rx="3" fill="#f59e0b" stroke="#181210" strokeWidth="2" />
+                      </g>
+                      {/* Red wooden TNT detonator box */}
+                      <rect x="-16" y="-22" width="32" height="24" rx="3" fill="#b91c1c" stroke="#181210" strokeWidth="2.6" />
+                      <rect x="-16" y="-22" width="32" height="6" rx="2" fill="#dc2626" stroke="#181210" strokeWidth="2" />
+                      <rect x="-11" y="-13" width="22" height="11" rx="2" fill="#fef3c7" stroke="#181210" strokeWidth="1.4" />
+                      <text x="0" y="-4.5" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#991b1b">
+                        TNT
+                      </text>
+                    </g>
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'comic_kboom') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 26})`}>
+                  {/* Billowing black comic smoke ring */}
+                  <circle cx="-26" cy="12" r="18" fill="#18181b" opacity="0.72" className="animate-powder-smoke" />
+                  <circle cx="28" cy="10" r="17" fill="#27272a" opacity="0.72" className="animate-powder-smoke" />
+                  <circle cx="0" cy="-24" r="20" fill="#09090b" opacity="0.65" className="animate-powder-smoke" />
+                  {/* Jagged comic-book explosion starburst bubble */}
+                  <g className="animate-comic-kboom">
+                    <polygon
+                      points="0,-54 14,-30 42,-44 30,-16 64,-8 36,8 52,36 22,26 12,56 -6,28 -36,46 -26,16 -62,12 -32,-8 -46,-38 -16,-24"
+                      fill="#dc2626"
+                      stroke="#140f0c"
+                      strokeWidth="3.5"
+                      strokeLinejoin="round"
+                    />
+                    <polygon
+                      points="0,-41 11,-21 31,-32 22,-11 47,-5 27,7 39,27 16,19 9,41 -5,21 -27,34 -19,11 -45,9 -23,-6 -34,-28 -11,-17"
+                      fill="#f97316"
+                      stroke="#450a0a"
+                      strokeWidth="2"
+                      strokeLinejoin="round"
+                    />
+                    <polygon
+                      points="0,-28 8,-14 22,-20 15,-7 31,-3 18,5 24,18 10,13 5,27 -4,14 -18,22 -12,8 -30,6 -15,-4 -22,-18 -8,-11"
+                      fill="#fef08a"
+                    />
+                    <text
+                      x="0"
+                      y="7"
+                      textAnchor="middle"
+                      fontSize="22"
+                      fontWeight="900"
+                      fontStyle="italic"
+                      fill="#fef08a"
+                      stroke="#140f0c"
+                      strokeWidth="5.5"
+                      paintOrder="stroke"
+                      transform="rotate(-7)"
+                    >
+                      KBOOM!
+                    </text>
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'beast_triple_claw') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 26})`}>
+                  <circle cx="0" cy="0" r="28" fill="none" stroke="#ef4444" strokeWidth="3.2" className="animate-ring-expand" />
+                  {/* Three parallel jagged diagonal claw slash gashes */}
+                  {[
+                    { ox: -16, oy: -8, d: '0ms' },
+                    { ox: 0, oy: 0, d: '70ms' },
+                    { ox: 16, oy: 8, d: '140ms' },
+                  ].map((cl, idx) => (
+                    <g key={`bc-${idx}`} transform={`translate(${cl.ox}, ${cl.oy})`}>
+                      <path
+                        d="M-22,-28 Q2,-4 18,30"
+                        fill="none"
+                        stroke="#7f1d1d"
+                        strokeWidth="10"
+                        strokeLinecap="round"
+                        opacity="0.72"
+                        className="animate-beast-claw"
+                        style={{ animationDelay: cl.d }}
+                      />
+                      <path
+                        d="M-22,-28 Q2,-4 18,30"
+                        fill="none"
+                        stroke="#ef4444"
+                        strokeWidth="5.4"
+                        strokeLinecap="round"
+                        className="animate-beast-claw"
+                        style={{ animationDelay: cl.d }}
+                      />
+                      <path
+                        d="M-21,-27 Q2,-4 17,29"
+                        fill="none"
+                        stroke="#fef08a"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        className="animate-beast-claw"
+                        style={{ animationDelay: cl.d }}
+                      />
+                    </g>
+                  ))}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'beast_fang_strike') {
+              const dir = pTo.sx >= pFrom.sx ? 1 : -1;
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 24})`}>
+                  <circle cx="0" cy="0" r="28" fill="none" stroke="#f59e0b" strokeWidth="3.8" className="animate-ring-expand" />
+                  <circle cx="0" cy="0" r="18" fill="none" stroke="#fef08a" strokeWidth="2.6" className="animate-ring-expand" />
+                  <g transform={`scale(${dir}, 1)`}>
+                    <g className="animate-beast-fang">
+                      {/* Heavy bone-fang impact strike */}
+                      <path
+                        d="M-28,-16 L18,-2 L-6,4 L26,18 L-16,12 Z"
+                        fill="#f5f0e1"
+                        stroke="#451a03"
+                        strokeWidth="2.6"
+                        strokeLinejoin="round"
+                      />
+                      <polygon
+                        points="16,-22 20,-4 36,-4 22,4 28,22 14,10 0,20 8,4 -6,-4 12,-4"
+                        fill="#fde047"
+                        stroke="#b45309"
+                        strokeWidth="1.4"
+                      />
+                    </g>
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'beast_wolf_aura') {
+              return (
+                <g key={fx.id}>
+                  {/* Howl pulse line from Torin to the Perro Bestia */}
+                  <line
+                    x1={pFrom.sx}
+                    y1={pFrom.sy - 28}
+                    x2={pTo.sx}
+                    y2={pTo.sy - 24}
+                    stroke="#f97316"
+                    strokeWidth="4"
+                    strokeDasharray="10 8"
+                    opacity="0.78"
+                    className="animate-dash-arc"
+                  />
+                  {/* Fiery aura rings beneath the buffed beast */}
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy})`}>
+                    <ellipse cx="0" cy="2" rx="34" ry="16" fill="none" stroke="#f97316" strokeWidth="3.8" className="animate-spartan-release" />
+                    <ellipse cx="0" cy="2" rx="26" ry="12" fill="none" stroke="#fde047" strokeWidth="2.6" className="animate-ring-expand" />
+                  </g>
+                  {/* Towering werewolf spirit aura rising above the beast */}
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 96})`}>
+                    <g className="animate-spartan-aura">
+                      {/* Full moon crimson-amber halo */}
+                      <circle cx="0" cy="0" r="34" fill="#ea580c" opacity="0.28" />
+                      <circle cx="0" cy="0" r="24" fill="#fde047" opacity="0.22" />
+                      {/* Fierce werewolf head silhouette */}
+                      <path
+                        d="M-20,6 L-24,-14 L-10,-8 L-6,-28 L0,-16 L6,-28 L10,-8 L24,-14 L20,6 C16,18 6,22 0,20 C-6,22 -16,18 -20,6 Z"
+                        fill="#7c2d12"
+                        stroke="#fef08a"
+                        strokeWidth="2.2"
+                        strokeLinejoin="round"
+                      />
+                      {/* Glowing yellow feral werewolf eyes */}
+                      <polygon points="-11,-3 -3,0 -10,3" fill="#fef08a" />
+                      <polygon points="11,-3 3,0 10,3" fill="#fef08a" />
+                      {/* Snarling fang grin */}
+                      <path d="M-10,10 Q0,6 10,10 L7,16 Q0,13 -7,16 Z" fill="#1c0905" />
+                      <polygon points="-6,10 -4,14 -2,10" fill="#fef9c3" />
+                      <polygon points="6,10 4,14 2,10" fill="#fef9c3" />
+                      <text
+                        x="0"
+                        y="-34"
+                        textAnchor="middle"
+                        fontSize="11.5"
+                        fontWeight="900"
+                        fill="#fef08a"
+                        stroke="#7c2d12"
+                        strokeWidth="3.5"
+                        paintOrder="stroke"
+                      >
+                        ¡FURIA!
+                      </text>
+                    </g>
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'beast_fusion_bond') {
+              const midX = (pFrom.sx + pTo.sx) / 2;
+              const midY = (pFrom.sy + pTo.sy) / 2 - 36;
+              return (
+                <g key={fx.id}>
+                  {/* Mystical golden-crimson spirit bond double helix linking hound -> Torin */}
+                  <path
+                    d={`M${pFrom.sx},${pFrom.sy - 20} Q${midX},${midY - 26} ${pTo.sx},${pTo.sy - 28}`}
+                    fill="none"
+                    stroke="#f97316"
+                    strokeWidth="7"
+                    strokeLinecap="round"
+                    opacity="0.72"
+                    className="animate-beast-bond"
+                  />
+                  <path
+                    d={`M${pFrom.sx},${pFrom.sy - 20} Q${midX},${midY + 22} ${pTo.sx},${pTo.sy - 28}`}
+                    fill="none"
+                    stroke="#fde047"
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                    className="animate-beast-bond"
+                  />
+                  <path
+                    d={`M${pFrom.sx},${pFrom.sy - 20} Q${midX},${midY} ${pTo.sx},${pTo.sy - 28}`}
+                    fill="none"
+                    stroke="#ffffff"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    className="animate-beast-bond"
+                  />
+                  {/* Soul-bond rune rings at both ends */}
+                  <g transform={`translate(${pFrom.sx}, ${pFrom.sy - 16})`}>
+                    <ellipse cx="0" cy="0" rx="32" ry="15" fill="none" stroke="#f97316" strokeWidth="3.6" className="animate-ring-expand" />
+                    <ellipse cx="0" cy="0" rx="18" ry="9" fill="none" stroke="#fef08a" strokeWidth="2.6" className="animate-ring-expand" />
+                  </g>
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 26})`}>
+                    <circle cx="0" cy="0" r="38" fill="none" stroke="#ef4444" strokeWidth="4.2" className="animate-spartan-release" />
+                    <circle cx="0" cy="0" r="24" fill="none" stroke="#fde047" strokeWidth="3" className="animate-ring-expand" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'beast_big_bite') {
+              return (
+                <g key={fx.id}>
+                  {/* Optional lunge streak when the Perro Bestia leaps in to assist */}
+                  {(pFrom.sx !== pTo.sx || pFrom.sy !== pTo.sy) && (
+                    <line
+                      x1={pFrom.sx}
+                      y1={pFrom.sy - 18}
+                      x2={pTo.sx}
+                      y2={pTo.sy - 22}
+                      stroke="#f97316"
+                      strokeWidth="5"
+                      strokeDasharray="10 8"
+                      opacity="0.72"
+                      className="animate-dash-arc"
+                    />
+                  )}
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 24})`}>
+                    <circle cx="0" cy="0" r="34" fill="none" stroke="#dc2626" strokeWidth="4" className="animate-ring-expand" />
+                    <circle cx="0" cy="0" r="22" fill="none" stroke="#fde047" strokeWidth="2.8" className="animate-ring-expand" />
+                    {/* Upper jaw with huge curved ivory fangs */}
+                    <g className="animate-beast-jaw-top">
+                      <path
+                        d="M-34,-8 Q0,-30 34,-8 L26,-2 Q0,-14 -26,-2 Z"
+                        fill="#7f1d1d"
+                        stroke="#140f0c"
+                        strokeWidth="2.4"
+                      />
+                      <polygon points="-24,-6 -18,16 -12,-5" fill="#fef9c3" stroke="#140f0c" strokeWidth="1.8" />
+                      <polygon points="-8,-9 -4,8 0,-9" fill="#fef9c3" stroke="#140f0c" strokeWidth="1.6" />
+                      <polygon points="0,-9 4,8 8,-9" fill="#fef9c3" stroke="#140f0c" strokeWidth="1.6" />
+                      <polygon points="12,-5 18,16 24,-6" fill="#fef9c3" stroke="#140f0c" strokeWidth="1.8" />
+                    </g>
+                    {/* Lower jaw with sharp upward fangs */}
+                    <g className="animate-beast-jaw-bottom">
+                      <path
+                        d="M-32,10 Q0,28 32,10 L24,4 Q0,14 -24,4 Z"
+                        fill="#7f1d1d"
+                        stroke="#140f0c"
+                        strokeWidth="2.4"
+                      />
+                      <polygon points="-20,7 -15,-12 -10,6" fill="#fef9c3" stroke="#140f0c" strokeWidth="1.8" />
+                      <polygon points="-5,8 -2,-6 2,8" fill="#fef9c3" stroke="#140f0c" strokeWidth="1.5" />
+                      <polygon points="10,6 15,-12 20,7" fill="#fef9c3" stroke="#140f0c" strokeWidth="1.8" />
+                    </g>
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'beast_roar_leap') {
+              const midX = (pFrom.sx + pTo.sx) / 2;
+              const midY = Math.min(pFrom.sy, pTo.sy) - 102;
+              return (
+                <g key={fx.id}>
+                  {/* Screaming primal roar burst at origin before jumping */}
+                  <g transform={`translate(${pFrom.sx}, ${pFrom.sy - 88})`}>
+                    <g className="animate-beast-roar">
+                      <path d="M-26,-6 Q-36,0 -26,6" fill="none" stroke="#fde047" strokeWidth="3.2" strokeLinecap="round" />
+                      <path d="M26,-6 Q36,0 26,6" fill="none" stroke="#fde047" strokeWidth="3.2" strokeLinecap="round" />
+                      <text
+                        x="0"
+                        y="2"
+                        textAnchor="middle"
+                        fontSize="16"
+                        fontWeight="900"
+                        fontStyle="italic"
+                        fill="#fde047"
+                        stroke="#7c2d12"
+                        strokeWidth="4.4"
+                        paintOrder="stroke"
+                      >
+                        ¡GRAAAAR!
+                      </text>
+                    </g>
+                  </g>
+
+                  {/* Feral parabolic leap trail */}
+                  <path
+                    d={`M${pFrom.sx},${pFrom.sy - 20} Q${midX},${midY} ${pTo.sx},${pTo.sy - 12}`}
+                    fill="none"
+                    stroke="#ea580c"
+                    strokeWidth="6.5"
+                    strokeLinecap="round"
+                    className="animate-spartan-leap-arc"
+                  />
+                  <path
+                    d={`M${pFrom.sx},${pFrom.sy - 20} Q${midX},${midY} ${pTo.sx},${pTo.sy - 12}`}
+                    fill="none"
+                    stroke="#fef08a"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    className="animate-spartan-leap-arc"
+                  />
+
+                  {/* Four-legged landing impact crater + 4-way knockback shockwave */}
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy + 2})`}>
+                    <ellipse cx="0" cy="0" rx="48" ry="23" fill="none" stroke="#ea580c" strokeWidth="4.2" className="animate-spartan-release" />
+                    <ellipse cx="0" cy="0" rx="34" ry="16" fill="none" stroke="#fde047" strokeWidth="3.2" className="animate-spartan-release" style={{ animationDelay: '90ms' }} />
+                    <g className="animate-spartan-crack">
+                      <ellipse cx="0" cy="0" rx="26" ry="12" fill="#1c120d" opacity="0.52" />
+                      <polyline points="-34,-4 -16,-2 0,0 14,5 32,2" fill="none" stroke="#0c0704" strokeWidth="3.2" strokeLinecap="round" />
+                      <polyline points="-22,11 -8,5 0,0 10,-6 24,-10" fill="none" stroke="#0c0704" strokeWidth="2.8" strokeLinecap="round" />
+                    </g>
+                    {/* Feral crouched 4-paw werewolf landing silhouette */}
+                    <g transform="translate(0, -14)" className="animate-beast-roar">
+                      <path
+                        d="M-24,8 L-20,-4 L-10,-12 L6,-12 L18,-4 L26,8 L18,12 L14,2 L6,4 L0,12 L-8,12 L-12,2 L-18,12 Z"
+                        fill="#7c2d12"
+                        stroke="#fef08a"
+                        strokeWidth="2"
+                        strokeLinejoin="round"
+                      />
+                      <circle cx="14" cy="-6" r="2.2" fill="#fef08a" />
+                    </g>
+                    {/* Four-direction shove arrows */}
+                    {[
+                      { dx: 52, dy: -16, rot: -26 },
+                      { dx: -52, dy: -16, rot: 206 },
+                      { dx: 52, dy: 20, rot: 26 },
+                      { dx: -52, dy: 20, rot: 154 },
+                    ].map((arr, idx) => (
+                      <g key={`br-a-${idx}`} transform={`translate(${arr.dx}, ${arr.dy}) rotate(${arr.rot})`}>
+                        <path
+                          d="M-12,-9 L4,0 L-12,9"
+                          fill="none"
+                          stroke="#fde047"
+                          strokeWidth="3.6"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="animate-ring-expand"
+                        />
+                      </g>
+                    ))}
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'breath') {
+              const mouthDir = pTo.sx >= pFrom.sx ? 1 : -1;
+              const mx = pFrom.sx + mouthDir * 24;
+              const my = pFrom.sy - 50;
+              const tx = pTo.sx;
+              const ty = pTo.sy - 20;
+              const dx = tx - mx;
+              const dy = ty - my;
+              const dist = Math.max(40, Math.hypot(dx, dy));
+              const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+              const isFireBreath = fx.element === 'fire';
+              const outerCol = isFireBreath ? '#dc2626' : lineColor;
+              const midCol = isFireBreath ? '#f97316' : lineColor;
+              const coreCol = isFireBreath ? '#fef08a' : accentColor;
+              const hotCol = isFireBreath ? '#fffbeb' : '#ffffff';
+
+              return (
+                <g key={fx.id}>
+                  {/* Directional roaring flame cone streaming straight from dragon jaws to target */}
+                  <g transform={`translate(${mx}, ${my}) rotate(${angleDeg})`}>
+                    <g className="animate-fire-cone">
+                      {/* Outer blazing crimson flame cone */}
+                      <path
+                        d={`M0,-5 Q${dist * 0.35},-22 ${dist},-30 Q${dist + 18},0 ${dist},30 Q${dist * 0.35},22 0,5 Z`}
+                        fill={outerCol}
+                        opacity="0.72"
+                      />
+                      {/* Roaring orange mid-jet with jagged licking edges */}
+                      <path
+                        d={`M0,-3 L${dist * 0.28},-15 L${dist * 0.45},-11 L${dist * 0.68},-22 L${dist},-18 Q${dist + 12},0 ${dist},18 L${dist * 0.68},22 L${dist * 0.45},11 L${dist * 0.28},15 L0,3 Z`}
+                        fill={midCol}
+                        opacity="0.9"
+                      />
+                      {/* Incandescent white-yellow plasma core */}
+                      <path
+                        d={`M0,-2 Q${dist * 0.45},-8 ${dist * 0.96},-6 Q${dist + 6},0 ${dist * 0.96},6 Q${dist * 0.45},8 0,2 Z`}
+                        fill={coreCol}
+                        opacity="0.96"
+                      />
+                      {/* Blinding central spear at jaws */}
+                      <ellipse cx={dist * 0.22} cy="0" rx={Math.min(34, dist * 0.24)} ry="4.5" fill={hotCol} opacity="0.92" />
+                    </g>
+
+                    {/* Rushing fireball billows along the cone */}
+                    {[0.24, 0.46, 0.68, 0.88].map((t, idx) => (
+                      <circle
+                        key={`fb-${idx}`}
+                        cx={dist * t}
+                        cy={idx % 2 === 0 ? -4 : 5}
+                        r={7 + idx * 3.5}
+                        fill={idx % 2 === 0 ? midCol : coreCol}
+                        opacity="0.82"
+                        className="animate-ring-expand"
+                        style={{ animationDelay: `${idx * 65}ms` }}
+                      />
+                    ))}
+                  </g>
+
+                  {/* Explosive fiery impact engulfing the target tile */}
+                  <g transform={`translate(${tx}, ${ty})`}>
+                    <ellipse cx="0" cy="14" rx="34" ry="14" fill="none" stroke={outerCol} strokeWidth="3.5" className="animate-ring-expand" />
+                    <circle cx="0" cy="0" r="28" fill="none" stroke={midCol} strokeWidth="4" className="animate-ring-expand" />
+                    <circle cx="0" cy="0" r="16" fill={coreCol} opacity="0.7" className="animate-ring-expand" />
+                    {/* Rising animated flame tongues */}
+                    <path
+                      d="M-16,12 C-20,-4 -10,-16 -6,-28 C-2,-16 4,-12 0,12 Z"
+                      fill={outerCol}
+                      opacity="0.88"
+                      className="animate-fire-tongue"
+                    />
+                    <path
+                      d="M-4,12 C-6,-8 4,-22 8,-34 C14,-20 18,-8 12,12 Z"
+                      fill={midCol}
+                      opacity="0.92"
+                      className="animate-fire-tongue"
+                      style={{ animationDelay: '55ms' }}
+                    />
+                    <path
+                      d="M-6,10 C-6,-4 2,-12 4,-20 C8,-12 10,-2 6,10 Z"
+                      fill={coreCol}
+                      opacity="0.94"
+                      className="animate-fire-tongue"
+                      style={{ animationDelay: '100ms' }}
+                    />
+                    {/* Flying glowing embers */}
+                    {[
+                      { ex: '-22px', ey: '-30px', d: '0ms' },
+                      { ex: '24px', ey: '-26px', d: '40ms' },
+                      { ex: '-12px', ey: '-40px', d: '80ms' },
+                      { ex: '16px', ey: '-38px', d: '120ms' },
+                      { ex: '0px', ey: '-44px', d: '60ms' },
+                    ].map((em, i) => (
+                      <circle
+                        key={`em-${i}`}
+                        cx={(i - 2) * 5}
+                        cy="0"
+                        r={i % 2 === 0 ? 3.2 : 2.3}
+                        fill={i % 2 === 0 ? hotCol : coreCol}
+                        className="animate-fire-ember"
+                        style={
+                          {
+                            '--ex': em.ex,
+                            '--ey': em.ey,
+                            animationDelay: em.d,
+                          } as React.CSSProperties
+                        }
+                      />
+                    ))}
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'beam') {
               const points = [fx.from, ...(fx.via ?? []), fx.to].map((p) => {
                 const s = isoToScreen(p.x, p.y);
                 return `${s.sx},${s.sy - 20}`;
@@ -2061,7 +3171,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                       points={points.join(' ')}
                       fill="none"
                       stroke={lineColor}
-                      strokeWidth={fx.kind === 'breath' ? 7 : 5.5}
+                      strokeWidth="5.5"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       opacity="0.58"
@@ -2274,28 +3384,48 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
           })}
         </g>
 
-        {/* Overhead Wild West timing bar anchored directly above Colt */}
+        {/* Overhead Wild West timing bar anchored directly above Colt + sniper reticle on target enemy */}
         {timingShot && (() => {
           const casterUnit = units.find((u) => u.id === timingShot.casterId && u.alive);
           if (!casterUnit) return null;
           const pos = isoToScreen(casterUnit.pos.x, casterUnit.pos.y);
+          const tPos = isoToScreen(timingShot.targetPos.x, timingShot.targetPos.y);
+          const isYellowLock = timingShot.locked && timingShot.lockedZone === 'yellow';
+          const retColor = isYellowLock ? '#fde047' : timingShot.locked && timingShot.lockedZone === 'green' ? '#4ade80' : '#ef4444';
           return (
-            <TimingBarSvg
-              x={pos.sx}
-              y={pos.sy - 114}
-              timingShot={timingShot}
-              timingValueRef={timingValueRef}
-            />
+            <g>
+              {/* Sniper aiming crosshair directly over the targeted enemy */}
+              <g transform={`translate(${tPos.sx}, ${tPos.sy - 28})`} pointerEvents="none">
+                <g className={timingShot.locked ? 'animate-reticle-lock' : 'animate-reticle-spin'}>
+                  <circle cx="0" cy="0" r="30" fill="none" stroke={retColor} strokeWidth="2.8" strokeDasharray="10 6" opacity="0.92" />
+                  <circle cx="0" cy="0" r="19" fill="none" stroke={retColor} strokeWidth="1.8" opacity="0.88" />
+                  <line x1="0" y1="-39" x2="0" y2="-13" stroke={retColor} strokeWidth="3" strokeLinecap="round" />
+                  <line x1="0" y1="13" x2="0" y2="39" stroke={retColor} strokeWidth="3" strokeLinecap="round" />
+                  <line x1="-39" y1="0" x2="-13" y2="0" stroke={retColor} strokeWidth="3" strokeLinecap="round" />
+                  <line x1="13" y1="0" x2="39" y2="0" stroke={retColor} strokeWidth="3" strokeLinecap="round" />
+                </g>
+                <circle cx="0" cy="0" r={isYellowLock ? 6 : 4} fill={isYellowLock ? '#fef08a' : retColor} stroke="#1c120d" strokeWidth="1.4" />
+                {isYellowLock && (
+                  <circle cx="0" cy="0" r="36" fill="none" stroke="#fde047" strokeWidth="4" className="animate-ring-expand" />
+                )}
+              </g>
+              <TimingBarSvg
+                x={pos.sx}
+                y={pos.sy - 114}
+                timingShot={timingShot}
+                timingValueRef={timingValueRef}
+              />
+            </g>
           );
         })()}
 
         {/* Crisp Confirm (✓) / Cancel (✕) widget anchored right next to the clicked spell target tile */}
         {pendingCastPos && selectedSpell && isPlayerTurn && onConfirmCast && onCancelCast && (() => {
           const p = isoToScreen(pendingCastPos.x, pendingCastPos.y);
-          const bx = Math.max(66, Math.min(854, p.sx));
-          const by = p.sy < 118 ? p.sy + 48 : p.sy - 56;
+          const bx = Math.max(112, Math.min(808, p.sx));
+          const by = p.sy < 155 ? Math.min(444, p.sy + 76) : Math.max(52, p.sy - 82);
           return (
-            <g transform={`translate(${bx}, ${by})`}>
+            <g transform={`translate(${bx}, ${by}) scale(2)`}>
               {/* Pill backdrop */}
               <rect
                 x="-46"

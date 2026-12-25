@@ -209,6 +209,7 @@ export default function App() {
   const [popups, setPopups] = useState<FloatingPopup[]>([]);
   const [vfxList, setVfxList] = useState<ActiveVfx[]>([]);
   const [shaking, setShaking] = useState<boolean>(false);
+  const [heavyShaking, setHeavyShaking] = useState<boolean>(false);
   const [combatLog, setCombatLog] = useState<CombatLogEntry[]>([]);
   const [showLog, setShowLog] = useState<boolean>(false);
   const [rewardSummary, setRewardSummary] = useState<RewardSummary | null>(null);
@@ -356,7 +357,34 @@ export default function App() {
 
   const spawnVfx = useCallback((kind: VfxKind, element: ActiveVfx['element'], from: GridPos, to: GridPos, via?: GridPos[]) => {
     const id = nextId('vfx');
-    const duration = kind === 'lightning' || kind === 'storm' ? 660 : kind === 'portal_burst' ? 560 : 500;
+    const duration =
+      kind === 'spartan_leap_crack'
+        ? 1950
+        : kind === 'powder_cross'
+          ? 1480
+          : kind === 'beast_roar_leap'
+            ? 1420
+            : kind === 'comic_kboom'
+              ? 1220
+              : kind === 'spartan_guard' || kind === 'beast_wolf_aura' || kind === 'beast_fusion_bond'
+                ? 1120
+                : kind === 'spartan_spear_drag'
+                  ? 980
+                  : kind === 'hawk_eye' || kind === 'rogue_burrow_swap' || kind === 'rogue_detonator'
+                    ? 960
+                    : kind === 'bullet_rain'
+                      ? 920
+                      : kind === 'spartan_fire_charge' || kind === 'beast_big_bite'
+                        ? 820
+                        : kind === 'spartan_wall_slam'
+                          ? 760
+                          : kind === 'breath' || kind === 'rogue_giant_kick'
+                            ? 720
+                            : kind === 'lightning' || kind === 'storm' || kind === 'beast_triple_claw'
+                              ? 660
+                              : kind === 'portal_burst' || kind === 'spartan_thrust' || kind === 'beast_fang_strike'
+                                ? 560
+                                : 500;
     setVfxList((prev) => [...prev, { id, kind, element, from, to, via }]);
     setTimeout(() => {
       setVfxList((prev) => prev.filter((v) => v.id !== id));
@@ -366,6 +394,11 @@ export default function App() {
   const triggerShake = useCallback(() => {
     setShaking(true);
     setTimeout(() => setShaking(false), 260);
+  }, []);
+
+  const triggerHeavyShake = useCallback(() => {
+    setHeavyShaking(true);
+    setTimeout(() => setHeavyShaking(false), 640);
   }, []);
 
   const flashUnit = useCallback((unitId: string) => {
@@ -726,8 +759,8 @@ export default function App() {
           else if (atkDragon.element === 'earth') sfx.earth();
           else sfx.air();
 
-          spawnVfx(isBreath ? 'breath' : 'slash', atkDragon.element, atkDragon.pos, targetBomb.pos);
-          await sleep(165);
+          spawnVfx(isBreath || atkDragon.isBoss ? 'breath' : 'slash', atkDragon.element, atkDragon.pos, targetBomb.pos);
+          await sleep(isBreath || atkDragon.isBoss ? 250 : 165);
 
           const rawBombDmg = (isBreath ? (atkDragon.isBoss ? 34 : 22) : (atkDragon.isBoss ? 28 : 18)) + Math.round(atkDragon.atk * 0.7);
           const frost = atkDragon.statuses.find((s) => s.type === 'frost');
@@ -764,8 +797,8 @@ export default function App() {
           else if (atkDragon.element === 'earth') sfx.earth();
           else sfx.air();
 
-          spawnVfx(isBreath ? 'breath' : 'slash', atkDragon.element, atkDragon.pos, target.pos);
-          await sleep(165);
+          spawnVfx(isBreath || atkDragon.isBoss ? 'breath' : 'slash', atkDragon.element, atkDragon.pos, target.pos);
+          await sleep(isBreath || atkDragon.isBoss ? 250 : 165);
 
           const dmgCalc = computeDamage({
             baseDamage: isBreath ? (atkDragon.isBoss ? 34 : 20) : (atkDragon.isBoss ? 28 : 16),
@@ -964,6 +997,8 @@ export default function App() {
             beastBuffPm: activeBuffPm,
             beastBuffTurns: nextBuffTurns,
             eagleEyeTurns: nextEagleEyeTurns,
+            castsThisTurn: 0,
+            hitsByTarget: {},
             portrait: revertedFromBeast ? GAME_ASSETS.beastmasterPortrait : u.portrait,
           }
         : u
@@ -1116,6 +1151,7 @@ export default function App() {
               pa: Math.max(0, u.pa - spell.paCost),
               facing: clickedPos.x > u.pos.x ? 'right' : clickedPos.x < u.pos.x ? 'left' : u.facing,
               cooldowns: spell.cooldown ? { ...u.cooldowns, [spell.id]: spell.cooldown } : u.cooldowns,
+              castsThisTurn: spell.maxCastsPerTurn ? (u.castsThisTurn ?? 0) + 1 : u.castsThisTurn,
             }
           : u
       );
@@ -1359,7 +1395,7 @@ export default function App() {
           setUnits(localUnits);
           triggerAttackAnim(caster.id);
           sfx.howl();
-          spawnVfx('explosion', 'fire', caster.pos, hound.pos);
+          spawnVfx('beast_wolf_aura', 'fire', caster.pos, hound.pos);
           spawnPopup(
             hound.pos,
             alreadyBuffed ? 'FURIA RENOVADA (2t)' : '+2 PA · +1 PM (2t)',
@@ -1409,8 +1445,8 @@ export default function App() {
           setUnits(localUnits);
           setTurnOrder(nextOrder);
           sfx.fusionRoar();
-          triggerShake();
-          spawnVfx('explosion', 'fire', hound.pos, caster.pos);
+          triggerHeavyShake();
+          spawnVfx('beast_fusion_bond', 'fire', hound.pos, caster.pos);
           spawnVfx('shield', 'earth', caster.pos, caster.pos);
           spawnPopup(caster.pos, '¡HOMBRE BESTIA!', 'crit');
           spawnPopup(
@@ -1446,6 +1482,10 @@ export default function App() {
         for (const p of adj) {
           const occ = unitAt(p, localUnits);
           if (!occ || occ.team !== 'enemy') continue;
+          const casterNow = localUnits.find((u) => u.id === caster.id)!;
+          if (spell.maxCastsPerTarget && (casterNow.hitsByTarget?.[occ.id] ?? 0) >= spell.maxCastsPerTarget) {
+            continue;
+          }
           const res = computeDamage({
             baseDamage: spell.baseDamage ?? 30,
             attacker: freshHound,
@@ -1455,9 +1495,16 @@ export default function App() {
           });
           const shieldAbs = Math.min(occ.shield, res.amount);
           const nextHp = Math.max(0, occ.hp - (res.amount - shieldAbs));
-          localUnits = localUnits.map((u) =>
-            u.id === occ.id ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0 } : u
-          );
+          localUnits = localUnits.map((u) => {
+            if (u.id === occ.id) {
+              return { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0 };
+            }
+            if (u.id === caster.id && spell.maxCastsPerTarget) {
+              const prevHits = u.hitsByTarget ?? {};
+              return { ...u, hitsByTarget: { ...prevHits, [occ.id]: (prevHits[occ.id] ?? 0) + 1 } };
+            }
+            return u;
+          });
           flashUnit(occ.id);
           triggerShake();
           spawnVfx('slash', 'air', clickedPos, p);
@@ -1580,17 +1627,6 @@ export default function App() {
           flashUnit(occ.id);
           spawnPopup(occ.pos, `-${calc.amount}${calc.isCrit ? '!' : ''}`, 'crit');
           addLog(`¡Bomba Ambulante explota sobre ${occ.name} (-${calc.amount})!`, 'player', 'fire');
-        }
-        // Grant Tymador +10% max HP shield when their walking bomb detonates
-        const owner = localUnits.find((u) => u.id === caster.ownerId && u.alive);
-        if (owner) {
-          const shieldGain = Math.max(1, Math.round(owner.maxHp * 0.1));
-          localUnits = localUnits.map((u) =>
-            u.id === owner.id ? { ...u, shield: u.shield + shieldGain } : u
-          );
-          sfx.shield();
-          spawnPopup(owner.pos, `ESCUDO +${shieldGain}`, 'shield');
-          addLog(`${owner.name} gana +${shieldGain} de escudo (10%) por la explosión.`, 'player', 'earth');
         }
         // Consume the walking bomb itself
         localUnits = localUnits.map((u) =>
@@ -1791,15 +1827,18 @@ export default function App() {
 
         const detonatedBombs = allBombs.filter((b) => chainIds.has(b.id));
         const remainingBombs = allBombs.filter((b) => !chainIds.has(b.id));
-        setBombs(remainingBombs);
 
         const chainMult = 1 + Math.max(0, detonatedBombs.length - 1) * 0.25;
-        sfx.fire();
-        triggerShake();
+        sfx.rogueDetonate();
+        spawnVfx('rogue_detonator', 'fire', caster.pos, startBomb.pos);
+        await sleep(220);
+        if (battleTokenRef.current !== token) return;
+        setBombs(remainingBombs);
+        triggerHeavyShake();
 
         for (const bm of detonatedBombs) {
-          spawnVfx(bm.element === 'fire' ? 'explosion' : 'storm', bm.element, bm.pos, bm.pos);
-          spawnPopup(bm.pos, detonatedBombs.length > 1 ? `¡CADENA x${chainMult.toFixed(2)}!` : '¡BOOM!', 'crit');
+          spawnVfx('comic_kboom', bm.element, bm.pos, bm.pos);
+          spawnPopup(bm.pos, detonatedBombs.length > 1 ? `¡CADENA x${chainMult.toFixed(2)}!` : '¡KBOOM!', 'crit');
           const blastTiles = getAoeTiles(bm.pos, 'diamond1');
           for (const bt of blastTiles) {
             const occ = unitAt(bt, localUnits);
@@ -1822,23 +1861,6 @@ export default function App() {
             spawnPopup(occ.pos, `-${calc.amount}${calc.isCrit ? '!' : ''}`, 'crit');
             addLog(`Detonación en ${occ.name} (-${calc.amount}${detonatedBombs.length > 1 ? `, cadena de ${detonatedBombs.length}` : ''}).`, 'player', bm.element);
           }
-        }
-
-        // Grant +10% of max HP as shield for each detonated bomb
-        const casterNow = localUnits.find((u) => u.id === caster.id);
-        if (casterNow && casterNow.alive && detonatedBombs.length > 0) {
-          const shieldPct = detonatedBombs.length * 0.1;
-          const shieldGain = Math.max(1, Math.round(casterNow.maxHp * shieldPct));
-          localUnits = localUnits.map((u) =>
-            u.id === caster.id ? { ...u, shield: u.shield + shieldGain } : u
-          );
-          sfx.shield();
-          spawnPopup(casterNow.pos, `ESCUDO +${shieldGain}`, 'shield');
-          addLog(
-            `${casterNow.name} gana +${shieldGain} de escudo (${Math.round(shieldPct * 100)}% por ${detonatedBombs.length} ${detonatedBombs.length === 1 ? 'bomba' : 'bombas'}).`,
-            'player',
-            'earth'
-          );
         }
 
         setUnits(localUnits);
@@ -1902,7 +1924,7 @@ export default function App() {
         );
         setUnits(localUnits);
         sfx.shield();
-        spawnVfx('shield', 'fire', caster.pos, caster.pos);
+        spawnVfx('hawk_eye', 'fire', caster.pos, caster.pos);
         spawnPopup(caster.pos, `OJO DE HALCÓN (${spell.eagleEyeBuff}t)`, 'portal');
         addLog(
           `${caster.name} activa Ojo de Halcón: +3 alcance, +15% daño y sin línea de visión (${spell.eagleEyeBuff} turnos).`,
@@ -1922,8 +1944,14 @@ export default function App() {
         localUnits = localUnits.map((u) =>
           u.id === caster.id ? { ...u, shield: u.shield + gain } : u
         );
-        sfx.shield();
-        spawnVfx('shield', 'water', caster.pos, caster.pos);
+        if (spell.id === 'guardia_escudo') {
+          sfx.spartanGuard();
+          spawnVfx('spartan_guard', 'earth', caster.pos, caster.pos);
+          triggerHeavyShake();
+        } else {
+          sfx.shield();
+          spawnVfx('shield', 'water', caster.pos, caster.pos);
+        }
         spawnPopup(caster.pos, `+${gain} Escudo`, 'shield');
         if (spell.shieldSelfPercent) {
           addLog(
@@ -2030,9 +2058,9 @@ export default function App() {
           localUnits = localUnits.map((u) =>
             u.id === caster.id ? { ...u, pos: oldBomb } : u
           );
-          sfx.portalWarp();
-          spawnVfx('portal_burst', 'water', oldCaster, oldCaster);
-          spawnVfx('portal_burst', 'fire', oldBomb, oldBomb);
+          sfx.rogueBurrow();
+          spawnVfx('rogue_burrow_swap', 'earth', oldCaster, oldBomb);
+          triggerShake();
           spawnPopup(oldCaster, `CRECE +25%`, 'portal');
           addLog(
             `${caster.name} intercambia lugar con su bomba: crece 1 turno (+${nextCharge * 75 + Math.round(nextBonus * 100)}% daño total).`,
@@ -2095,8 +2123,14 @@ export default function App() {
       // 6. Teleport + AoE Heal/Burn (Lira's Salto de Éter, Leonidas's Salto Espartano & Salto de Falange)
       if (spell.teleport) {
         const oldPos = { ...caster.pos };
-        sfx.portalWarp();
-        spawnVfx('portal_burst', spell.element, oldPos, oldPos);
+        const isSpartanLeap = spell.id === 'salto_espartano';
+        if (isSpartanLeap) {
+          sfx.spartanAuu();
+          triggerHopAnim(caster.id);
+        } else {
+          sfx.portalWarp();
+          spawnVfx('portal_burst', spell.element, oldPos, oldPos);
+        }
         localUnits = localUnits.map((u) =>
           u.id === caster.id
             ? {
@@ -2109,8 +2143,13 @@ export default function App() {
             : u
         );
         setUnits(localUnits);
-        spawnVfx('portal_burst', spell.element, finalPos, finalPos);
-        await sleep(180);
+        if (isSpartanLeap) {
+          spawnVfx('spartan_leap_crack', spell.element, oldPos, finalPos);
+          triggerHeavyShake();
+        } else {
+          spawnVfx('portal_burst', spell.element, finalPos, finalPos);
+        }
+        await sleep(isSpartanLeap ? 260 : 180);
 
         if (spell.healSelfPercent) {
           const selfCaster = localUnits.find((u) => u.id === caster.id);
@@ -2177,10 +2216,78 @@ export default function App() {
 
       // 7. Play spell VFX + Sound + Caster Lunge
       triggerAttackAnim(caster.id);
-      if (spell.id.includes('tiro_') || spell.id.includes('bala_') || spell.id.includes('duelo_')) {
+      if (spell.id === 'lanza_arrastre') {
+        const dx = finalPos.x - caster.pos.x;
+        const dy = finalPos.y - caster.pos.y;
+        const stepX = Math.abs(dx) >= Math.abs(dy) ? Math.sign(dx) : 0;
+        const stepY = Math.abs(dx) >= Math.abs(dy) ? 0 : Math.sign(dy);
+        let lineEnd: GridPos = { ...finalPos };
+        for (let step = 1; step <= spell.maxRange; step++) {
+          const cand: GridPos = { x: caster.pos.x + stepX * step, y: caster.pos.y + stepY * step };
+          if (!inBounds(cand)) break;
+          lineEnd = cand;
+        }
+        sfx.spartanDrag();
+        spawnVfx('spartan_spear_drag', spell.element, caster.pos, finalPos, [lineEnd]);
+        triggerShake();
+      } else if (spell.id === 'embate_escudo') {
+        const waveTiles = getWavePushTiles(caster.pos, finalPos);
+        const waveEnd = waveTiles.length > 0 ? waveTiles[waveTiles.length - 1].pos : finalPos;
+        sfx.spartanFireCharge();
+        spawnVfx('spartan_fire_charge', 'fire', caster.pos, waveEnd);
+        triggerShake();
+      } else if (spell.id === 'estocada_hoplita') {
+        sfx.spartanThrust();
+        spawnVfx('spartan_thrust', spell.element, caster.pos, finalPos);
+        triggerShake();
+      } else if (spell.id === 'tajo_cazador') {
+        sfx.beastClaw();
+        spawnVfx('beast_triple_claw', spell.element, caster.pos, finalPos);
+        triggerShake();
+      } else if (spell.id === 'lanza_colmillos') {
+        sfx.slash();
+        spawnVfx('beast_fang_strike', spell.element, caster.pos, finalPos);
+        triggerShake();
+      } else if (spell.id === 'garra_salvaje') {
+        sfx.beastBite();
+        spawnVfx('beast_big_bite', spell.element, caster.pos, finalPos);
+        triggerHeavyShake();
+      } else if (spell.id === 'rugido_sismico') {
+        const leapOrigin = { ...caster.pos };
+        sfx.beastRoarLeap();
+        triggerHopAnim(caster.id);
+        const canLeapToCenter =
+          inBounds(finalPos) &&
+          !isObstacle(finalPos, stage.obstacles) &&
+          !unitAt(finalPos, localUnits) &&
+          !bombAt(finalPos, bombsRef.current) &&
+          !wallAt(finalPos, spartanWallsRef.current);
+        if (canLeapToCenter) {
+          localUnits = localUnits.map((u) =>
+            u.id === caster.id ? { ...u, pos: { ...finalPos } } : u
+          );
+          setUnits(localUnits);
+        }
+        spawnVfx('beast_roar_leap', spell.element, leapOrigin, finalPos);
+        triggerHeavyShake();
+      } else if (spell.id === 'patada_tactica') {
+        sfx.rogueKick();
+        spawnVfx('rogue_giant_kick', spell.element, caster.pos, finalPos);
+        triggerHeavyShake();
+      } else if (spell.id === 'tiro_polvoriento') {
+        sfx.gunshot('miss');
+        sfx.fire();
+        spawnVfx('bullet', spell.element, caster.pos, finalPos, via);
+        spawnVfx('powder_cross', 'fire', caster.pos, finalPos);
+        triggerShake();
+      } else if (spell.id === 'castigo') {
+        sfx.gunshot('green');
+        spawnVfx('bullet_rain', spell.element, caster.pos, finalPos);
+        triggerShake();
+      } else if (spell.id.includes('tiro_') || spell.id.includes('bala_') || spell.id.includes('duelo_')) {
         sfx.gunshot(timingOutcome?.zone ?? 'miss');
         spawnVfx('bullet', spell.element, caster.pos, finalPos, via);
-        if (timingOutcome?.zone === 'yellow') triggerShake();
+        if (timingOutcome?.zone === 'yellow') triggerHeavyShake();
       } else if (spell.id.includes('flecha') || spell.id.includes('disparo')) {
         sfx.arrow();
         spawnVfx('arrow', spell.element, caster.pos, finalPos, via);
@@ -2195,7 +2302,7 @@ export default function App() {
         if (spell.element === 'water') sfx.water();
         else sfx.air();
         spawnVfx('lightning', spell.element, caster.pos, finalPos, via);
-      } else if (spell.id.includes('asalto') || spell.id.includes('espada') || spell.id.includes('castigo')) {
+      } else if (spell.id.includes('asalto') || spell.id.includes('espada')) {
         sfx.slash();
         spawnVfx('slash', spell.element, caster.pos, finalPos);
       } else if (spell.element === 'fire') {
@@ -2306,11 +2413,16 @@ export default function App() {
             }
           }
 
-          localUnits = localUnits.map((u) =>
-            u.id === target.id
-              ? { ...u, hp: nextHp, shield: nextShield, alive: nextHp > 0, statuses: nextStatuses }
-              : u
-          );
+          localUnits = localUnits.map((u) => {
+            if (u.id === target.id) {
+              return { ...u, hp: nextHp, shield: nextShield, alive: nextHp > 0, statuses: nextStatuses };
+            }
+            if (u.id === freshCaster.id && spell.maxCastsPerTarget && target.team === 'enemy') {
+              const prevHits = u.hitsByTarget ?? {};
+              return { ...u, hitsByTarget: { ...prevHits, [target.id]: (prevHits[target.id] ?? 0) + 1 } };
+            }
+            return u;
+          });
 
           flashUnit(target.id);
           if (calc.isCrit || usedPortal || spell.aoe !== 'single' || spell.wavePush || timingOutcome?.zone === 'yellow' || timingOutcome?.zone === 'green') {
@@ -2359,6 +2471,44 @@ export default function App() {
             usedPortal ? 'portal' : 'player',
             spell.element
           );
+
+          // Coordinated Perro Bestia extra bite whenever Torin hits with Lanza Colmillos!
+          if (spell.id === 'lanza_colmillos') {
+            const hound = localUnits.find(
+              (u) => u.isSummon && u.archetype === 'beast_hound' && u.ownerId === freshCaster.id && u.alive
+            );
+            const curTarget = localUnits.find((u) => u.id === target.id);
+            if (hound && curTarget && curTarget.alive) {
+              await sleep(160);
+              if (battleTokenRef.current !== token) return;
+              triggerAttackAnim(hound.id);
+              sfx.beastBite();
+              spawnVfx('beast_big_bite', 'earth', hound.pos, curTarget.pos);
+              const biteCalc = computeDamage({
+                baseDamage: 38,
+                attacker: hound,
+                defender: curTarget,
+                element: 'earth',
+                distance: 1,
+              });
+              const bShieldAbs = Math.min(curTarget.shield, biteCalc.amount);
+              const bNextHp = Math.max(0, curTarget.hp - (biteCalc.amount - bShieldAbs));
+              localUnits = localUnits.map((u) =>
+                u.id === curTarget.id
+                  ? { ...u, hp: bNextHp, shield: curTarget.shield - bShieldAbs, alive: bNextHp > 0 }
+                  : u
+              );
+              setUnits(localUnits);
+              flashUnit(curTarget.id);
+              triggerShake();
+              spawnPopup(curTarget.pos, `MORDISCO -${biteCalc.amount}!`, 'crit');
+              addLog(
+                `¡El Perro Bestia se lanza con Torin y muerde a ${curTarget.name} (-${biteCalc.amount} extra)!`,
+                'player',
+                'earth'
+              );
+            }
+          }
 
           // Push / Pull physics (with collision & destructible Spartan Wall bonus damage!)
           const movedTarget = localUnits.find((u) => u.id === target.id);
@@ -2524,7 +2674,8 @@ export default function App() {
                   localWalls = [...localWalls, newWall];
                   wallsChanged = true;
                   sfx.earth();
-                  spawnVfx('quake', 'earth', behindPos, behindPos);
+                  spawnVfx('spartan_wall_slam', 'earth', behindPos, behindPos);
+                  triggerShake();
                   spawnPopup(behindPos, '¡MURO!', 'shield');
                   addLog(`¡Se alza un Muro Espartano detrás de ${movedTarget.name}!`, 'player', 'earth');
                 }
@@ -2626,7 +2777,7 @@ export default function App() {
 
       setPhase('player_turn');
     },
-    [addLog, applyVictoryRewards, checkBattleOutcome, dungeon, flashUnit, spawnPopup, spawnVfx, stage.obstacles, stageIdx, triggerAttackAnim, triggerShake]
+    [addLog, applyVictoryRewards, checkBattleOutcome, dungeon, flashUnit, spawnPopup, spawnVfx, stage.obstacles, stageIdx, triggerAttackAnim, triggerHeavyShake, triggerShake]
   );
 
   const lockTimingShot = useCallback(() => {
@@ -2641,6 +2792,9 @@ export default function App() {
     }
 
     sfx.click();
+    if (result.zone === 'yellow') {
+      triggerHeavyShake();
+    }
     setTimingShot({
       ...current,
       locked: true,
@@ -2654,7 +2808,7 @@ export default function App() {
       setTimingShot(null);
       handleCastSpell(caster, current.spell, current.targetPos, result);
     }, 420);
-  }, [handleCastSpell]);
+  }, [handleCastSpell, triggerHeavyShake]);
 
   const confirmPendingCast = useCallback(() => {
     if (!pendingCastPos || phase !== 'player_turn' || !activeUnit || activeUnit.team !== 'player' || !selectedSpell) {
@@ -2776,7 +2930,8 @@ export default function App() {
         const beastBlocked =
           (sp.summonBeastAction && isFused) ||
           ((sp.buffBeastAction || sp.fuseBeastAction) && (!hasBeast || isFused));
-        if (cd > 0 || activeUnit.pa < sp.paCost || beastBlocked) return;
+        const castLimitHit = Boolean(sp.maxCastsPerTurn && (activeUnit.castsThisTurn ?? 0) >= sp.maxCastsPerTurn);
+        if (cd > 0 || activeUnit.pa < sp.paCost || beastBlocked || castLimitHit) return;
         sfx.selectSpell();
         setSelectedSpellId((prev) => (prev === sp.id ? null : sp.id));
       }
@@ -3220,6 +3375,7 @@ export default function App() {
               popups={popups}
               vfxList={vfxList}
               shaking={shaking}
+              heavyShaking={heavyShaking}
               isPlayerTurn={phase === 'player_turn'}
               timingShot={timingShot}
               timingValueRef={timingValueRef}
@@ -3585,7 +3741,11 @@ export default function App() {
                             (sp.summonBeastAction && isFused) ||
                               ((sp.buffBeastAction || sp.fuseBeastAction) && (!hasAliveBeast || isFused))
                           );
-                          const cantAfford = activeUnit.pa < sp.paCost || cd > 0 || beastBlocked || phase !== 'player_turn';
+                          const castLimitHit = Boolean(
+                            sp.maxCastsPerTurn && (activeUnit.castsThisTurn ?? 0) >= sp.maxCastsPerTurn
+                          );
+                          const cantAfford =
+                            activeUnit.pa < sp.paCost || cd > 0 || beastBlocked || castLimitHit || phase !== 'player_turn';
                           const isSelected = selectedSpellId === sp.id;
                           const isBonusLeap = Boolean(sp.spartanBonusLeap);
                           return (
@@ -3594,22 +3754,30 @@ export default function App() {
                               disabled={cantAfford}
                               onMouseEnter={() => setHoveredSpellId(sp.id)}
                               onMouseLeave={() => setHoveredSpellId(null)}
+                              onPointerDown={() => {
+                                if (!cantAfford) setHoveredSpellId(sp.id);
+                              }}
+                              onPointerUp={() => setHoveredSpellId(null)}
+                              onPointerCancel={() => setHoveredSpellId(null)}
                               onClick={() => {
                                 sfx.selectSpell();
                                 setSelectedSpellId((prev) => (prev === sp.id ? null : sp.id));
                               }}
-                              className={`btn-tactile relative flex flex-col items-center justify-center flex-1 max-w-[122px] min-w-[84px] h-[56px] px-2 rounded-xl border-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
+                              className={`btn-tactile spell-btn-tactical relative flex flex-col items-center justify-center flex-1 max-w-[122px] min-w-[84px] h-[56px] px-2 rounded-xl border-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
                                 isSelected
-                                  ? 'ring-4 ring-[#fde047] -translate-y-0.5'
+                                  ? 'ring-4 ring-[#fde047] -translate-y-1 scale-[1.04]'
                                   : isBonusLeap
                                     ? 'ring-2 ring-[#f59e0b] shadow-[0_3px_0_#92400e]'
                                     : 'shadow-[0_3px_0_#3c2b1f]'
                               }`}
-                              style={{
-                                backgroundColor: isSelected ? el.color : isBonusLeap ? '#fef3c7' : el.soft,
-                                borderColor: isBonusLeap ? '#b45309' : '#3c2b1f',
-                                color: isSelected ? '#ffffff' : '#261a12',
-                              }}
+                              style={
+                                {
+                                  backgroundColor: isSelected ? el.color : isBonusLeap ? '#fef3c7' : el.soft,
+                                  borderColor: isBonusLeap ? '#b45309' : '#3c2b1f',
+                                  color: isSelected ? '#ffffff' : '#261a12',
+                                  '--spell-glow': el.glow,
+                                } as React.CSSProperties
+                              }
                             >
                               {/* Hotkey + PA cost */}
                               <div className="absolute top-1 left-1.5 text-[10px] font-extrabold opacity-70 tabular-nums">
@@ -3621,7 +3789,7 @@ export default function App() {
                               >
                                 {cd > 0 ? `E${cd}` : isBonusLeap ? 'GRATIS' : `${sp.paCost}PA`}
                               </div>
-                              <SpellGlyph spellId={sp.id} element={sp.element} className="w-5 h-5 mt-1" />
+                              <SpellGlyph spellId={sp.id} element={sp.element} className="spell-btn-glyph w-5 h-5 mt-1" />
                               <span className="text-[10.5px] font-bold truncate max-w-[96px] leading-tight mt-0.5">
                                 {sp.id === 'salto_falange'
                                   ? 'Salto*'

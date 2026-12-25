@@ -1,11 +1,11 @@
 import { ElementType } from './types';
 
 export const GAME_ASSETS = {
-  roguePortrait: '/src/assets/images/hero_rogue_portrait_1797999591119.jpg',
+  roguePortrait: '/assets/aistudio/IMG-20261224-WA0008_24d3d0cd.jpg',
   magePortrait: '/src/assets/images/hero_portal_hood_portrait_1797999281995.jpg',
   archerPortrait: '/src/assets/images/hero_archer_portrait_1797993396309.jpg',
-  gunslingerPortrait: '/src/assets/images/hero_gunslinger_portrait_1798036210222.jpg',
-  fireDragonPortrait: '/src/assets/images/dragon_fire_boss_1797993394219.jpg',
+  gunslingerPortrait: '/src/assets/images/colt_skeleton_red_1798153116046.jpg',
+  fireDragonPortrait: '/assets/aistudio/IMG-20261224-WA0007_948f8a3f.jpg',
   stormDragonPortrait: '/src/assets/images/dragon_storm_boss_1797993397723.jpg',
   arenaBackdrop: '/src/assets/images/arena_sky_backdrop_1797993396669.jpg',
   tymabotPortrait: '/src/assets/images/summon_tymabot_portrait_1798000551949.jpg',

@@ -642,7 +642,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               className={isLocked ? 'cursor-not-allowed' : 'cursor-pointer'}
               opacity={isLocked ? 0.86 : 1}
             >
-              <ellipse cx="0" cy="4" rx={enc.isBoss ? 36 : 25} ry={enc.isBoss ? 15 : 10} fill="rgba(18,12,8,0.45)" />
+              <ellipse cx="0" cy="4" rx={enc.isBoss ? 44 : 25} ry={enc.isBoss ? 18 : 10} fill="rgba(18,12,8,0.48)" />
               <g transform={`scale(${isHov ? 1.14 : enc.isBoss ? 1.08 : 1.02})`} style={{ transition: 'transform 160ms ease' }}>
                 <DragonSprite
                   variant={enc.variant}
@@ -653,7 +653,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               </g>
 
               {/* Floating compact encounter / Mazmorra badge */}
-              <g transform={`translate(0, ${enc.isBoss ? -104 : -78})`} pointerEvents="none">
+              <g transform={`translate(0, ${enc.isBoss ? -126 : -78})`} pointerEvents="none">
                 <rect
                   x={enc.isDungeon ? -118 : isHov ? -88 : -76}
                   y="-18"

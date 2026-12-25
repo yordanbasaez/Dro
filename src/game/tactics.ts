@@ -411,7 +411,9 @@ export function computeSpellTargetTiles(
 
       if (spell.targetMode === 'enemy') {
         if (occ && occ.team !== caster.team) {
-          valid.push(p);
+          if (!spell.maxCastsPerTarget || (caster.hitsByTarget?.[occ.id] ?? 0) < spell.maxCastsPerTarget) {
+            valid.push(p);
+          }
         } else if (spell.pullDistance && bm) {
           valid.push(p);
         } else if (spell.canUsePortal && pt && portals.length >= 2) {
