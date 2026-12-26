@@ -22,6 +22,7 @@ export type BiomeType = 'ember' | 'tide' | 'amber' | 'storm';
 export type GameScreen = 'title' | 'world' | 'battle';
 
 export type BattlePhase =
+  | 'prep'
   | 'player_turn'
   | 'animating'
   | 'enemy_turn'
@@ -29,13 +30,14 @@ export type BattlePhase =
   | 'victory'
   | 'defeat';
 
-export type StatusType = 'vulnerable' | 'burn' | 'root' | 'frost' | 'fury' | 'pa_loss' | 'griffin_buff' | 'invulnerable';
+export type StatusType = 'vulnerable' | 'burn' | 'root' | 'frost' | 'fury' | 'pa_loss' | 'griffin_buff' | 'invulnerable' | 'pm_burn';
 
 export interface StatusEffect {
   type: StatusType;
   turns: number;
   value: number;
   percentCurrentHp?: number;
+  pendingTurn?: boolean;
 }
 
 export interface GridPos {
@@ -252,6 +254,28 @@ export interface Unit {
   elementalAuras?: ElementType[];
   pmSpentThisTurn?: number;
   pmSpentLastTurn?: number;
+  equipBonusAtk?: number;
+  airborne?: boolean;
+}
+
+export interface PrepFormation {
+  id: number;
+  key: string;
+  label: string;
+  shortLabel: string;
+  anchor: GridPos;
+  heroSpawns: GridPos[];
+  enemySpawns: GridPos[];
+  heroFacing: 'left' | 'right';
+  enemyFacing: 'left' | 'right';
+}
+
+export interface ObstacleLayout {
+  id: string;
+  code: 'A' | 'B' | 'C';
+  label: string;
+  shortLabel: string;
+  obstacles: GridPos[];
 }
 
 export interface StageDefinition {

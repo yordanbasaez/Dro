@@ -1,8 +1,8 @@
 import { GAME_ASSETS } from './assets';
 import { DungeonDefinition, EquipmentSlot, HeroDefinition, HeroEquipment, Relic, Spell } from './types';
 
-export const GRID_COLS = 9;
-export const GRID_ROWS = 7;
+export const GRID_COLS = 12;
+export const GRID_ROWS = 9;
 
 export const HEROES: HeroDefinition[] = [
   {
@@ -505,7 +505,7 @@ export const HEROES: HeroDefinition[] = [
     title: 'Mago de Elementos',
     role: 'Daño Elemental · 6 PA · 4 PM',
     passiveName: 'Maestría Elemental',
-    passiveDesc: 'Cada hechizo elemental genera 1 Aura Elemental arriba de Orin (máx. 4, +20% daño c/u a Convergencia Elemental). Cambiar de elemento da +20% de daño. Bola de Fuego inflige daño fijo extra por cada PM usado en su último turno.',
+    passiveDesc: 'Cada hechizo elemental genera 1 Aura Elemental arriba de Orin (máx. 4, +20% daño c/u a Convergencia Elemental). Cambiar de elemento da +20% de daño. Bola de Fuego siempre aplica Quemadura de PM (24 por PM usado por el enemigo).',
     portrait: GAME_ASSETS.elementalMagePortrait,
     accent: '#8b5cf6',
     baseHp: 195,
@@ -527,10 +527,11 @@ export const HEROES: HeroDefinition[] = [
         aoe: 'cross1',
         baseDamage: 48,
         fixedDamage: 48,
-        bonusPerLastTurnPm: 12,
+        statusChance: 1,
+        applyStatus: { type: 'pm_burn', turns: 2, value: 24 },
         canUsePortal: true,
-        shortTag: 'Cruz · Fijo + PM',
-        description: 'Esfera ardiente que explota en cruz e inflige 48 de daño fijo (sin quemadura). Pasiva: suma +12 de daño fijo por cada PM utilizado al avanzar en su último turno.',
+        shortTag: 'Cruz · Fijo + 24/PM',
+        description: 'Esfera ardiente que explota en cruz e inflige 48 de daño fijo (+ ATQ de tu equipamiento). Siempre aplica Quemadura de PM (2 turnos): quema al inicio y al final del turno del enemigo por 24 de daño por cada PM usado (mín. 24).',
       },
       {
         id: 'lanza_hielo',
@@ -1437,14 +1438,14 @@ export const DUNGEONS: DungeonDefinition[] = [
         name: 'Antesala de Ceniza',
         subtitle: 'Sala 1 de 2',
         obstacles: [
-          { x: 4, y: 2 },
-          { x: 4, y: 4 },
-          { x: 2, y: 3 },
+          { x: 5, y: 2 },
+          { x: 6, y: 6 },
+          { x: 3, y: 4 },
         ],
         playerSpawns: [
-          { x: 1, y: 2 },
           { x: 1, y: 3 },
           { x: 1, y: 4 },
+          { x: 1, y: 5 },
         ],
         enemies: [
           {
@@ -1455,7 +1456,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 155,
             atk: 26,
             pm: 3,
-            pos: { x: 6, y: 2 },
+            pos: { x: 9, y: 2 },
           },
           {
             variant: 'fire_drake',
@@ -1465,7 +1466,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 155,
             atk: 26,
             pm: 3,
-            pos: { x: 7, y: 4 },
+            pos: { x: 10, y: 5 },
           },
         ],
       },
@@ -1473,14 +1474,14 @@ export const DUNGEONS: DungeonDefinition[] = [
         name: 'Trono de Magma',
         subtitle: 'Jefe de Mazmorra',
         obstacles: [
-          { x: 3, y: 1 },
-          { x: 5, y: 5 },
-          { x: 4, y: 3 },
+          { x: 4, y: 1 },
+          { x: 7, y: 7 },
+          { x: 6, y: 4 },
         ],
         playerSpawns: [
-          { x: 1, y: 2 },
           { x: 1, y: 3 },
           { x: 1, y: 4 },
+          { x: 1, y: 5 },
         ],
         enemies: [
           {
@@ -1492,7 +1493,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 340,
             atk: 42,
             pm: 3,
-            pos: { x: 7, y: 3 },
+            pos: { x: 10, y: 4 },
           },
           {
             variant: 'fire_drake',
@@ -1502,7 +1503,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 150,
             atk: 28,
             pm: 3,
-            pos: { x: 6, y: 1 },
+            pos: { x: 9, y: 1 },
           },
         ],
       },
@@ -1524,14 +1525,14 @@ export const DUNGEONS: DungeonDefinition[] = [
         name: 'Atrio de Espuma',
         subtitle: 'Sala 1 de 2',
         obstacles: [
-          { x: 3, y: 2 },
-          { x: 5, y: 2 },
-          { x: 4, y: 5 },
+          { x: 4, y: 2 },
+          { x: 7, y: 2 },
+          { x: 5, y: 6 },
         ],
         playerSpawns: [
-          { x: 1, y: 1 },
-          { x: 1, y: 3 },
-          { x: 1, y: 5 },
+          { x: 1, y: 2 },
+          { x: 1, y: 4 },
+          { x: 1, y: 6 },
         ],
         enemies: [
           {
@@ -1542,7 +1543,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 185,
             atk: 31,
             pm: 3,
-            pos: { x: 6, y: 1 },
+            pos: { x: 9, y: 1 },
           },
           {
             variant: 'water_drake',
@@ -1552,7 +1553,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 185,
             atk: 31,
             pm: 3,
-            pos: { x: 7, y: 4 },
+            pos: { x: 10, y: 5 },
           },
         ],
       },
@@ -1560,14 +1561,14 @@ export const DUNGEONS: DungeonDefinition[] = [
         name: 'Abismo Solar',
         subtitle: 'Jefe de Mazmorra',
         obstacles: [
-          { x: 3, y: 3 },
-          { x: 5, y: 1 },
-          { x: 5, y: 5 },
+          { x: 4, y: 4 },
+          { x: 7, y: 1 },
+          { x: 7, y: 7 },
         ],
         playerSpawns: [
-          { x: 1, y: 2 },
-          { x: 0, y: 3 },
-          { x: 1, y: 4 },
+          { x: 1, y: 3 },
+          { x: 0, y: 4 },
+          { x: 1, y: 5 },
         ],
         enemies: [
           {
@@ -1579,7 +1580,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 400,
             atk: 46,
             pm: 3,
-            pos: { x: 7, y: 3 },
+            pos: { x: 10, y: 4 },
           },
           {
             variant: 'water_drake',
@@ -1589,7 +1590,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 180,
             atk: 32,
             pm: 3,
-            pos: { x: 6, y: 5 },
+            pos: { x: 9, y: 6 },
           },
         ],
       },
@@ -1611,14 +1612,14 @@ export const DUNGEONS: DungeonDefinition[] = [
         name: 'Muralla de Sílex',
         subtitle: 'Sala 1 de 2',
         obstacles: [
-          { x: 4, y: 1 },
-          { x: 4, y: 3 },
-          { x: 4, y: 5 },
+          { x: 5, y: 1 },
+          { x: 5, y: 4 },
+          { x: 5, y: 7 },
         ],
         playerSpawns: [
-          { x: 1, y: 2 },
           { x: 1, y: 3 },
           { x: 1, y: 4 },
+          { x: 1, y: 5 },
         ],
         enemies: [
           {
@@ -1629,7 +1630,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 225,
             atk: 36,
             pm: 5,
-            pos: { x: 6, y: 2 },
+            pos: { x: 9, y: 2 },
           },
           {
             variant: 'earth_drake',
@@ -1639,7 +1640,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 225,
             atk: 36,
             pm: 5,
-            pos: { x: 6, y: 4 },
+            pos: { x: 9, y: 6 },
           },
         ],
       },
@@ -1647,14 +1648,14 @@ export const DUNGEONS: DungeonDefinition[] = [
         name: 'Sagrario del Gólem',
         subtitle: 'Jefe de Mazmorra',
         obstacles: [
-          { x: 3, y: 2 },
-          { x: 3, y: 4 },
-          { x: 6, y: 3 },
+          { x: 4, y: 2 },
+          { x: 4, y: 6 },
+          { x: 8, y: 4 },
         ],
         playerSpawns: [
-          { x: 1, y: 1 },
-          { x: 1, y: 3 },
-          { x: 1, y: 5 },
+          { x: 1, y: 2 },
+          { x: 1, y: 4 },
+          { x: 1, y: 6 },
         ],
         enemies: [
           {
@@ -1666,7 +1667,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 470,
             atk: 52,
             pm: 3,
-            pos: { x: 7, y: 3 },
+            pos: { x: 10, y: 4 },
           },
           {
             variant: 'earth_drake',
@@ -1676,7 +1677,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 210,
             atk: 35,
             pm: 5,
-            pos: { x: 6, y: 1 },
+            pos: { x: 9, y: 1 },
           },
         ],
       },
@@ -1699,13 +1700,13 @@ export const DUNGEONS: DungeonDefinition[] = [
         name: 'Cornisa de Viento',
         subtitle: 'Dragones · Niv. 4',
         obstacles: [
-          { x: 3, y: 2 },
-          { x: 5, y: 4 },
+          { x: 4, y: 2 },
+          { x: 7, y: 6 },
         ],
         playerSpawns: [
-          { x: 1, y: 2 },
-          { x: 0, y: 3 },
-          { x: 1, y: 4 },
+          { x: 1, y: 3 },
+          { x: 0, y: 4 },
+          { x: 1, y: 5 },
         ],
         enemies: [
           {
@@ -1716,7 +1717,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 265,
             atk: 44,
             pm: 2,
-            pos: { x: 6, y: 2 },
+            pos: { x: 9, y: 2 },
           },
           {
             variant: 'air_drake',
@@ -1726,7 +1727,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 255,
             atk: 42,
             pm: 2,
-            pos: { x: 7, y: 4 },
+            pos: { x: 10, y: 6 },
           },
         ],
       },
@@ -1749,14 +1750,14 @@ export const DUNGEONS: DungeonDefinition[] = [
         name: 'Vanguardia de Galerna',
         subtitle: 'Oleada 1 de 3',
         obstacles: [
-          { x: 2, y: 1 },
-          { x: 6, y: 5 },
-          { x: 4, y: 3 },
+          { x: 3, y: 1 },
+          { x: 8, y: 7 },
+          { x: 5, y: 4 },
         ],
         playerSpawns: [
-          { x: 1, y: 2 },
-          { x: 0, y: 3 },
-          { x: 1, y: 4 },
+          { x: 1, y: 3 },
+          { x: 0, y: 4 },
+          { x: 1, y: 5 },
         ],
         enemies: [
           {
@@ -1767,7 +1768,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 215,
             atk: 38,
             pm: 2,
-            pos: { x: 7, y: 1 },
+            pos: { x: 10, y: 1 },
           },
           {
             variant: 'air_drake',
@@ -1777,7 +1778,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 215,
             atk: 38,
             pm: 2,
-            pos: { x: 7, y: 5 },
+            pos: { x: 10, y: 7 },
           },
         ],
       },
@@ -1785,14 +1786,14 @@ export const DUNGEONS: DungeonDefinition[] = [
         name: 'Escolta Elemental',
         subtitle: 'Oleada 2 de 3',
         obstacles: [
-          { x: 3, y: 2 },
-          { x: 3, y: 4 },
-          { x: 5, y: 3 },
+          { x: 4, y: 2 },
+          { x: 4, y: 6 },
+          { x: 7, y: 4 },
         ],
         playerSpawns: [
-          { x: 1, y: 2 },
-          { x: 0, y: 3 },
-          { x: 1, y: 4 },
+          { x: 1, y: 3 },
+          { x: 0, y: 4 },
+          { x: 1, y: 5 },
         ],
         enemies: [
           {
@@ -1803,7 +1804,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 240,
             atk: 42,
             pm: 3,
-            pos: { x: 7, y: 2 },
+            pos: { x: 10, y: 2 },
           },
           {
             variant: 'water_drake',
@@ -1813,7 +1814,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 240,
             atk: 42,
             pm: 3,
-            pos: { x: 7, y: 4 },
+            pos: { x: 10, y: 6 },
           },
         ],
       },
@@ -1821,15 +1822,15 @@ export const DUNGEONS: DungeonDefinition[] = [
         name: 'Trono del Archidragón',
         subtitle: 'Oleada 3 de 3 · Jefe',
         obstacles: [
-          { x: 3, y: 1 },
-          { x: 3, y: 5 },
-          { x: 5, y: 2 },
-          { x: 5, y: 4 },
+          { x: 4, y: 1 },
+          { x: 4, y: 7 },
+          { x: 7, y: 2 },
+          { x: 7, y: 6 },
         ],
         playerSpawns: [
-          { x: 1, y: 2 },
           { x: 1, y: 3 },
           { x: 1, y: 4 },
+          { x: 1, y: 5 },
         ],
         enemies: [
           {
@@ -1841,7 +1842,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 760,
             atk: 68,
             pm: 3,
-            pos: { x: 7, y: 3 },
+            pos: { x: 10, y: 4 },
           },
           {
             variant: 'fire_drake',
@@ -1851,7 +1852,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 220,
             atk: 38,
             pm: 3,
-            pos: { x: 6, y: 0 },
+            pos: { x: 9, y: 0 },
           },
           {
             variant: 'water_drake',
@@ -1861,7 +1862,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 220,
             atk: 38,
             pm: 3,
-            pos: { x: 6, y: 6 },
+            pos: { x: 9, y: 8 },
           },
         ],
       },
@@ -1884,14 +1885,14 @@ export const DUNGEONS: DungeonDefinition[] = [
         name: 'Cascada de Zafiro',
         subtitle: '2 Grifos Azules + 1 Aleatorio',
         obstacles: [
-          { x: 3, y: 2 },
-          { x: 5, y: 4 },
-          { x: 4, y: 1 },
+          { x: 5, y: 2 },
+          { x: 7, y: 5 },
+          { x: 6, y: 1 },
         ],
         playerSpawns: [
-          { x: 1, y: 2 },
           { x: 1, y: 3 },
           { x: 1, y: 4 },
+          { x: 1, y: 5 },
         ],
         enemies: [
           {
@@ -1902,7 +1903,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 215,
             atk: 38,
             pm: 5,
-            pos: { x: 6, y: 2 },
+            pos: { x: 9, y: 2 },
           },
           {
             variant: 'griffin_blue',
@@ -1912,7 +1913,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 215,
             atk: 38,
             pm: 5,
-            pos: { x: 7, y: 4 },
+            pos: { x: 10, y: 5 },
           },
         ],
       },
@@ -1934,14 +1935,14 @@ export const DUNGEONS: DungeonDefinition[] = [
         name: 'Risco Carmesí',
         subtitle: '2 Grifos Rojos + 1 Aleatorio',
         obstacles: [
-          { x: 4, y: 2 },
-          { x: 4, y: 4 },
-          { x: 6, y: 3 },
+          { x: 5, y: 2 },
+          { x: 5, y: 6 },
+          { x: 8, y: 4 },
         ],
         playerSpawns: [
-          { x: 1, y: 2 },
           { x: 1, y: 3 },
           { x: 1, y: 4 },
+          { x: 1, y: 5 },
         ],
         enemies: [
           {
@@ -1952,7 +1953,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 225,
             atk: 42,
             pm: 5,
-            pos: { x: 6, y: 1 },
+            pos: { x: 9, y: 2 },
           },
           {
             variant: 'griffin_red',
@@ -1962,7 +1963,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 225,
             atk: 42,
             pm: 5,
-            pos: { x: 7, y: 5 },
+            pos: { x: 10, y: 6 },
           },
         ],
       },
@@ -1984,14 +1985,14 @@ export const DUNGEONS: DungeonDefinition[] = [
         name: 'Claro Esmeralda',
         subtitle: '2 Grifos Verdes + 1 Aleatorio',
         obstacles: [
-          { x: 3, y: 3 },
-          { x: 5, y: 2 },
-          { x: 5, y: 4 },
+          { x: 4, y: 4 },
+          { x: 7, y: 2 },
+          { x: 7, y: 6 },
         ],
         playerSpawns: [
-          { x: 1, y: 1 },
-          { x: 1, y: 3 },
-          { x: 1, y: 5 },
+          { x: 1, y: 2 },
+          { x: 1, y: 4 },
+          { x: 1, y: 6 },
         ],
         enemies: [
           {
@@ -2002,7 +2003,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 245,
             atk: 44,
             pm: 3,
-            pos: { x: 6, y: 1 },
+            pos: { x: 9, y: 2 },
           },
           {
             variant: 'griffin_green',
@@ -2012,7 +2013,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 245,
             atk: 44,
             pm: 3,
-            pos: { x: 7, y: 5 },
+            pos: { x: 10, y: 6 },
           },
         ],
       },
@@ -2034,14 +2035,14 @@ export const DUNGEONS: DungeonDefinition[] = [
         name: 'Puente del Viento',
         subtitle: '2 Grifos Morados + 1 Aleatorio',
         obstacles: [
-          { x: 3, y: 1 },
-          { x: 5, y: 3 },
-          { x: 3, y: 5 },
+          { x: 4, y: 2 },
+          { x: 7, y: 4 },
+          { x: 4, y: 6 },
         ],
         playerSpawns: [
-          { x: 1, y: 2 },
           { x: 1, y: 3 },
           { x: 1, y: 4 },
+          { x: 1, y: 5 },
         ],
         enemies: [
           {
@@ -2052,7 +2053,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 235,
             atk: 46,
             pm: 5,
-            pos: { x: 7, y: 2 },
+            pos: { x: 9, y: 2 },
           },
           {
             variant: 'griffin_sky',
@@ -2062,7 +2063,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 235,
             atk: 46,
             pm: 5,
-            pos: { x: 7, y: 4 },
+            pos: { x: 9, y: 6 },
           },
         ],
       },
@@ -2085,13 +2086,13 @@ export const DUNGEONS: DungeonDefinition[] = [
         name: 'Atrio de Zafiro y Rubí',
         subtitle: 'Oleada 1 de 3',
         obstacles: [
-          { x: 4, y: 2 },
-          { x: 4, y: 4 },
+          { x: 5, y: 2 },
+          { x: 5, y: 6 },
         ],
         playerSpawns: [
-          { x: 1, y: 2 },
           { x: 1, y: 3 },
           { x: 1, y: 4 },
+          { x: 1, y: 5 },
         ],
         enemies: [
           {
@@ -2102,7 +2103,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 240,
             atk: 42,
             pm: 5,
-            pos: { x: 7, y: 2 },
+            pos: { x: 10, y: 2 },
           },
           {
             variant: 'griffin_red',
@@ -2112,7 +2113,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 240,
             atk: 44,
             pm: 5,
-            pos: { x: 7, y: 4 },
+            pos: { x: 10, y: 6 },
           },
         ],
       },
@@ -2120,14 +2121,14 @@ export const DUNGEONS: DungeonDefinition[] = [
         name: 'Galería de Esmeralda y Cielo',
         subtitle: 'Oleada 2 de 3',
         obstacles: [
-          { x: 3, y: 3 },
-          { x: 5, y: 1 },
-          { x: 5, y: 5 },
+          { x: 4, y: 4 },
+          { x: 7, y: 1 },
+          { x: 7, y: 7 },
         ],
         playerSpawns: [
-          { x: 1, y: 2 },
           { x: 1, y: 3 },
           { x: 1, y: 4 },
+          { x: 1, y: 5 },
         ],
         enemies: [
           {
@@ -2138,7 +2139,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 265,
             atk: 46,
             pm: 3,
-            pos: { x: 6, y: 1 },
+            pos: { x: 9, y: 1 },
           },
           {
             variant: 'griffin_sky',
@@ -2148,7 +2149,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 255,
             atk: 48,
             pm: 5,
-            pos: { x: 6, y: 5 },
+            pos: { x: 9, y: 7 },
           },
         ],
       },
@@ -2156,13 +2157,13 @@ export const DUNGEONS: DungeonDefinition[] = [
         name: 'Trono del Sol Dorado',
         subtitle: 'Jefe · Grifo Dorado',
         obstacles: [
-          { x: 4, y: 1 },
-          { x: 4, y: 5 },
+          { x: 5, y: 1 },
+          { x: 5, y: 7 },
         ],
         playerSpawns: [
-          { x: 1, y: 2 },
           { x: 1, y: 3 },
           { x: 1, y: 4 },
+          { x: 1, y: 5 },
         ],
         enemies: [
           {
@@ -2174,7 +2175,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 820,
             atk: 72,
             pm: 5,
-            pos: { x: 7, y: 3 },
+            pos: { x: 10, y: 4 },
           },
           {
             variant: 'griffin_sky',
@@ -2184,7 +2185,7 @@ export const DUNGEONS: DungeonDefinition[] = [
             hp: 230,
             atk: 44,
             pm: 5,
-            pos: { x: 6, y: 1 },
+            pos: { x: 9, y: 1 },
           },
         ],
       },

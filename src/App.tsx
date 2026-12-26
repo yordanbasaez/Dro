@@ -27,12 +27,15 @@ import { setSoundMuted, sfx } from './game/sound';
 import { loadProgression, saveProgression, xpForNextLevel } from './game/storage';
 import {
   bombAt,
+  buildMapObstacleOptions,
+  buildMapPrepFormations,
   chooseDragonAction,
   computeBombGlyphs,
   computeDamage,
   computeReachableTiles,
   computeSpellTargetTiles,
   evaluateTimingShot,
+  findNearestFreeTile,
   getActivePortals,
   getAoeTiles,
   getWavePushTiles,
@@ -42,6 +45,7 @@ import {
   neighbors4,
   portalAt,
   posKey,
+  PREP_FORMATIONS,
   resolveBombPushPull,
   resolvePortalTarget,
   resolvePushPull,
@@ -58,7 +62,9 @@ import {
   FloatingPopup,
   GameScreen,
   GridPos,
+  ObstacleLayout,
   Portal,
+  PrepFormation,
   ProgressionState,
   SpartanWall,
   Spell,
@@ -117,6 +123,7 @@ function buildHeroUnits(progression: ProgressionState, spawns: GridPos[]): Unit[
       pm: maxPm,
       maxPm,
       atk,
+      equipBonusAtk: eqBonus.bonusAtk,
       pushDmg: eqBonus.bonusPushDmg,
       level: p.level,
       portrait: def.portrait,
@@ -144,10 +151,10 @@ const NORMAL_GRIFFIN_POOL: Array<{
 ];
 
 const EXTRA_GRIFFIN_SPAWNS: Record<string, GridPos> = {
-  nido_grifo_azul: { x: 7, y: 1 },
-  nido_grifo_rojo: { x: 7, y: 3 },
-  nido_grifo_verde: { x: 7, y: 3 },
-  nido_grifo_celeste: { x: 8, y: 3 },
+  nido_grifo_azul: { x: 9, y: 4 },
+  nido_grifo_rojo: { x: 10, y: 4 },
+  nido_grifo_verde: { x: 10, y: 4 },
+  nido_grifo_celeste: { x: 10, y: 4 },
 };
 
 function buildEnemyUnits(dungeon: DungeonDefinition, stageIdx: number): Unit[] {
@@ -182,7 +189,7 @@ function buildEnemyUnits(dungeon: DungeonDefinition, stageIdx: number): Unit[] {
     const primaryVariant = stage.enemies[0].variant;
     const candidates = NORMAL_GRIFFIN_POOL.filter((g) => g.variant !== primaryVariant);
     const chosen = candidates[Math.floor(Math.random() * candidates.length)];
-    const extraPos = EXTRA_GRIFFIN_SPAWNS[dungeon.id] ?? { x: 7, y: 3 };
+    const extraPos = EXTRA_GRIFFIN_SPAWNS[dungeon.id] ?? { x: 10, y: 4 };
     if (chosen) {
       baseEnemies.push({
         id: `enemy_${stageIdx}_2_${chosen.variant}`,
@@ -274,6 +281,16 @@ export default function App() {
   const [combatLog, setCombatLog] = useState<CombatLogEntry[]>([]);
   const [showLog, setShowLog] = useState<boolean>(false);
   const [rewardSummary, setRewardSummary] = useState<RewardSummary | null>(null);
+  const [selectedPrepId, setSelectedPrepId] = useState<number>(1);
+  const [mapPrepFormations, setMapPrepFormations] = useState<PrepFormation[]>(PREP_FORMATIONS);
+  const [mapObstacleOptions, setMapObstacleOptions] = useState<ObstacleLayout[]>([]);
+  const [activeObstacleLayout, setActiveObstacleLayout] = useState<ObstacleLayout>({
+    id: 'pilares',
+    code: 'A',
+    label: 'A · Pilares',
+    shortLabel: 'Pilares',
+    obstacles: [],
+  });
 
   // Open-world Mundo 1 state (defeated dragons respawn 40s after combat ends)
   const [worldZoneId, setWorldZoneId] = useState<WorldZoneId>('map_west');
@@ -331,6 +348,11 @@ export default function App() {
   const activeWorldEncounterRef = useRef<WorldEncounter | null>(activeWorldEncounter);
   const progressionRef = useRef<ProgressionState>(progression);
   const stageIdxRef = useRef<number>(stageIdx);
+  const prevObstacleIdsRef = useRef<string[] | null>(null);
+  const prevFormationKeysRef = useRef<string[] | null>(null);
+  const mapPrepFormationsRef = useRef<PrepFormation[]>(PREP_FORMATIONS);
+  const mapObstacleOptionsRef = useRef<ObstacleLayout[]>([]);
+  const activeObstaclesRef = useRef<GridPos[]>([]);
 
   useEffect(() => { unitsRef.current = units; }, [units]);
   useEffect(() => { portalsRef.current = portals; }, [portals]);
@@ -343,6 +365,8 @@ export default function App() {
   useEffect(() => { timingShotRef.current = timingShot; }, [timingShot]);
   useEffect(() => { activeWorldEncounterRef.current = activeWorldEncounter; }, [activeWorldEncounter]);
   useEffect(() => { stageIdxRef.current = stageIdx; }, [stageIdx]);
+  useEffect(() => { mapPrepFormationsRef.current = mapPrepFormations; }, [mapPrepFormations]);
+  useEffect(() => { mapObstacleOptionsRef.current = mapObstacleOptions; }, [mapObstacleOptions]);
 
   useEffect(() => {
     progressionRef.current = progression;
@@ -352,7 +376,14 @@ export default function App() {
 
   const dungeon = getDungeonById(activeDungeonId);
   const stage = dungeon.stages[stageIdx] ?? dungeon.stages[0];
-  const obstacles = stage.obstacles;
+  const obstacleOptions = mapObstacleOptions;
+  const obstacles = useMemo(
+    () => (activeObstacleLayout.obstacles.length > 0 ? activeObstacleLayout.obstacles : stage.obstacles),
+    [activeObstacleLayout.obstacles, stage.obstacles]
+  );
+  useEffect(() => {
+    activeObstaclesRef.current = obstacles;
+  }, [obstacles]);
   const combinedObstacles = useMemo(
     () => [...obstacles, ...spartanWalls.map((w) => w.pos)],
     [obstacles, spartanWalls]
@@ -623,11 +654,95 @@ export default function App() {
     []
   );
 
+  const applyFormationPositions = useCallback(
+    (sourceUnits: Unit[], formationId: number, obs: GridPos[], formationsList?: PrepFormation[]): Unit[] => {
+      const list = formationsList && formationsList.length > 0 ? formationsList : mapPrepFormationsRef.current;
+      const form = list.find((f) => f.id === formationId) ?? list[0] ?? PREP_FORMATIONS[0];
+      const occupied = new Set<string>();
+      const heroes = sourceUnits.filter((u) => u.team === 'player' && !u.isSummon);
+      const enemies = sourceUnits.filter((u) => u.team === 'enemy');
+      const posMap = new Map<string, { pos: GridPos; facing: 'left' | 'right' }>();
+
+      heroes.forEach((h, idx) => {
+        const desired = form.heroSpawns[idx] ?? form.anchor;
+        const pos = findNearestFreeTile(desired, obs, occupied);
+        occupied.add(posKey(pos));
+        posMap.set(h.id, { pos, facing: form.heroFacing });
+      });
+
+      enemies.forEach((en, idx) => {
+        const desired = form.enemySpawns[idx] ?? form.enemySpawns[form.enemySpawns.length - 1];
+        const pos = findNearestFreeTile(desired, obs, occupied);
+        occupied.add(posKey(pos));
+        posMap.set(en.id, { pos, facing: form.enemyFacing });
+      });
+
+      return sourceUnits.map((u) => {
+        const next = posMap.get(u.id);
+        return next ? { ...u, pos: next.pos, facing: next.facing } : u;
+      });
+    },
+    []
+  );
+
+  const handleSelectPrepFormation = useCallback(
+    (formationId: number) => {
+      if (phaseRef.current !== 'prep') return;
+      const form = mapPrepFormationsRef.current.find((f) => f.id === formationId);
+      if (!form) return;
+      sfx.step();
+      setSelectedPrepId(formationId);
+      setUnits((prev) => applyFormationPositions(prev, formationId, activeObstaclesRef.current));
+    },
+    [applyFormationPositions]
+  );
+
+  const handleSelectObstacleOption = useCallback(
+    (code: 'A' | 'B' | 'C') => {
+      if (phaseRef.current !== 'prep') return;
+      const nextLayout = mapObstacleOptionsRef.current.find((l) => l.code === code);
+      if (!nextLayout) return;
+      activeObstaclesRef.current = nextLayout.obstacles;
+      setActiveObstacleLayout(nextLayout);
+      setUnits((prev) => applyFormationPositions(prev, selectedPrepId, nextLayout.obstacles));
+      sfx.click();
+      addLog(`Muros cambiados: ${nextLayout.label}.`, 'neutral');
+    },
+    [addLog, applyFormationPositions, selectedPrepId]
+  );
+
+  const startBattleFromPrep = useCallback(() => {
+    if (phaseRef.current !== 'prep') return;
+    sfx.selectSpell();
+    setPhase('player_turn');
+    addLog('¡Formación confirmada! Comienza el combate.', 'neutral');
+  }, [addLog]);
+
   const setupBattleStage = useCallback(
     (dungeonId: string, newStageIdx: number, carryHeroes?: Unit[]) => {
       battleTokenRef.current += 1;
       const d = getDungeonById(dungeonId);
       const st = d.stages[newStageIdx];
+
+      // Each map gets 3 wall options (A/B/C) repeating exactly 1 from the previous map,
+      // and 4 formation options (1/2/3/4) repeating exactly 1 from the previous map.
+      const nextWallOptions = buildMapObstacleOptions(prevObstacleIdsRef.current);
+      prevObstacleIdsRef.current = nextWallOptions.map((o) => o.id);
+      mapObstacleOptionsRef.current = nextWallOptions;
+      setMapObstacleOptions(nextWallOptions);
+
+      const initialLayout = nextWallOptions[0];
+      activeObstaclesRef.current = initialLayout.obstacles;
+      setActiveObstacleLayout(initialLayout);
+
+      const nextFormations = buildMapPrepFormations(prevFormationKeysRef.current);
+      prevFormationKeysRef.current = nextFormations.map((f) => f.key);
+      mapPrepFormationsRef.current = nextFormations;
+      setMapPrepFormations(nextFormations);
+
+      const defaultPrepId = nextFormations[0].id;
+      setSelectedPrepId(defaultPrepId);
+
       const heroes = carryHeroes
         ? carryHeroes
             .filter((h) => !h.isSummon)
@@ -652,7 +767,7 @@ export default function App() {
         : buildHeroUnits(progression, st.playerSpawns);
 
       const enemies = buildEnemyUnits(d, newStageIdx);
-      const allUnits = [...heroes, ...enemies];
+      const positionedUnits = applyFormationPositions([...heroes, ...enemies], defaultPrepId, initialLayout.obstacles, nextFormations);
       const order: string[] = [];
       // Interleave heroes & enemies for snappy Waven-like pacing
       const maxLen = Math.max(heroes.length, enemies.length);
@@ -663,7 +778,7 @@ export default function App() {
 
       setActiveDungeonId(dungeonId);
       setStageIdx(newStageIdx);
-      setUnits(allUnits);
+      setUnits(positionedUnits);
       setTurnOrder(order);
       setTurnCursor(0);
       setRound(1);
@@ -679,15 +794,15 @@ export default function App() {
       setCombatLog([
         {
           id: nextId('log'),
-          text: `${d.name} — ${st.name}. ¡Comienza la batalla!`,
+          text: `${d.name} — ${st.name}. Elige espacio (1–4) y muros (A/B/C) · Activo: ${initialLayout.label}.`,
           tone: 'neutral',
         },
       ]);
       setRewardSummary(null);
-      setPhase('player_turn');
+      setPhase('prep');
       setScreen('battle');
     },
-    [progression]
+    [applyFormationPositions, progression]
   );
 
   // Reachable movement tiles & valid spell target tiles
@@ -729,7 +844,7 @@ export default function App() {
       }
 
       const dragon = localUnits[dragonIdx];
-      const aiObstacles = [...stage.obstacles, ...spartanWallsRef.current.map((w) => w.pos)];
+      const aiObstacles = [...activeObstaclesRef.current, ...spartanWallsRef.current.map((w) => w.pos)];
 
       // Custom tactical AI for the 4 normal Griffin colors
       const isNormalGriffin =
@@ -741,7 +856,7 @@ export default function App() {
       if (isNormalGriffin) {
         const variant = dragon.dragonVariant!;
         const activeOwnerAtk = localUnits.find((u) => u.archetype === 'rogue' && u.alive)?.atk ?? 10;
-        const glyphs = computeBombGlyphs(bombsRef.current, stage.obstacles, activeOwnerAtk);
+        const glyphs = computeBombGlyphs(bombsRef.current, activeObstaclesRef.current, activeOwnerAtk);
 
         const moveAlongPath = async (movePath: GridPos[]): Promise<boolean> => {
           if (movePath.length <= 1) return true;
@@ -754,6 +869,7 @@ export default function App() {
                 ? {
                     ...u,
                     pos: { ...nextStep },
+                    pmSpentThisTurn: (u.pmSpentThisTurn ?? 0) + 1,
                     facing: nextStep.x > prevX ? 'right' : nextStep.x < prevX ? 'left' : u.facing,
                   }
                 : u
@@ -1287,11 +1403,128 @@ export default function App() {
         return;
       }
 
+      // Golden Griffin boss dive-bomb attack when airborne!
+      if (dragon.dragonVariant === 'griffin_gold_boss' && dragon.airborne) {
+        const livingPlayers = localUnits.filter((u) => u.alive && u.team === 'player');
+        if (livingPlayers.length > 0) {
+          livingPlayers.sort((a, b) => {
+            if (Boolean(a.isSummon) !== Boolean(b.isSummon)) return a.isSummon ? 1 : -1;
+            const dDiff = manhattan(dragon.pos, a.pos) - manhattan(dragon.pos, b.pos);
+            if (dDiff !== 0) return dDiff;
+            return a.hp / a.maxHp - b.hp / b.maxHp;
+          });
+          const target = livingPlayers[0];
+          const oldPos = { ...dragon.pos };
+          const bombKeys = new Set(bombsRef.current.map((b) => posKey(b.pos)));
+          const obsKeys = new Set(aiObstacles.map((p) => posKey(p)));
+
+          const adjCandidates = neighbors4(target.pos).filter(
+            (p) =>
+              inBounds(p) &&
+              !obsKeys.has(posKey(p)) &&
+              !bombKeys.has(posKey(p)) &&
+              (!unitAt(p, localUnits) || posKey(p) === posKey(oldPos))
+          );
+
+          let landPos: GridPos = oldPos;
+          if (adjCandidates.length > 0) {
+            adjCandidates.sort((a, b) => manhattan(oldPos, a) - manhattan(oldPos, b));
+            landPos = adjCandidates[0];
+          } else {
+            const fallbackCandidates: GridPos[] = [];
+            for (let dx = -2; dx <= 2; dx++) {
+              for (let dy = -2; dy <= 2; dy++) {
+                if (dx === 0 && dy === 0) continue;
+                const cand = { x: target.pos.x + dx, y: target.pos.y + dy };
+                if (
+                  inBounds(cand) &&
+                  !obsKeys.has(posKey(cand)) &&
+                  !bombKeys.has(posKey(cand)) &&
+                  (!unitAt(cand, localUnits) || posKey(cand) === posKey(oldPos))
+                ) {
+                  fallbackCandidates.push(cand);
+                }
+              }
+            }
+            if (fallbackCandidates.length > 0) {
+              fallbackCandidates.sort((a, b) => {
+                const td = manhattan(target.pos, a) - manhattan(target.pos, b);
+                if (td !== 0) return td;
+                return manhattan(oldPos, a) - manhattan(oldPos, b);
+              });
+              landPos = fallbackCandidates[0];
+            }
+          }
+
+          const facing = target.pos.x >= landPos.x ? 'right' : 'left';
+          sfx.dragonRoar();
+          spawnVfx('griffin_feather_leap', 'air', oldPos, landPos);
+          await sleep(220);
+          if (battleTokenRef.current !== token) return;
+
+          localUnits = localUnits.map((u) =>
+            u.id === dragonId ? { ...u, pos: { ...landPos }, airborne: false, facing } : u
+          );
+          setUnits(localUnits);
+          triggerAttackAnim(dragonId);
+          triggerHeavyShake();
+          spawnVfx('explosion', 'fire', target.pos, target.pos);
+          await sleep(240);
+          if (battleTokenRef.current !== token) return;
+
+          const diveDragon = localUnits.find((u) => u.id === dragonId);
+          if (diveDragon) {
+            const dmgCalc = computeDamage({
+              baseDamage: 28,
+              attacker: diveDragon,
+              defender: target,
+              element: diveDragon.element,
+              distance: Math.max(1, manhattan(landPos, target.pos)),
+            });
+            const doubleDmg = Math.max(1, dmgCalc.amount * 2);
+            const shieldAbsorb = Math.min(target.shield, doubleDmg);
+            const hpDamage = doubleDmg - shieldAbsorb;
+            const nextHp = Math.max(0, target.hp - hpDamage);
+            const nextShield = target.shield - shieldAbsorb;
+
+            localUnits = localUnits.map((u) =>
+              u.id === target.id ? { ...u, hp: nextHp, shield: nextShield, alive: nextHp > 0 } : u
+            );
+            setUnits(localUnits);
+            flashUnit(target.id);
+            triggerHeavyShake();
+            spawnPopup(target.pos, `PICADA ×2 -${doubleDmg}!`, 'crit');
+            addLog(
+              `¡${diveDragon.name} cae en picada desde el cielo sobre ${target.name} con daño doble (-${doubleDmg}${shieldAbsorb > 0 ? `, ${shieldAbsorb} escudo` : ''})!`,
+              'enemy',
+              diveDragon.element
+            );
+          }
+
+          await sleep(460);
+          if (battleTokenRef.current !== token) return;
+
+          const outcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+          if (outcome === 'defeat') {
+            sfx.defeat();
+            setPhase('defeat');
+            return;
+          }
+        } else {
+          localUnits = localUnits.map((u) => (u.id === dragonId ? { ...u, airborne: false } : u));
+          setUnits(localUnits);
+        }
+
+        if (battleTokenRef.current !== token) return;
+        advanceTurnRef.current();
+        return;
+      }
+
       const action = chooseDragonAction(dragon, localUnits, aiObstacles, portalsRef.current, bombsRef.current);
 
       // Step-by-step dragon movement (triggers Tymador straight & diagonal bomb glyphs!)
       const activeOwnerAtk = localUnits.find((u) => u.archetype === 'rogue' && u.alive)?.atk ?? 10;
-      const glyphs = computeBombGlyphs(bombsRef.current, stage.obstacles, activeOwnerAtk);
+      const glyphs = computeBombGlyphs(bombsRef.current, activeObstaclesRef.current, activeOwnerAtk);
       if (action.movePath.length > 1) {
         for (let i = 1; i < action.movePath.length; i++) {
           if (battleTokenRef.current !== token) return;
@@ -1302,6 +1535,7 @@ export default function App() {
               ? {
                   ...u,
                   pos: { ...nextStep },
+                  pmSpentThisTurn: (u.pmSpentThisTurn ?? 0) + 1,
                   facing: nextStep.x > prevX ? 'right' : nextStep.x < prevX ? 'left' : u.facing,
                 }
               : u
@@ -1493,7 +1727,7 @@ export default function App() {
       if (battleTokenRef.current !== token) return;
       advanceTurnRef.current();
     },
-    [addLog, applyVictoryRewards, checkBattleOutcome, dungeon, flashUnit, spawnPopup, spawnVfx, stage.obstacles, stageIdx, triggerAttackAnim, triggerHopAnim, triggerShake]
+    [addLog, applyVictoryRewards, checkBattleOutcome, dungeon, flashUnit, spawnPopup, spawnVfx, stageIdx, triggerAttackAnim, triggerHeavyShake, triggerHopAnim, triggerShake]
   );
 
   const advanceTurn = useCallback(() => {
@@ -1502,14 +1736,58 @@ export default function App() {
     let localUnits = unitsRef.current;
     if (order.length === 0) return;
 
-    // Clear temporary end-of-turn Spartan bonus leap when the previous unit passes its turn
+    // Clear temporary end-of-turn Spartan bonus leap & trigger end-of-turn burns on enemy units
     const prevUnitId = order[turnCursorRef.current];
+    const prevUnit = prevUnitId ? localUnits.find((u) => u.id === prevUnitId) : undefined;
+    const endTurnBurnTriggers: Array<{ pos: GridPos; name: string; dmg: number; pmUsed: number; isPmBurn: boolean }> = [];
     if (prevUnitId) {
-      localUnits = localUnits.map((u) =>
-        u.id === prevUnitId && (u.bonusLeapCharges ?? 0) > 0
-          ? { ...u, bonusLeapCharges: 0 }
-          : u
-      );
+      localUnits = localUnits.map((u) => {
+        let updated = u;
+        if (u.id === prevUnitId && (u.bonusLeapCharges ?? 0) > 0) {
+          updated = { ...updated, bonusLeapCharges: 0 };
+        }
+        // End-of-turn Quemadura & Quemadura de PM for the enemy whose turn just ended
+        if (u.id === prevUnitId && u.alive && u.team === 'enemy') {
+          const isInv = u.statuses.some((s) => s.type === 'invulnerable');
+          const enemyPmUsed = u.pmSpentThisTurn ?? 0;
+          let totalEndBurn = 0;
+          let pmBurnHit = 0;
+          let normalBurnHit = 0;
+          const nextStatuses = u.statuses
+            .map((st) => {
+              if (st.type === 'pm_burn') {
+                if (!isInv) {
+                  const effPm = Math.max(1, enemyPmUsed);
+                  const d = st.value * effPm;
+                  totalEndBurn += d;
+                  pmBurnHit += d;
+                }
+                return { ...st, turns: st.turns - 1, pendingTurn: false };
+              }
+              if (st.type === 'burn') {
+                if (!isInv) {
+                  const d = st.percentCurrentHp && st.percentCurrentHp > 0
+                    ? Math.max(1, Math.round(u.hp * st.percentCurrentHp))
+                    : st.value;
+                  totalEndBurn += d;
+                  normalBurnHit += d;
+                }
+                return { ...st, turns: st.turns - 1 };
+              }
+              return st;
+            })
+            .filter((st) => st.turns > 0);
+          const nextHp = Math.max(0, u.hp - totalEndBurn);
+          updated = { ...updated, hp: nextHp, alive: nextHp > 0, statuses: nextStatuses };
+          if (pmBurnHit > 0) {
+            endTurnBurnTriggers.push({ pos: u.pos, name: u.name, dmg: pmBurnHit, pmUsed: Math.max(1, enemyPmUsed), isPmBurn: true });
+          }
+          if (normalBurnHit > 0) {
+            endTurnBurnTriggers.push({ pos: u.pos, name: u.name, dmg: normalBurnHit, pmUsed: 0, isPmBurn: false });
+          }
+        }
+        return updated;
+      });
     }
 
     let cursor = turnCursorRef.current;
@@ -1542,14 +1820,27 @@ export default function App() {
     let griffinBuffPa = 0;
     let griffinBuffPm = 0;
     let burnDmg = 0;
+    const isNextInvuln = nextUnit.statuses.some((s) => s.type === 'invulnerable');
+    const nextEnemyPmUsed = nextUnit.pmSpentThisTurn ?? 0;
     const updatedStatuses = nextUnit.statuses
       .map((st) => {
         if (st.type === 'burn') {
-          if (st.percentCurrentHp && st.percentCurrentHp > 0) {
-            burnDmg += Math.max(1, Math.round(nextUnit!.hp * st.percentCurrentHp));
-          } else {
-            burnDmg += st.value;
+          if (!isNextInvuln) {
+            if (st.percentCurrentHp && st.percentCurrentHp > 0) {
+              burnDmg += Math.max(1, Math.round(nextUnit!.hp * st.percentCurrentHp));
+            } else {
+              burnDmg += st.value;
+            }
           }
+          // For enemies, burn duration ticks once per full turn at end-of-turn
+          if (nextUnit!.team === 'enemy') return st;
+        }
+        if (st.type === 'pm_burn') {
+          if (nextUnit!.team === 'enemy' && !isNextInvuln) {
+            const effPm = Math.max(1, nextEnemyPmUsed);
+            burnDmg += st.value * effPm;
+          }
+          return st;
         }
         if (st.type === 'root') pmPenalty += st.value;
         if (st.type === 'pa_loss') paPenalty += st.value;
@@ -1579,7 +1870,7 @@ export default function App() {
     let glyphEl: ActiveVfx['element'] = 'fire';
     if (nextUnit.team === 'enemy' && bombsRef.current.length >= 2) {
       const ownerAtk = localUnits.find((u) => u.archetype === 'rogue' && u.alive)?.atk ?? 10;
-      const gMap = computeBombGlyphs(bombsRef.current, stage.obstacles, ownerAtk).tiles;
+      const gMap = computeBombGlyphs(bombsRef.current, activeObstaclesRef.current, ownerAtk).tiles;
       const gTile = gMap.get(posKey(nextUnit.pos));
       if (gTile) {
         glyphDmg = gTile.damage;
@@ -1661,9 +1952,27 @@ export default function App() {
       addLog(`¡${nextUnit.name} reactiva su Invulnerabilidad dorada! El próximo hechizo se la romperá.`, 'enemy', 'air');
     }
 
+    if (endTurnBurnTriggers.length > 0) {
+      sfx.fire();
+      triggerShake();
+      for (const bt of endTurnBurnTriggers) {
+        spawnVfx('explosion', 'fire', bt.pos, bt.pos);
+        spawnPopup(bt.pos, `-${bt.dmg} QUEM.`, 'damage');
+        addLog(
+          bt.isPmBurn
+            ? `${bt.name} sufre ${bt.dmg} de Quemadura de PM al terminar turno (${bt.pmUsed} PM usados).`
+            : `${bt.name} sufre ${bt.dmg} de Quemadura al terminar turno.`,
+          'player',
+          'fire'
+        );
+      }
+    }
+
     if (burnDmg > 0) {
-      spawnPopup(nextUnit.pos, `-${burnDmg}`, 'damage');
-      addLog(`${nextUnit.name} sufre ${burnDmg} de Quemadura.`, nextUnit.team === 'enemy' ? 'player' : 'enemy', 'fire');
+      sfx.fire();
+      spawnVfx('explosion', 'fire', nextUnit.pos, nextUnit.pos);
+      spawnPopup(nextUnit.pos, `-${burnDmg} QUEM.`, 'damage');
+      addLog(`${nextUnit.name} sufre ${burnDmg} de Quemadura al iniciar turno.`, nextUnit.team === 'enemy' ? 'player' : 'enemy', 'fire');
     }
     if (glyphDmg > 0) {
       if (glyphEl === 'fire') sfx.fire();
@@ -1728,7 +2037,7 @@ export default function App() {
       }
       setPhase('player_turn');
     }
-  }, [addLog, applyVictoryRewards, checkBattleOutcome, dungeon, runEnemyTurn, spawnPopup, spawnVfx, stage.obstacles, stageIdx]);
+  }, [addLog, applyVictoryRewards, checkBattleOutcome, dungeon, runEnemyTurn, spawnPopup, spawnVfx, stageIdx]);
 
   useEffect(() => {
     advanceTurnRef.current = advanceTurn;
@@ -1916,7 +2225,7 @@ export default function App() {
         spawnVfx(newBomb.element === 'fire' ? 'explosion' : 'wind', newBomb.element, caster.pos, clickedPos);
         spawnPopup(clickedPos, 'BOMBA', 'portal');
 
-        const glyphRes = computeBombGlyphs(localBombs, stage.obstacles, caster.atk);
+        const glyphRes = computeBombGlyphs(localBombs, activeObstaclesRef.current, caster.atk);
         const newLinks = glyphRes.links.filter((l) => l.from.id === newBomb.id || l.to.id === newBomb.id);
         if (newLinks.length > 0) {
           const hasDiag = newLinks.some((l) => l.isDiagonal);
@@ -2190,9 +2499,14 @@ export default function App() {
             continue;
           }
           if (occ.statuses.some((s) => s.type === 'invulnerable')) {
+            const willFly = occ.dragonVariant === 'griffin_gold_boss';
             localUnits = localUnits.map((u) => {
               if (u.id === occ.id) {
-                return { ...u, statuses: u.statuses.filter((s) => s.type !== 'invulnerable') };
+                return {
+                  ...u,
+                  statuses: u.statuses.filter((s) => s.type !== 'invulnerable'),
+                  ...(willFly ? { airborne: true } : {}),
+                };
               }
               if (u.id === caster.id && spell.maxCastsPerTarget) {
                 const prevHits = u.hitsByTarget ?? {};
@@ -2200,9 +2514,16 @@ export default function App() {
               }
               return u;
             });
+            setUnits(localUnits);
             sfx.shield();
             spawnPopup(p, 'INMUNIDAD ROTA', 'shield');
             addLog(`¡${caster.name} rompe la Invulnerabilidad de ${occ.name}!`, 'player', 'air');
+            if (willFly) {
+              sfx.air();
+              spawnVfx('griffin_sky_buff', 'air', p, p);
+              spawnPopup(p, '¡ALZA EL VUELO!', 'status');
+              addLog(`¡Al perder su Invulnerabilidad, ${occ.name} alza el vuelo! En su turno caerá en picada con daño ×2.`, 'enemy', 'air');
+            }
             continue;
           }
           const res = computeDamage({
@@ -2276,7 +2597,7 @@ export default function App() {
         spawnVfx('explosion', 'fire', caster.pos, caster.pos);
         spawnPopup(caster.pos, '¡ESTABILIZADA!', 'portal');
 
-        const glyphRes = computeBombGlyphs(nextBombs, stage.obstacles, ownerAtk);
+        const glyphRes = computeBombGlyphs(nextBombs, activeObstaclesRef.current, ownerAtk);
         const newLinks = glyphRes.links.filter((l) => l.from.id === newBomb.id || l.to.id === newBomb.id);
         if (newLinks.length > 0) {
           addLog(`¡Bomba Ambulante se estabiliza y forma un Glifo!`, 'player', 'fire');
@@ -2332,12 +2653,26 @@ export default function App() {
           const occ = unitAt(bt, localUnits);
           if (!occ || occ.team !== 'enemy') continue;
           if (occ.statuses.some((s) => s.type === 'invulnerable')) {
+            const willFly = occ.dragonVariant === 'griffin_gold_boss';
             localUnits = localUnits.map((u) =>
-              u.id === occ.id ? { ...u, statuses: u.statuses.filter((s) => s.type !== 'invulnerable') } : u
+              u.id === occ.id
+                ? {
+                    ...u,
+                    statuses: u.statuses.filter((s) => s.type !== 'invulnerable'),
+                    ...(willFly ? { airborne: true } : {}),
+                  }
+                : u
             );
+            setUnits(localUnits);
             sfx.shield();
             spawnPopup(occ.pos, 'INMUNIDAD ROTA', 'shield');
             addLog(`¡Bomba Ambulante rompe la Invulnerabilidad de ${occ.name}!`, 'player', 'fire');
+            if (willFly) {
+              sfx.air();
+              spawnVfx('griffin_sky_buff', 'air', occ.pos, occ.pos);
+              spawnPopup(occ.pos, '¡ALZA EL VUELO!', 'status');
+              addLog(`¡Al perder su Invulnerabilidad, ${occ.name} alza el vuelo! En su turno caerá en picada con daño ×2.`, 'enemy', 'air');
+            }
             continue;
           }
           const calc = computeDamage({
@@ -2398,7 +2733,7 @@ export default function App() {
             hitBomb,
             distArg,
             localUnits,
-            stage.obstacles,
+            activeObstaclesRef.current,
             bombsRef.current
           );
           const updatedBombs = bombsRef.current.map((b) =>
@@ -2410,7 +2745,7 @@ export default function App() {
 
           // Check newly created/shifted glyphs and damage any enemy caught inside!
           const ownerAtk = localUnits.find((u) => u.archetype === 'rogue' && u.alive)?.atk ?? 10;
-          const gRes = computeBombGlyphs(updatedBombs, stage.obstacles, ownerAtk);
+          const gRes = computeBombGlyphs(updatedBombs, activeObstaclesRef.current, ownerAtk);
           for (const lnk of gRes.links) {
             if (lnk.from.id !== hitBomb.id && lnk.to.id !== hitBomb.id) continue;
             for (const gtPos of lnk.tiles) {
@@ -2439,7 +2774,7 @@ export default function App() {
             hitUnit,
             distArg,
             localUnits,
-            stage.obstacles,
+            activeObstaclesRef.current,
             bombsRef.current,
             spartanWallsRef.current
           );
@@ -2472,7 +2807,7 @@ export default function App() {
           // Enemies dragged/pushed across Tymador Glyph Walls take glyph damage!
           if (hitUnit.team === 'enemy' && res.path.length > 0 && bombsRef.current.length >= 2) {
             const ownerAtk = localUnits.find((u) => u.archetype === 'rogue' && u.alive)?.atk ?? 10;
-            const gTiles = computeBombGlyphs(bombsRef.current, stage.obstacles, ownerAtk).tiles;
+            const gTiles = computeBombGlyphs(bombsRef.current, activeObstaclesRef.current, ownerAtk).tiles;
             for (const stepped of res.path) {
               const gTile = gTiles.get(posKey(stepped));
               if (!gTile) continue;
@@ -2535,7 +2870,7 @@ export default function App() {
         }
         triggerAttackAnim(caster.id);
         const allBombs = [...bombsRef.current];
-        const links = computeBombGlyphs(allBombs, stage.obstacles, caster.atk).links;
+        const links = computeBombGlyphs(allBombs, activeObstaclesRef.current, caster.atk).links;
 
         // BFS to find all bombs connected in straight/diagonal glyph chain
         const chainIds = new Set<string>([startBomb.id]);
@@ -2572,12 +2907,26 @@ export default function App() {
             const occ = unitAt(bt, localUnits);
             if (!occ || occ.team !== 'enemy') continue;
             if (occ.statuses.some((s) => s.type === 'invulnerable')) {
+              const willFly = occ.dragonVariant === 'griffin_gold_boss';
               localUnits = localUnits.map((u) =>
-                u.id === occ.id ? { ...u, statuses: u.statuses.filter((s) => s.type !== 'invulnerable') } : u
+                u.id === occ.id
+                  ? {
+                      ...u,
+                      statuses: u.statuses.filter((s) => s.type !== 'invulnerable'),
+                      ...(willFly ? { airborne: true } : {}),
+                    }
+                  : u
               );
+              setUnits(localUnits);
               sfx.shield();
               spawnPopup(occ.pos, 'INMUNIDAD ROTA', 'shield');
               addLog(`¡La detonación rompe la Invulnerabilidad de ${occ.name}!`, 'player', bm.element);
+              if (willFly) {
+                sfx.air();
+                spawnVfx('griffin_sky_buff', 'air', occ.pos, occ.pos);
+                spawnPopup(occ.pos, '¡ALZA EL VUELO!', 'status');
+                addLog(`¡Al perder su Invulnerabilidad, ${occ.name} alza el vuelo! En su turno caerá en picada con daño ×2.`, 'enemy', 'air');
+              }
               continue;
             }
             const chargeMult = 1 + (bm.charge ?? 0) * 0.25 + (bm.bonusDmgPct ?? 0);
@@ -2630,7 +2979,7 @@ export default function App() {
           clickedPos,
           localPortals,
           localUnits,
-          stage.obstacles,
+          activeObstaclesRef.current,
           spell.requiresLos
         );
         if (redir.usedPortal && redir.entryPortal && redir.exitPortal) {
@@ -2713,7 +3062,7 @@ export default function App() {
             adjEnemy,
             pushDist,
             localUnits,
-            stage.obstacles,
+            activeObstaclesRef.current,
             bombsRef.current,
             localWalls
           );
@@ -2805,7 +3154,7 @@ export default function App() {
             'water'
           );
 
-          const glyphRes = computeBombGlyphs(nextBombs, stage.obstacles, caster.atk);
+          const glyphRes = computeBombGlyphs(nextBombs, activeObstaclesRef.current, caster.atk);
           const newLinks = glyphRes.links.filter((l) => l.from.id === targetBomb.id || l.to.id === targetBomb.id);
           for (const lnk of newLinks) {
             for (const gtPos of lnk.tiles) {
@@ -2936,12 +3285,26 @@ export default function App() {
               sfx.heal();
             } else if (occ.team === 'enemy' && spell.baseDamage) {
               if (occ.statuses.some((s) => s.type === 'invulnerable')) {
+                const willFly = occ.dragonVariant === 'griffin_gold_boss';
                 localUnits = localUnits.map((u) =>
-                  u.id === occ.id ? { ...u, statuses: u.statuses.filter((s) => s.type !== 'invulnerable') } : u
+                  u.id === occ.id
+                    ? {
+                        ...u,
+                        statuses: u.statuses.filter((s) => s.type !== 'invulnerable'),
+                        ...(willFly ? { airborne: true } : {}),
+                      }
+                    : u
                 );
+                setUnits(localUnits);
                 sfx.shield();
                 spawnPopup(p, 'INMUNIDAD ROTA', 'shield');
                 addLog(`¡${spell.name} rompe la Invulnerabilidad de ${occ.name}!`, 'player', spell.element);
+                if (willFly) {
+                  sfx.air();
+                  spawnVfx('griffin_sky_buff', 'air', p, p);
+                  spawnPopup(p, '¡ALZA EL VUELO!', 'status');
+                  addLog(`¡Al perder su Invulnerabilidad, ${occ.name} alza el vuelo! En su turno caerá en picada con daño ×2.`, 'enemy', 'air');
+                }
                 continue;
               }
               const res = computeDamage({
@@ -3025,7 +3388,7 @@ export default function App() {
         triggerHopAnim(caster.id);
         const canLeapToCenter =
           inBounds(finalPos) &&
-          !isObstacle(finalPos, stage.obstacles) &&
+          !isObstacle(finalPos, activeObstaclesRef.current) &&
           !unitAt(finalPos, localUnits) &&
           !bombAt(finalPos, bombsRef.current) &&
           !wallAt(finalPos, spartanWallsRef.current);
@@ -3174,7 +3537,7 @@ export default function App() {
               hitBomb,
               distArg,
               localUnits,
-              [...stage.obstacles, ...localWalls.map((w) => w.pos)],
+              [...activeObstaclesRef.current, ...localWalls.map((w) => w.pos)],
               localBombs
             );
             movedBombIds.add(hitBomb.id);
@@ -3215,9 +3578,15 @@ export default function App() {
             spawnPopup(freshCaster.pos, 'MAESTRÍA +20%', 'portal');
           }
           if (target.statuses.some((s) => s.type === 'invulnerable')) {
+            const applyPmBurnAnyway = spell.applyStatus?.type === 'pm_burn';
+            const willFly = target.dragonVariant === 'griffin_gold_boss';
             localUnits = localUnits.map((u) => {
               if (u.id === target.id) {
-                return { ...u, statuses: u.statuses.filter((s) => s.type !== 'invulnerable') };
+                let nextSt = u.statuses.filter((s) => s.type !== 'invulnerable');
+                if (applyPmBurnAnyway && spell.applyStatus) {
+                  nextSt = [...nextSt.filter((s) => s.type !== 'pm_burn'), { ...spell.applyStatus }];
+                }
+                return { ...u, statuses: nextSt, ...(willFly ? { airborne: true } : {}) };
               }
               if (u.id === freshCaster.id) {
                 const nextLastEl = u.archetype === 'elemental_mage' ? spell.element : u.lastElementCast;
@@ -3242,15 +3611,24 @@ export default function App() {
               'player',
               spell.element
             );
+            if (willFly) {
+              sfx.air();
+              spawnVfx('griffin_sky_buff', 'air', target.pos, target.pos);
+              spawnPopup(target.pos, '¡ALZA EL VUELO!', 'status');
+              addLog(
+                `¡Al perder su Invulnerabilidad, ${target.name} alza el vuelo! En su turno caerá en picada con daño ×2.`,
+                'enemy',
+                'air'
+              );
+            }
             continue;
           }
 
           const isFixedDamageSpell = spell.fixedDamage !== undefined;
-          const lastTurnPm = freshCaster.pmSpentLastTurn ?? 0;
-          const pmBonusDmg = isFixedDamageSpell ? lastTurnPm * (spell.bonusPerLastTurnPm ?? 0) : 0;
+          const equipAtkBonus = freshCaster.equipBonusAtk ?? 0;
           const calc = isFixedDamageSpell
             ? {
-                amount: Math.max(0, Math.round((spell.fixedDamage ?? 0) + pmBonusDmg)),
+                amount: Math.max(0, Math.round((spell.fixedDamage ?? 0) + equipAtkBonus)),
                 isCrit: false,
                 elementRelation: 'neutral' as const,
                 furyBonus: 0,
@@ -3267,14 +3645,6 @@ export default function App() {
                 distanceBonus: spell.distanceBonus,
                 missingHpBonus: spell.missingHpBonus,
               });
-          if (isFixedDamageSpell && pmBonusDmg > 0 && hitUnitIds.size === 1) {
-            spawnPopup(freshCaster.pos, `+${pmBonusDmg} PM`, 'portal');
-            addLog(
-              `Pasiva de ${spell.name}: +${pmBonusDmg} de daño fijo (${lastTurnPm} PM usados en el último turno).`,
-              'player',
-              spell.element
-            );
-          }
 
           const shieldAbs = Math.min(target.shield, calc.amount);
           const hpDmg = calc.amount - shieldAbs;
@@ -3291,6 +3661,13 @@ export default function App() {
               if (spell.applyStatus.type === 'root') {
                 spawnPopup(target.pos, `-${spell.applyStatus.value} PM`, 'status');
                 addLog(`${target.name} pierde ${spell.applyStatus.value} PM (${spell.name}).`, 'player', spell.element);
+              } else if (spell.applyStatus.type === 'pm_burn') {
+                spawnPopup(target.pos, `QUEM. PM ${spell.applyStatus.turns}t`, 'status');
+                addLog(
+                  `${target.name} sufre Quemadura de PM (${spell.applyStatus.value} daño/PM al pasar turno · ${spell.applyStatus.turns}t).`,
+                  'player',
+                  'fire'
+                );
               } else if (spell.applyStatus.percentCurrentHp) {
                 spawnPopup(target.pos, `QUEMA ${Math.round(spell.applyStatus.percentCurrentHp * 100)}%`, 'status');
               }
@@ -3377,15 +3754,30 @@ export default function App() {
               sfx.beastBite();
               spawnVfx('beast_big_bite', 'earth', hound.pos, curTarget.pos);
               if (curTarget.statuses.some((s) => s.type === 'invulnerable')) {
+                const willFly = curTarget.dragonVariant === 'griffin_gold_boss';
                 localUnits = localUnits.map((u) =>
                   u.id === curTarget.id
-                    ? { ...u, statuses: u.statuses.filter((s) => s.type !== 'invulnerable') }
+                    ? {
+                        ...u,
+                        statuses: u.statuses.filter((s) => s.type !== 'invulnerable'),
+                        ...(willFly ? { airborne: true } : {}),
+                      }
                     : u
                 );
                 setUnits(localUnits);
                 sfx.shield();
                 spawnPopup(curTarget.pos, 'INMUNIDAD ROTA', 'shield');
                 addLog(`¡El Perro Bestia rompe la Invulnerabilidad de ${curTarget.name}!`, 'player', 'earth');
+                if (willFly) {
+                  sfx.air();
+                  spawnVfx('griffin_sky_buff', 'air', curTarget.pos, curTarget.pos);
+                  spawnPopup(curTarget.pos, '¡ALZA EL VUELO!', 'status');
+                  addLog(
+                    `¡Al perder su Invulnerabilidad, ${curTarget.name} alza el vuelo! En su turno caerá en picada con daño ×2.`,
+                    'enemy',
+                    'air'
+                  );
+                }
               } else {
                 const biteCalc = computeDamage({
                   baseDamage: 38,
@@ -3435,7 +3827,7 @@ export default function App() {
                 movedTarget,
                 distArg,
                 localUnits,
-                stage.obstacles,
+                activeObstaclesRef.current,
                 localBombs,
                 localWalls
               );
@@ -3446,7 +3838,7 @@ export default function App() {
               // Trigger Tymador Glyph Wall damage on every glyph tile crossed while pushed/pulled!
               if (movedTarget.team === 'enemy' && res.path.length > 0 && localBombs.length >= 2) {
                 const ownerAtk = localUnits.find((u) => u.archetype === 'rogue' && u.alive)?.atk ?? freshCaster.atk;
-                const gTiles = computeBombGlyphs(localBombs, stage.obstacles, ownerAtk).tiles;
+                const gTiles = computeBombGlyphs(localBombs, activeObstaclesRef.current, ownerAtk).tiles;
                 for (const stepped of res.path) {
                   const gTile = gTiles.get(posKey(stepped));
                   if (!gTile) continue;
@@ -3564,7 +3956,7 @@ export default function App() {
                 const behindPos: GridPos = { x: res.finalPos.x + awayX, y: res.finalPos.y + awayY };
                 if (
                   inBounds(behindPos) &&
-                  !isObstacle(behindPos, stage.obstacles) &&
+                  !isObstacle(behindPos, activeObstaclesRef.current) &&
                   !unitAt(behindPos, localUnits) &&
                   !bombAt(behindPos, localBombs) &&
                   !wallAt(behindPos, localWalls)
@@ -3616,7 +4008,7 @@ export default function App() {
         setBombs(localBombs);
         // Immediately hurt enemies standing inside any newly formed/shifted glyph!
         const ownerAtk = localUnits.find((u) => u.archetype === 'rogue' && u.alive)?.atk ?? freshCaster.atk;
-        const gRes = computeBombGlyphs(localBombs, stage.obstacles, ownerAtk);
+        const gRes = computeBombGlyphs(localBombs, activeObstaclesRef.current, ownerAtk);
         for (const lnk of gRes.links) {
           if (!movedBombIds.has(lnk.from.id) && !movedBombIds.has(lnk.to.id)) continue;
           for (const gtPos of lnk.tiles) {
@@ -3681,7 +4073,7 @@ export default function App() {
 
       setPhase('player_turn');
     },
-    [addLog, applyVictoryRewards, checkBattleOutcome, dungeon, flashUnit, spawnPopup, spawnVfx, stage.obstacles, stageIdx, triggerAttackAnim, triggerHeavyShake, triggerShake]
+    [addLog, applyVictoryRewards, checkBattleOutcome, dungeon, flashUnit, spawnPopup, spawnVfx, stageIdx, triggerAttackAnim, triggerHeavyShake, triggerShake]
   );
 
   const lockTimingShot = useCallback(() => {
@@ -3800,6 +4192,26 @@ export default function App() {
         }
         return;
       }
+      if (phase === 'prep') {
+        const num = Number(e.key);
+        if (num >= 1 && num <= 4) {
+          e.preventDefault();
+          handleSelectPrepFormation(num);
+          return;
+        }
+        const upper = e.key.toUpperCase();
+        if (upper === 'A' || upper === 'B' || upper === 'C') {
+          e.preventDefault();
+          handleSelectObstacleOption(upper as 'A' | 'B' | 'C');
+          return;
+        }
+        if (e.code === 'Space' || e.key === 'Enter') {
+          e.preventDefault();
+          startBattleFromPrep();
+          return;
+        }
+        return;
+      }
       if (phase !== 'player_turn' || !activeHeroDef || !activeUnit) return;
       if (e.key === 'Escape') {
         if (inspectedUnitId) {
@@ -3842,7 +4254,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeHeroDef, activeUnit, advanceTurn, confirmPendingCast, inspectedUnitId, lockTimingShot, pendingCastPos, phase, screen]);
+  }, [activeHeroDef, activeUnit, advanceTurn, confirmPendingCast, handleSelectObstacleOption, handleSelectPrepFormation, inspectedUnitId, lockTimingShot, pendingCastPos, phase, screen, startBattleFromPrep]);
 
   // Economy & equipment handlers
 
@@ -4123,7 +4535,10 @@ export default function App() {
                   {dungeon.name} · {stage.subtitle}
                 </div>
                 <div className="font-display text-sm font-bold leading-tight">
-                  {stage.name} · Turno {round}
+                  {stage.name} · {phase === 'prep' ? 'Preparación' : `Turno ${round}`}
+                </div>
+                <div className="text-[10.5px] font-semibold text-[#d6c3a3] leading-tight">
+                  Muros: {activeObstacleLayout.label}
                 </div>
               </div>
               {activeUnit && (
@@ -4259,6 +4674,10 @@ export default function App() {
                 sfx.click();
                 setInspectedUnitId(uid);
               }}
+              isPrepPhase={phase === 'prep'}
+              prepFormations={mapPrepFormations}
+              selectedPrepId={selectedPrepId}
+              onSelectPrepFormation={handleSelectPrepFormation}
             />
             {timingShot && !timingShot.locked && (
               <div
@@ -4305,6 +4724,14 @@ export default function App() {
                 key: 'beastForm',
                 label: 'Hombre Bestia',
                 detail: `+50% daño · ${target.beastFormTurns}t`,
+                isBuff: true,
+              });
+            }
+            if (target.airborne) {
+              statusEntries.push({
+                key: 'airborne',
+                label: 'En el aire',
+                detail: 'En su turno cae en picada (×2 daño básico)',
                 isBuff: true,
               });
             }
@@ -4364,6 +4791,14 @@ export default function App() {
                   label: 'Invulnerable',
                   detail: 'Bloquea 1 hechizo (luego se rompe)',
                   isBuff: true,
+                });
+              } else if (st.type === 'pm_burn') {
+                const effPm = Math.max(1, target.pmSpentThisTurn ?? 0);
+                statusEntries.push({
+                  key: `pm_burn-${idx}`,
+                  label: 'Quemadura (PM)',
+                  detail: `Inicio y fin de su turno · ${st.value}/PM (${effPm} PM = ${st.value * effPm}) · ${st.turns}t`,
+                  isBuff: false,
                 });
               }
             });
@@ -4556,6 +4991,80 @@ export default function App() {
               </div>
             )}
 
+            {phase === 'prep' ? (
+              <div className="max-w-[1140px] mx-auto panel-parchment rounded-2xl p-3 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-center xl:justify-start gap-2">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wide text-[#6e503c] mr-1">
+                    Espacio:
+                  </span>
+                  {mapPrepFormations.map((f) => {
+                    const isSel = f.id === selectedPrepId;
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => handleSelectPrepFormation(f.id)}
+                        className={`btn-tactile px-3 py-2 rounded-xl border-2 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition ${
+                          isSel
+                            ? 'bg-[#0e7490] text-[#fef9c3] border-[#fde047] ring-2 ring-[#67e8f9] -translate-y-0.5 shadow-[0_3px_0_#083344]'
+                            : 'bg-[#f5ead4] hover:bg-[#efe0c2] text-[#2c1e15] border-[#3c2b1f] shadow-[0_2px_0_#3c2b1f]'
+                        }`}
+                      >
+                        <span
+                          className={`w-5 h-5 rounded-full text-[11px] font-black flex items-center justify-center ${
+                            isSel ? 'bg-[#fde047] text-[#083344]' : 'bg-[#3c2b1f] text-[#fef3c7]'
+                          }`}
+                        >
+                          {f.id}
+                        </span>
+                        <span>{f.shortLabel}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wide text-[#6e503c] mr-1">
+                    Muros:
+                  </span>
+                  {obstacleOptions.map((opt) => {
+                    const isSel = opt.code === activeObstacleLayout.code;
+                    return (
+                      <button
+                        key={opt.code}
+                        type="button"
+                        onClick={() => handleSelectObstacleOption(opt.code)}
+                        className={`btn-tactile px-2.5 py-2 rounded-xl border-2 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap ${
+                          isSel
+                            ? 'bg-[#92400e] text-[#fef9c3] border-[#fde047] ring-2 ring-[#fbbf24] -translate-y-0.5 shadow-[0_3px_0_#451a03]'
+                            : 'bg-[#f5ead4] hover:bg-[#efe0c2] text-[#2c1e15] border-[#3c2b1f] shadow-[0_2px_0_#3c2b1f]'
+                        }`}
+                      >
+                        <span
+                          className={`w-5 h-5 rounded-md text-[11px] font-black flex items-center justify-center ${
+                            isSel ? 'bg-[#fde047] text-[#451a03]' : 'bg-[#3c2b1f] text-[#fef3c7]'
+                          }`}
+                        >
+                          {opt.code}
+                        </span>
+                        <span>{opt.shortLabel}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center justify-center xl:justify-end shrink-0">
+                  <button
+                    type="button"
+                    onClick={startBattleFromPrep}
+                    className="btn-tactile px-5 py-2.5 rounded-xl bg-[#228b5e] hover:bg-[#1d7a51] text-white font-bold text-sm border-2 border-[#1b3a2b] shadow-[0_3px_0_#1b3a2b] flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  >
+                    <Swords className="w-4 h-4" />
+                    ¡A Pelear!
+                  </button>
+                </div>
+              </div>
+            ) : (
             <div className="max-w-[1040px] mx-auto panel-parchment rounded-2xl p-2.5 md:p-3 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
               {/* Active Unit Summary */}
               {activeUnit ? (
@@ -4591,7 +5100,7 @@ export default function App() {
                               : activeUnit.eagleEyeTurns && activeUnit.eagleEyeTurns > 0
                                 ? `Ojo de Halcón · ${activeUnit.eagleEyeTurns}t (+3 Alc)`
                                 : activeUnit.archetype === 'elemental_mage'
-                                  ? `Auras: ${activeUnit.elementalAuras?.length ?? 0}/4 · PM ant.: ${activeUnit.pmSpentLastTurn ?? 0}`
+                                  ? `Auras: ${activeUnit.elementalAuras?.length ?? 0}/4 (+${(activeUnit.elementalAuras?.length ?? 0) * 20}% Conv.)${activeUnit.lastElementCast ? ` · ${ELEMENT_META[activeUnit.lastElementCast].label}` : ''}`
                                   : `Niv. ${activeUnit.level}`}
                       </span>
                     </div>
@@ -4746,6 +5255,7 @@ export default function App() {
                 </button>
               </div>
             </div>
+            )}
           </div>
 
           {/* STAGE CLEAR OVERLAY */}

@@ -1,6 +1,6 @@
 import { ELEMENT_ADVANTAGE_MULTIPLIER, ELEMENT_META, ELEMENT_RESIST_MULTIPLIER } from './assets';
 import { GRID_COLS, GRID_ROWS } from './data';
-import { Bomb, ElementType, GlyphLink, GlyphTile, GridPos, Portal, PortalRedirectResult, SpartanWall, Spell, TimingZone, Unit } from './types';
+import { Bomb, ElementType, GlyphLink, GlyphTile, GridPos, ObstacleLayout, Portal, PortalRedirectResult, PrepFormation, SpartanWall, Spell, TimingZone, Unit } from './types';
 
 export const posKey = (p: GridPos): string => `${p.x},${p.y}`;
 export const samePos = (a: GridPos, b: GridPos): boolean => a.x === b.x && a.y === b.y;
@@ -940,4 +940,355 @@ export function evaluateTimingShot(value: number): {
     return { zone: 'red', multiplier: 1.25, label: '¡ROCE +25%!', bonusText: '+25%' };
   }
   return { zone: 'miss', multiplier: 1.0, label: 'NORMAL', bonusText: '' };
+}
+
+function shuffleArray<T>(items: T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+type FormationPreset = Omit<PrepFormation, 'id'>;
+
+/**
+ * Eight balanced tactical starting formations on the 12x9 arena.
+ * Strictly placed in x in {0..3, 8..11} so they never overlap midfield wall presets (x in {4..7}).
+ * Every preset maintains an exact ~7-tile closest frontline distance.
+ */
+const FORMATION_PRESETS: FormationPreset[] = [
+  {
+    key: 'norte',
+    label: 'Flanco Norte',
+    shortLabel: 'Norte',
+    anchor: { x: 1, y: 2 },
+    heroSpawns: [
+      { x: 2, y: 1 },
+      { x: 1, y: 2 },
+      { x: 2, y: 3 },
+    ],
+    enemySpawns: [
+      { x: 8, y: 4 },
+      { x: 9, y: 5 },
+      { x: 10, y: 6 },
+      { x: 9, y: 3 },
+    ],
+    heroFacing: 'right',
+    enemyFacing: 'left',
+  },
+  {
+    key: 'centro',
+    label: 'Vanguardia Central',
+    shortLabel: 'Centro',
+    anchor: { x: 1, y: 4 },
+    heroSpawns: [
+      { x: 2, y: 3 },
+      { x: 1, y: 4 },
+      { x: 2, y: 5 },
+    ],
+    enemySpawns: [
+      { x: 9, y: 3 },
+      { x: 10, y: 4 },
+      { x: 9, y: 5 },
+      { x: 10, y: 2 },
+    ],
+    heroFacing: 'right',
+    enemyFacing: 'left',
+  },
+  {
+    key: 'sur',
+    label: 'Flanco Sur',
+    shortLabel: 'Sur',
+    anchor: { x: 1, y: 6 },
+    heroSpawns: [
+      { x: 2, y: 5 },
+      { x: 1, y: 6 },
+      { x: 2, y: 7 },
+    ],
+    enemySpawns: [
+      { x: 8, y: 4 },
+      { x: 9, y: 3 },
+      { x: 10, y: 2 },
+      { x: 9, y: 5 },
+    ],
+    heroFacing: 'right',
+    enemyFacing: 'left',
+  },
+  {
+    key: 'este',
+    label: 'Flanco Este',
+    shortLabel: 'Este',
+    anchor: { x: 10, y: 4 },
+    heroSpawns: [
+      { x: 9, y: 3 },
+      { x: 10, y: 4 },
+      { x: 9, y: 5 },
+    ],
+    enemySpawns: [
+      { x: 2, y: 3 },
+      { x: 1, y: 4 },
+      { x: 2, y: 5 },
+      { x: 1, y: 2 },
+    ],
+    heroFacing: 'left',
+    enemyFacing: 'right',
+  },
+  {
+    key: 'este_norte',
+    label: 'Noreste',
+    shortLabel: 'NE',
+    anchor: { x: 10, y: 2 },
+    heroSpawns: [
+      { x: 9, y: 1 },
+      { x: 10, y: 2 },
+      { x: 9, y: 3 },
+    ],
+    enemySpawns: [
+      { x: 3, y: 4 },
+      { x: 2, y: 5 },
+      { x: 1, y: 6 },
+      { x: 2, y: 3 },
+    ],
+    heroFacing: 'left',
+    enemyFacing: 'right',
+  },
+  {
+    key: 'este_sur',
+    label: 'Sureste',
+    shortLabel: 'SE',
+    anchor: { x: 10, y: 6 },
+    heroSpawns: [
+      { x: 9, y: 5 },
+      { x: 10, y: 6 },
+      { x: 9, y: 7 },
+    ],
+    enemySpawns: [
+      { x: 3, y: 4 },
+      { x: 2, y: 3 },
+      { x: 1, y: 2 },
+      { x: 2, y: 5 },
+    ],
+    heroFacing: 'left',
+    enemyFacing: 'right',
+  },
+  {
+    key: 'linea_oeste',
+    label: 'Línea Oeste',
+    shortLabel: 'Línea O',
+    anchor: { x: 3, y: 4 },
+    heroSpawns: [
+      { x: 3, y: 2 },
+      { x: 3, y: 4 },
+      { x: 3, y: 6 },
+    ],
+    enemySpawns: [
+      { x: 10, y: 2 },
+      { x: 10, y: 4 },
+      { x: 10, y: 6 },
+      { x: 11, y: 4 },
+    ],
+    heroFacing: 'right',
+    enemyFacing: 'left',
+  },
+  {
+    key: 'linea_este',
+    label: 'Línea Este',
+    shortLabel: 'Línea E',
+    anchor: { x: 8, y: 4 },
+    heroSpawns: [
+      { x: 8, y: 2 },
+      { x: 8, y: 4 },
+      { x: 8, y: 6 },
+    ],
+    enemySpawns: [
+      { x: 1, y: 2 },
+      { x: 1, y: 4 },
+      { x: 1, y: 6 },
+      { x: 0, y: 4 },
+    ],
+    heroFacing: 'left',
+    enemyFacing: 'right',
+  },
+];
+
+export const PREP_FORMATIONS: PrepFormation[] = FORMATION_PRESETS.slice(0, 4).map((f, idx) => ({
+  ...f,
+  id: idx + 1,
+}));
+
+/**
+ * Generates 4 starting formations for a new map.
+ * Repeats EXACTLY 1 preset from the previous map and selects 3 different presets.
+ */
+export function buildMapPrepFormations(prevKeys?: string[] | null): PrepFormation[] {
+  let chosen: FormationPreset[] = [];
+  if (prevKeys && prevKeys.length > 0) {
+    const prevPool = FORMATION_PRESETS.filter((f) => prevKeys.includes(f.key));
+    const freshPool = FORMATION_PRESETS.filter((f) => !prevKeys.includes(f.key));
+    const repeated = shuffleArray(prevPool).slice(0, 1);
+    const news = shuffleArray(freshPool).slice(0, 3);
+    chosen = shuffleArray([...repeated, ...news]);
+  } else {
+    chosen = FORMATION_PRESETS.slice(0, 4);
+  }
+  return chosen.map((f, idx) => ({
+    ...f,
+    id: idx + 1,
+  }));
+}
+
+interface ObstaclePreset {
+  id: string;
+  shortLabel: string;
+  obstacles: GridPos[];
+}
+
+/**
+ * Eight distinct midfield wall presets (strictly x in {4..7}) so they never collide with any formation.
+ */
+const OBSTACLE_PRESETS: ObstaclePreset[] = [
+  {
+    id: 'pilares',
+    shortLabel: 'Pilares',
+    obstacles: [
+      { x: 5, y: 2 },
+      { x: 5, y: 6 },
+      { x: 6, y: 2 },
+      { x: 6, y: 6 },
+    ],
+  },
+  {
+    id: 'cruz',
+    shortLabel: 'Cruz',
+    obstacles: [
+      { x: 5, y: 4 },
+      { x: 6, y: 4 },
+      { x: 4, y: 2 },
+      { x: 7, y: 6 },
+    ],
+  },
+  {
+    id: 'pasillo',
+    shortLabel: 'Pasillo',
+    obstacles: [
+      { x: 5, y: 1 },
+      { x: 5, y: 3 },
+      { x: 6, y: 5 },
+      { x: 6, y: 7 },
+    ],
+  },
+  {
+    id: 'diagonales',
+    shortLabel: 'Diagonal',
+    obstacles: [
+      { x: 4, y: 6 },
+      { x: 5, y: 4 },
+      { x: 6, y: 4 },
+      { x: 7, y: 2 },
+    ],
+  },
+  {
+    id: 'bastion',
+    shortLabel: 'Bastión',
+    obstacles: [
+      { x: 4, y: 3 },
+      { x: 4, y: 5 },
+      { x: 7, y: 3 },
+      { x: 7, y: 5 },
+    ],
+  },
+  {
+    id: 'abierto',
+    shortLabel: 'Abierto',
+    obstacles: [
+      { x: 4, y: 3 },
+      { x: 7, y: 5 },
+    ],
+  },
+  {
+    id: 'arcos',
+    shortLabel: 'Arcos',
+    obstacles: [
+      { x: 5, y: 0 },
+      { x: 5, y: 8 },
+      { x: 6, y: 3 },
+      { x: 6, y: 5 },
+    ],
+  },
+  {
+    id: 'rombo',
+    shortLabel: 'Rombo',
+    obstacles: [
+      { x: 4, y: 4 },
+      { x: 7, y: 4 },
+      { x: 5, y: 2 },
+      { x: 6, y: 6 },
+    ],
+  },
+];
+
+/**
+ * Generates 3 wall options (A, B, C) for a new map.
+ * Repeats EXACTLY 1 wall preset from the previous map and selects 2 different presets.
+ */
+export function buildMapObstacleOptions(prevIds?: string[] | null): ObstacleLayout[] {
+  let chosen: ObstaclePreset[] = [];
+  if (prevIds && prevIds.length > 0) {
+    const prevPool = OBSTACLE_PRESETS.filter((p) => prevIds.includes(p.id));
+    const freshPool = OBSTACLE_PRESETS.filter((p) => !prevIds.includes(p.id));
+    const repeated = shuffleArray(prevPool).slice(0, 1);
+    const news = shuffleArray(freshPool).slice(0, 2);
+    chosen = shuffleArray([...repeated, ...news]);
+  } else {
+    chosen = shuffleArray(OBSTACLE_PRESETS).slice(0, 3);
+  }
+  const codes: Array<'A' | 'B' | 'C'> = ['A', 'B', 'C'];
+  return chosen.map((p, idx) => ({
+    id: p.id,
+    code: codes[idx],
+    label: `${codes[idx]} · ${p.shortLabel}`,
+    shortLabel: p.shortLabel,
+    obstacles: p.obstacles.filter(inBounds).map((pt) => ({ ...pt })),
+  }));
+}
+
+export function getStageObstacleOptions(_baseObstacles: GridPos[]): ObstacleLayout[] {
+  return buildMapObstacleOptions(null);
+}
+
+export function pickStageObstacleLayout(baseObstacles: GridPos[], excludeId?: string): ObstacleLayout {
+  const pool = getStageObstacleOptions(baseObstacles);
+  const candidates = excludeId ? pool.filter((l) => l.id !== excludeId) : pool;
+  const pickFrom = candidates.length > 0 ? candidates : pool;
+  return pickFrom[Math.floor(Math.random() * pickFrom.length)];
+}
+
+export function findNearestFreeTile(
+  desired: GridPos,
+  obstacles: GridPos[],
+  occupiedKeys: Set<string>
+): GridPos {
+  const obsSet = new Set(obstacles.map(posKey));
+  const start: GridPos = inBounds(desired) ? desired : { x: Math.max(0, Math.min(GRID_COLS - 1, desired.x)), y: Math.max(0, Math.min(GRID_ROWS - 1, desired.y)) };
+  const startKey = posKey(start);
+  if (!obsSet.has(startKey) && !occupiedKeys.has(startKey)) {
+    return start;
+  }
+  const visited = new Set<string>([startKey]);
+  const queue: GridPos[] = [start];
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    for (const n of neighbors4(cur)) {
+      const k = posKey(n);
+      if (visited.has(k)) continue;
+      visited.add(k);
+      if (!obsSet.has(k) && !occupiedKeys.has(k)) {
+        return n;
+      }
+      queue.push(n);
+    }
+  }
+  return start;
 }

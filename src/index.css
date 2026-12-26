@@ -1322,6 +1322,17 @@
   transform-origin: center bottom;
 }
 
+@keyframes griffinAirborneHover {
+  0%, 100% { transform: translateY(-68px) scale(1.04); }
+  50% { transform: translateY(-82px) scale(1.08); }
+}
+
+.animate-griffin-hover {
+  animation: griffinAirborneHover 1.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

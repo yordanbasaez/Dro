@@ -9,6 +9,7 @@ import {
   FloatingPopup,
   GridPos,
   Portal,
+  PrepFormation,
   SpartanWall,
   Spell,
   TimingShotState,
@@ -20,8 +21,14 @@ const TILE_W = 86;
 const TILE_H = 44;
 const TILE_DEPTH = 20;
 
-const ORIGIN_X = 417;
-const ORIGIN_Y = 92;
+const BOARD_MARGIN_X = 68;
+const BOARD_MARGIN_TOP = 112;
+const BOARD_MARGIN_BOTTOM = 100;
+
+const ORIGIN_X = BOARD_MARGIN_X + GRID_ROWS * (TILE_W / 2);
+const ORIGIN_Y = BOARD_MARGIN_TOP + TILE_H / 2;
+const VIEW_W = BOARD_MARGIN_X * 2 + (GRID_COLS + GRID_ROWS) * (TILE_W / 2);
+const VIEW_H = BOARD_MARGIN_TOP + (GRID_COLS + GRID_ROWS) * (TILE_H / 2) + BOARD_MARGIN_BOTTOM;
 
 function isoToScreen(x: number, y: number): { sx: number; sy: number } {
   return {
@@ -150,6 +157,10 @@ interface IsometricBoardProps {
   onConfirmCast?: () => void;
   onCancelCast?: () => void;
   onInspectUnit?: (unitId: string) => void;
+  isPrepPhase?: boolean;
+  prepFormations?: PrepFormation[];
+  selectedPrepId?: number;
+  onSelectPrepFormation?: (id: number) => void;
 }
 
 const TimingBarSvg: React.FC<{
@@ -340,6 +351,10 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
   onConfirmCast,
   onCancelCast,
   onInspectUnit,
+  isPrepPhase = false,
+  prepFormations = [],
+  selectedPrepId = 2,
+  onSelectPrepFormation,
 }) => {
   const b = BIOME_STYLES[biome];
   const activeUnit = units.find((u) => u.id === activeUnitId && u.alive) ?? null;
@@ -383,6 +398,29 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
     spellTargets.forEach((p) => s.add(posKey(p)));
     return s;
   }, [spellTargets]);
+
+  const prepHeroTileMap = useMemo(() => {
+    const m = new Map<string, number>();
+    if (!isPrepPhase) return m;
+    for (const f of prepFormations) {
+      for (const p of f.heroSpawns) {
+        if (!m.has(posKey(p)) || f.id === selectedPrepId) {
+          m.set(posKey(p), f.id);
+        }
+      }
+    }
+    return m;
+  }, [isPrepPhase, prepFormations, selectedPrepId]);
+
+  const prepEnemyTileSet = useMemo(() => {
+    const s = new Set<string>();
+    if (!isPrepPhase) return s;
+    const selected = prepFormations.find((f) => f.id === selectedPrepId);
+    if (selected) {
+      for (const p of selected.enemySpawns) s.add(posKey(p));
+    }
+    return s;
+  }, [isPrepPhase, prepFormations, selectedPrepId]);
 
   const spellRangeSet = useMemo(() => {
     const s = new Set<string>();
@@ -682,8 +720,8 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
       }`}
     >
       <svg
-        viewBox="0 0 920 495"
-        className="w-full h-full max-w-[1060px] max-h-[590px] drop-shadow-[0_18px_28px_rgba(10,20,30,0.42)]"
+        viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
+        className="w-full h-full max-w-[1280px] max-h-[720px] drop-shadow-[0_18px_28px_rgba(10,20,30,0.42)]"
         role="img"
         aria-label="Tablero táctico isométrico de Drakoa"
       >
@@ -758,6 +796,13 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                   if (holdFiredRef.current) {
                     holdFiredRef.current = false;
                     return;
+                  }
+                  if (isPrepPhase && onSelectPrepFormation) {
+                    const fId = prepHeroTileMap.get(key);
+                    if (fId !== undefined) {
+                      onSelectPrepFormation(fId);
+                      return;
+                    }
                   }
                   onClickTile({ x, y });
                 }}
@@ -906,6 +951,33 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                   </g>
                 )}
 
+                {/* Tactical Prep Phase Formation Tiles */}
+                {isPrepPhase && prepHeroTileMap.has(key) && (() => {
+                  const fId = prepHeroTileMap.get(key)!;
+                  const isSel = fId === selectedPrepId;
+                  return (
+                    <polygon
+                      points={`${sx},${sy - hh + 2.5} ${sx + hw - 4.5},${sy} ${sx},${sy + hh - 2.5} ${sx - hw + 4.5},${sy}`}
+                      fill={isSel ? '#06b6d4' : '#38bdf8'}
+                      fillOpacity={isSel ? (isHovered ? 0.52 : 0.38) : isHovered ? 0.34 : 0.16}
+                      stroke={isSel ? '#67e8f9' : '#bae6fd'}
+                      strokeWidth={isSel ? 2.6 : 1.7}
+                      strokeDasharray={isSel ? undefined : '4 3'}
+                    />
+                  );
+                })()}
+                {isPrepPhase && !prepHeroTileMap.has(key) && prepEnemyTileSet.has(key) && (
+                  <polygon
+                    points={`${sx},${sy - hh + 3} ${sx + hw - 5},${sy} ${sx},${sy + hh - 3} ${sx - hw + 5},${sy}`}
+                    fill="#ef4444"
+                    fillOpacity="0.16"
+                    stroke="#fca5a5"
+                    strokeWidth="1.6"
+                    strokeDasharray="4 3"
+                    pointerEvents="none"
+                  />
+                )}
+
                 {/* Active tile hover ring */}
                 {isHovered && !isObs && !isReachable && !isSpellTarget && (
                   <polygon
@@ -920,6 +992,67 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
             );
           })}
         </g>
+
+        {/* Floating clickable 1-4 badges for Prep Formations */}
+        {isPrepPhase && prepFormations.length > 0 && (
+          <g>
+            {prepFormations.map((f) => {
+              const { sx, sy } = isoToScreen(f.anchor.x, f.anchor.y);
+              const isSel = f.id === selectedPrepId;
+              return (
+                <g
+                  key={`prep-badge-${f.id}`}
+                  transform={`translate(${sx}, ${sy - 4})`}
+                  onClick={() => onSelectPrepFormation?.(f.id)}
+                  className="cursor-pointer"
+                >
+                  <circle
+                    cx="0"
+                    cy="0"
+                    r={isSel ? 15 : 13}
+                    fill={isSel ? '#0e7490' : '#1e293b'}
+                    fillOpacity={isSel ? 0.96 : 0.86}
+                    stroke={isSel ? '#fde047' : '#7dd3fc'}
+                    strokeWidth={isSel ? 2.6 : 1.8}
+                  />
+                  <text
+                    x="0"
+                    y="4.5"
+                    textAnchor="middle"
+                    fontSize={isSel ? '13' : '11.5'}
+                    fontWeight="900"
+                    fill={isSel ? '#fef08a' : '#e0f2fe'}
+                  >
+                    {f.id}
+                  </text>
+                  <g transform="translate(0, 21)" pointerEvents="none">
+                    <rect
+                      x="-24"
+                      y="-7"
+                      width="48"
+                      height="14"
+                      rx="5"
+                      fill="#0f172a"
+                      fillOpacity="0.82"
+                      stroke={isSel ? '#67e8f9' : '#475569'}
+                      strokeWidth="1"
+                    />
+                    <text
+                      x="0"
+                      y="3.5"
+                      textAnchor="middle"
+                      fontSize="8.5"
+                      fontWeight="800"
+                      fill={isSel ? '#a5f3fc' : '#e2e8f0'}
+                    >
+                      {f.shortLabel}
+                    </text>
+                  </g>
+                </g>
+              );
+            })}
+          </g>
+        )}
 
         {/* Active Bomb Glyph Walls (straight & diagonal lines between bombs, max 4 tiles) */}
         {(activeGlyphs.tiles.size > 0 || previewGlyphLinks.length > 0 || overLimitGlyphPreviews.length > 0) && (
@@ -1612,46 +1745,65 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                   />
                 )}
 
-                {/* Ground drop shadow */}
-                <ellipse cx="0" cy="4" rx={u.isBoss ? 39 : 21} ry={u.isBoss ? 16 : 9} fill="rgba(18,12,8,0.44)" />
+                {/* Ground drop shadow (smaller & softer while flying high) */}
+                {u.airborne ? (
+                  <g pointerEvents="none">
+                    <ellipse cx="0" cy="4" rx={u.isBoss ? 26 : 16} ry={u.isBoss ? 10 : 6} fill="rgba(18,12,8,0.28)" />
+                    <ellipse
+                      cx="0"
+                      cy="4"
+                      rx={u.isBoss ? 44 : 26}
+                      ry={u.isBoss ? 18 : 11}
+                      fill="none"
+                      stroke="#facc15"
+                      strokeWidth="2.4"
+                      strokeDasharray="7 5"
+                      className="animate-portal-pulse"
+                    />
+                  </g>
+                ) : (
+                  <ellipse cx="0" cy="4" rx={u.isBoss ? 39 : 21} ry={u.isBoss ? 16 : 9} fill="rgba(18,12,8,0.44)" />
+                )}
 
                 {/* Cel-shaded Character / Dragon Sprite with directional action motion */}
-                <g
-                  className={
-                    u.portalAnim === 'vanish'
-                      ? 'animate-portal-vanish-unit'
-                      : u.portalAnim === 'emerge'
-                        ? 'animate-portal-emerge-unit'
-                        : u.portalAnim === 'dash'
-                          ? 'animate-portal-dash-unit'
-                          : u.hitFlash
-                            ? u.facing === 'right'
-                              ? 'animate-recoil-right'
-                              : 'animate-recoil-left'
-                            : u.attackAnim
+                <g className={u.airborne ? 'animate-griffin-hover' : ''}>
+                  <g
+                    className={
+                      u.portalAnim === 'vanish'
+                        ? 'animate-portal-vanish-unit'
+                        : u.portalAnim === 'emerge'
+                          ? 'animate-portal-emerge-unit'
+                          : u.portalAnim === 'dash'
+                            ? 'animate-portal-dash-unit'
+                            : u.hitFlash
                               ? u.facing === 'right'
-                                ? 'animate-lunge-right'
-                                : 'animate-lunge-left'
-                              : u.hopAnim
-                                ? 'animate-hop-arc'
-                                : ''
-                  }
-                >
-                  {u.team === 'player' && u.archetype ? (
-                    <HeroSprite
-                      archetype={u.archetype}
-                      facing={u.facing}
-                      isActive={isAct}
-                      isBeastForm={Boolean(u.beastFormTurns && u.beastFormTurns > 0)}
-                    />
-                  ) : (
-                    <DragonSprite
-                      variant={u.dragonVariant ?? 'fire_drake'}
-                      element={u.element}
-                      facing={u.facing}
-                      isBoss={u.isBoss}
-                    />
-                  )}
+                                ? 'animate-recoil-right'
+                                : 'animate-recoil-left'
+                              : u.attackAnim
+                                ? u.facing === 'right'
+                                  ? 'animate-lunge-right'
+                                  : 'animate-lunge-left'
+                                : u.hopAnim
+                                  ? 'animate-hop-arc'
+                                  : ''
+                    }
+                  >
+                    {u.team === 'player' && u.archetype ? (
+                      <HeroSprite
+                        archetype={u.archetype}
+                        facing={u.facing}
+                        isActive={isAct}
+                        isBeastForm={Boolean(u.beastFormTurns && u.beastFormTurns > 0)}
+                      />
+                    ) : (
+                      <DragonSprite
+                        variant={u.dragonVariant ?? 'fire_drake'}
+                        element={u.element}
+                        facing={u.facing}
+                        isBoss={u.isBoss}
+                      />
+                    )}
+                  </g>
                 </g>
 
                 {/* Golden Invulnerability barrier (Golden Griffin boss) */}
@@ -1682,7 +1834,22 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                 )}
 
                 {/* Crisp floating HP & Shield bar directly above head */}
-                <g transform={`translate(0, ${u.isBoss ? -116 : u.beastFormTurns ? -86 : -70})`} pointerEvents="none">
+                <g transform={`translate(0, ${(u.isBoss ? -116 : u.beastFormTurns ? -86 : -70) - (u.airborne ? 72 : 0)})`} pointerEvents="none">
+                  {u.airborne && (
+                    <text
+                      x="0"
+                      y="-14"
+                      textAnchor="middle"
+                      fontSize="9.5"
+                      fontWeight="900"
+                      fill="#fde047"
+                      stroke="#451a03"
+                      strokeWidth="3.2"
+                      paintOrder="stroke"
+                    >
+                      EN EL AIRE · ×2
+                    </text>
+                  )}
                   {u.statuses.some((s) => s.type === 'invulnerable') && (
                     <text
                       x="0"
@@ -1851,25 +2018,27 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                             fill={
                               st.type === 'burn'
                                 ? '#f97316'
-                                : st.type === 'frost'
-                                  ? '#38bdf8'
-                                  : st.type === 'root'
-                                    ? '#84cc16'
-                                    : st.type === 'pa_loss'
-                                      ? '#6366f1'
-                                      : st.type === 'griffin_buff'
-                                        ? '#a855f7'
-                                        : st.type === 'fury'
-                                          ? '#ef4444'
-                                          : st.type === 'invulnerable'
-                                            ? '#facc15'
-                                            : '#e11d48'
+                                : st.type === 'pm_burn'
+                                  ? '#ea580c'
+                                  : st.type === 'frost'
+                                    ? '#38bdf8'
+                                    : st.type === 'root'
+                                      ? '#84cc16'
+                                      : st.type === 'pa_loss'
+                                        ? '#6366f1'
+                                        : st.type === 'griffin_buff'
+                                          ? '#a855f7'
+                                          : st.type === 'fury'
+                                            ? '#ef4444'
+                                            : st.type === 'invulnerable'
+                                              ? '#facc15'
+                                              : '#e11d48'
                             }
-                            stroke="#1c140e"
+                            stroke={st.type === 'pm_burn' ? '#fef08a' : '#1c140e'}
                             strokeWidth="1.2"
                           />
                           <text x="0" y="3" textAnchor="middle" fontSize="6.8" fontWeight="900" fill={st.type === 'invulnerable' ? '#451a03' : '#fff'}>
-                            {st.type === 'burn'
+                            {st.type === 'burn' || st.type === 'pm_burn'
                               ? 'Q'
                               : st.type === 'frost'
                                 ? 'E'
