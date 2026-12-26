@@ -172,8 +172,8 @@ function buildEnemyUnits(dungeon: DungeonDefinition, stageIdx: number): Unit[] {
     atk: Math.round(e.atk * 0.85),
     level: dungeon.recommendedLevel + (e.isBoss ? 1 : 0),
     portrait: e.isBoss ? dungeon.bossPortrait : undefined,
-    statuses: [],
-    cooldowns: {},
+    statuses: e.variant === 'griffin_gold_boss' ? [{ type: 'invulnerable', turns: 99, value: 1 }] : [],
+    cooldowns: (e.variant === 'griffin_gold_boss' ? { gold_invuln: 3 } : {}) as Record<string, number>,
     alive: true,
   }));
 
@@ -1557,6 +1557,7 @@ export default function App() {
           griffinBuffPa += 1;
           griffinBuffPm += 1;
         }
+        if (st.type === 'invulnerable') return st;
         return { ...st, turns: st.turns - 1 };
       })
       .filter((st) => st.turns > 0);
@@ -1565,6 +1566,13 @@ export default function App() {
     Object.entries(nextUnit.cooldowns).forEach(([k, v]) => {
       if (v > 1) updatedCooldowns[k] = v - 1;
     });
+
+    // Golden Griffin boss reactivates invulnerability every 3 turns
+    let reactivatedGoldInvuln = false;
+    if (nextUnit.dragonVariant === 'griffin_gold_boss' && !updatedCooldowns.gold_invuln) {
+      reactivatedGoldInvuln = true;
+      updatedCooldowns.gold_invuln = 3;
+    }
 
     // Check start-of-turn Tymador Glyph Wall damage for enemies
     let glyphDmg = 0;
@@ -1608,7 +1616,13 @@ export default function App() {
     const activeBuffPa = keepBeastBuff ? Math.min(2, nextUnit.beastBuffPa ?? 0) : 0;
     const activeBuffPm = keepBeastBuff ? Math.min(2, nextUnit.beastBuffPm ?? 0) : 0;
     const nextEagleEyeTurns = Math.max(0, (nextUnit.eagleEyeTurns ?? 0) - 1);
-    const nextStatusesStart = glyphDmg > 0 ? applyGlyphWeaken(updatedStatuses) : updatedStatuses;
+    let nextStatusesStart = glyphDmg > 0 ? applyGlyphWeaken(updatedStatuses) : updatedStatuses;
+    if (reactivatedGoldInvuln) {
+      nextStatusesStart = [
+        ...nextStatusesStart.filter((s) => s.type !== 'invulnerable'),
+        { type: 'invulnerable', turns: 99, value: 1 },
+      ];
+    }
 
     localUnits = localUnits.map((u) =>
       u.id === nextUnit!.id
@@ -1628,6 +1642,8 @@ export default function App() {
             eagleEyeTurns: nextEagleEyeTurns,
             castsThisTurn: 0,
             hitsByTarget: {},
+            pmSpentLastTurn: u.pmSpentThisTurn ?? 0,
+            pmSpentThisTurn: 0,
             portrait: revertedFromBeast ? GAME_ASSETS.beastmasterPortrait : u.portrait,
           }
         : u
@@ -1637,6 +1653,12 @@ export default function App() {
     if (revertedFromBeast) {
       spawnPopup(nextUnit.pos, 'FORMA HUMANA', 'status');
       addLog(`${nextUnit.name} regresa a su forma humana.`, 'player', 'earth');
+    }
+    if (reactivatedGoldInvuln) {
+      sfx.shield();
+      spawnVfx('shield', 'air', nextUnit.pos, nextUnit.pos);
+      spawnPopup(nextUnit.pos, '¡INVULNERABLE!', 'shield');
+      addLog(`¡${nextUnit.name} reactiva su Invulnerabilidad dorada! El próximo hechizo se la romperá.`, 'enemy', 'air');
     }
 
     if (burnDmg > 0) {
@@ -1791,7 +1813,16 @@ export default function App() {
 
       if (battleTokenRef.current !== token) return;
       setUnits((prev) =>
-        prev.map((u) => (u.id === unitId ? { ...u, pm: Math.max(0, u.pm - cost), portalAnim: undefined } : u))
+        prev.map((u) =>
+          u.id === unitId
+            ? {
+                ...u,
+                pm: Math.max(0, u.pm - cost),
+                pmSpentThisTurn: (u.pmSpentThisTurn ?? 0) + cost,
+                portalAnim: undefined,
+              }
+            : u
+        )
       );
       if (viaPortal) {
         addLog(`${unitsRef.current.find((u) => u.id === unitId)?.name ?? 'Héroe'} atravesó un Portal Astral.`, 'portal', 'air');
@@ -2158,6 +2189,22 @@ export default function App() {
           if (spell.maxCastsPerTarget && (casterNow.hitsByTarget?.[occ.id] ?? 0) >= spell.maxCastsPerTarget) {
             continue;
           }
+          if (occ.statuses.some((s) => s.type === 'invulnerable')) {
+            localUnits = localUnits.map((u) => {
+              if (u.id === occ.id) {
+                return { ...u, statuses: u.statuses.filter((s) => s.type !== 'invulnerable') };
+              }
+              if (u.id === caster.id && spell.maxCastsPerTarget) {
+                const prevHits = u.hitsByTarget ?? {};
+                return { ...u, hitsByTarget: { ...prevHits, [occ.id]: (prevHits[occ.id] ?? 0) + 1 } };
+              }
+              return u;
+            });
+            sfx.shield();
+            spawnPopup(p, 'INMUNIDAD ROTA', 'shield');
+            addLog(`¡${caster.name} rompe la Invulnerabilidad de ${occ.name}!`, 'player', 'air');
+            continue;
+          }
           const res = computeDamage({
             baseDamage: spell.baseDamage ?? 30,
             attacker: freshHound,
@@ -2284,6 +2331,15 @@ export default function App() {
         for (const bt of blastTiles) {
           const occ = unitAt(bt, localUnits);
           if (!occ || occ.team !== 'enemy') continue;
+          if (occ.statuses.some((s) => s.type === 'invulnerable')) {
+            localUnits = localUnits.map((u) =>
+              u.id === occ.id ? { ...u, statuses: u.statuses.filter((s) => s.type !== 'invulnerable') } : u
+            );
+            sfx.shield();
+            spawnPopup(occ.pos, 'INMUNIDAD ROTA', 'shield');
+            addLog(`¡Bomba Ambulante rompe la Invulnerabilidad de ${occ.name}!`, 'player', 'fire');
+            continue;
+          }
           const calc = computeDamage({
             baseDamage: spell.baseDamage ?? 72,
             attacker: caster,
@@ -2515,6 +2571,15 @@ export default function App() {
           for (const bt of blastTiles) {
             const occ = unitAt(bt, localUnits);
             if (!occ || occ.team !== 'enemy') continue;
+            if (occ.statuses.some((s) => s.type === 'invulnerable')) {
+              localUnits = localUnits.map((u) =>
+                u.id === occ.id ? { ...u, statuses: u.statuses.filter((s) => s.type !== 'invulnerable') } : u
+              );
+              sfx.shield();
+              spawnPopup(occ.pos, 'INMUNIDAD ROTA', 'shield');
+              addLog(`¡La detonación rompe la Invulnerabilidad de ${occ.name}!`, 'player', bm.element);
+              continue;
+            }
             const chargeMult = 1 + (bm.charge ?? 0) * 0.25 + (bm.bonusDmgPct ?? 0);
             const calc = computeDamage({
               baseDamage: spell.baseDamage ?? 48,
@@ -2870,6 +2935,15 @@ export default function App() {
               spawnPopup(p, `+${spell.baseHeal}`, 'heal');
               sfx.heal();
             } else if (occ.team === 'enemy' && spell.baseDamage) {
+              if (occ.statuses.some((s) => s.type === 'invulnerable')) {
+                localUnits = localUnits.map((u) =>
+                  u.id === occ.id ? { ...u, statuses: u.statuses.filter((s) => s.type !== 'invulnerable') } : u
+                );
+                sfx.shield();
+                spawnPopup(p, 'INMUNIDAD ROTA', 'shield');
+                addLog(`¡${spell.name} rompe la Invulnerabilidad de ${occ.name}!`, 'player', spell.element);
+                continue;
+              }
               const res = computeDamage({
                 baseDamage: spell.baseDamage,
                 attacker: localUnits.find((u) => u.id === caster.id)!,
@@ -3140,17 +3214,67 @@ export default function App() {
           if (isElementalMastery && hitUnitIds.size === 1) {
             spawnPopup(freshCaster.pos, 'MAESTRÍA +20%', 'portal');
           }
-          const calc = computeDamage({
-            baseDamage: spell.baseDamage,
-            attacker: freshCaster,
-            defender: target,
-            element: spell.element,
-            distance: manhattan(freshCaster.pos, target.pos),
-            portalMultiplier: portalMult * scaleMult * masteryMult * auraMult,
-            timingMultiplier: timingOutcome?.multiplier ?? 1,
-            distanceBonus: spell.distanceBonus,
-            missingHpBonus: spell.missingHpBonus,
-          });
+          if (target.statuses.some((s) => s.type === 'invulnerable')) {
+            localUnits = localUnits.map((u) => {
+              if (u.id === target.id) {
+                return { ...u, statuses: u.statuses.filter((s) => s.type !== 'invulnerable') };
+              }
+              if (u.id === freshCaster.id) {
+                const nextLastEl = u.archetype === 'elemental_mage' ? spell.element : u.lastElementCast;
+                if (spell.maxCastsPerTarget && target.team === 'enemy') {
+                  const prevHits = u.hitsByTarget ?? {};
+                  return {
+                    ...u,
+                    lastElementCast: nextLastEl,
+                    hitsByTarget: { ...prevHits, [target.id]: (prevHits[target.id] ?? 0) + 1 },
+                  };
+                }
+                return { ...u, lastElementCast: nextLastEl };
+              }
+              return u;
+            });
+            setUnits(localUnits);
+            sfx.shield();
+            triggerShake();
+            spawnPopup(target.pos, 'INMUNIDAD ROTA', 'shield');
+            addLog(
+              `¡${spell.name} impacta y rompe la Invulnerabilidad de ${target.name}! Ya recibe daño normal.`,
+              'player',
+              spell.element
+            );
+            continue;
+          }
+
+          const isFixedDamageSpell = spell.fixedDamage !== undefined;
+          const lastTurnPm = freshCaster.pmSpentLastTurn ?? 0;
+          const pmBonusDmg = isFixedDamageSpell ? lastTurnPm * (spell.bonusPerLastTurnPm ?? 0) : 0;
+          const calc = isFixedDamageSpell
+            ? {
+                amount: Math.max(0, Math.round((spell.fixedDamage ?? 0) + pmBonusDmg)),
+                isCrit: false,
+                elementRelation: 'neutral' as const,
+                furyBonus: 0,
+                rangeBonus: false,
+              }
+            : computeDamage({
+                baseDamage: spell.baseDamage,
+                attacker: freshCaster,
+                defender: target,
+                element: spell.element,
+                distance: manhattan(freshCaster.pos, target.pos),
+                portalMultiplier: portalMult * scaleMult * masteryMult * auraMult,
+                timingMultiplier: timingOutcome?.multiplier ?? 1,
+                distanceBonus: spell.distanceBonus,
+                missingHpBonus: spell.missingHpBonus,
+              });
+          if (isFixedDamageSpell && pmBonusDmg > 0 && hitUnitIds.size === 1) {
+            spawnPopup(freshCaster.pos, `+${pmBonusDmg} PM`, 'portal');
+            addLog(
+              `Pasiva de ${spell.name}: +${pmBonusDmg} de daño fijo (${lastTurnPm} PM usados en el último turno).`,
+              'player',
+              spell.element
+            );
+          }
 
           const shieldAbs = Math.min(target.shield, calc.amount);
           const hpDmg = calc.amount - shieldAbs;
@@ -3252,29 +3376,41 @@ export default function App() {
               triggerAttackAnim(hound.id);
               sfx.beastBite();
               spawnVfx('beast_big_bite', 'earth', hound.pos, curTarget.pos);
-              const biteCalc = computeDamage({
-                baseDamage: 38,
-                attacker: hound,
-                defender: curTarget,
-                element: 'earth',
-                distance: 1,
-              });
-              const bShieldAbs = Math.min(curTarget.shield, biteCalc.amount);
-              const bNextHp = Math.max(0, curTarget.hp - (biteCalc.amount - bShieldAbs));
-              localUnits = localUnits.map((u) =>
-                u.id === curTarget.id
-                  ? { ...u, hp: bNextHp, shield: curTarget.shield - bShieldAbs, alive: bNextHp > 0 }
-                  : u
-              );
-              setUnits(localUnits);
-              flashUnit(curTarget.id);
-              triggerShake();
-              spawnPopup(curTarget.pos, `MORDISCO -${biteCalc.amount}!`, 'crit');
-              addLog(
-                `¡El Perro Bestia se lanza con Torin y muerde a ${curTarget.name} (-${biteCalc.amount} extra)!`,
-                'player',
-                'earth'
-              );
+              if (curTarget.statuses.some((s) => s.type === 'invulnerable')) {
+                localUnits = localUnits.map((u) =>
+                  u.id === curTarget.id
+                    ? { ...u, statuses: u.statuses.filter((s) => s.type !== 'invulnerable') }
+                    : u
+                );
+                setUnits(localUnits);
+                sfx.shield();
+                spawnPopup(curTarget.pos, 'INMUNIDAD ROTA', 'shield');
+                addLog(`¡El Perro Bestia rompe la Invulnerabilidad de ${curTarget.name}!`, 'player', 'earth');
+              } else {
+                const biteCalc = computeDamage({
+                  baseDamage: 38,
+                  attacker: hound,
+                  defender: curTarget,
+                  element: 'earth',
+                  distance: 1,
+                });
+                const bShieldAbs = Math.min(curTarget.shield, biteCalc.amount);
+                const bNextHp = Math.max(0, curTarget.hp - (biteCalc.amount - bShieldAbs));
+                localUnits = localUnits.map((u) =>
+                  u.id === curTarget.id
+                    ? { ...u, hp: bNextHp, shield: curTarget.shield - bShieldAbs, alive: bNextHp > 0 }
+                    : u
+                );
+                setUnits(localUnits);
+                flashUnit(curTarget.id);
+                triggerShake();
+                spawnPopup(curTarget.pos, `MORDISCO -${biteCalc.amount}!`, 'crit');
+                addLog(
+                  `¡El Perro Bestia se lanza con Torin y muerde a ${curTarget.name} (-${biteCalc.amount} extra)!`,
+                  'player',
+                  'earth'
+                );
+              }
             }
           }
 
@@ -4222,6 +4358,13 @@ export default function App() {
                   detail: `+1 PA · +1 PM · +${st.value}% daño · ${st.turns}t`,
                   isBuff: true,
                 });
+              } else if (st.type === 'invulnerable') {
+                statusEntries.push({
+                  key: `invuln-${idx}`,
+                  label: 'Invulnerable',
+                  detail: 'Bloquea 1 hechizo (luego se rompe)',
+                  isBuff: true,
+                });
               }
             });
             return (
@@ -4448,7 +4591,7 @@ export default function App() {
                               : activeUnit.eagleEyeTurns && activeUnit.eagleEyeTurns > 0
                                 ? `Ojo de Halcón · ${activeUnit.eagleEyeTurns}t (+3 Alc)`
                                 : activeUnit.archetype === 'elemental_mage'
-                                  ? `Auras: ${activeUnit.elementalAuras?.length ?? 0}/4 (+${(activeUnit.elementalAuras?.length ?? 0) * 20}% Conv.)${activeUnit.lastElementCast ? ` · ${ELEMENT_META[activeUnit.lastElementCast].label}` : ''}`
+                                  ? `Auras: ${activeUnit.elementalAuras?.length ?? 0}/4 · PM ant.: ${activeUnit.pmSpentLastTurn ?? 0}`
                                   : `Niv. ${activeUnit.level}`}
                       </span>
                     </div>

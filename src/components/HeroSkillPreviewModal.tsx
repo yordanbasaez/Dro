@@ -443,7 +443,7 @@ const PreviewStageVfx: React.FC<{ hero: HeroDefinition; spell: Spell; cycleKey: 
             </g>
           </g>
           <text x={ex} y={ey - 86} textAnchor="middle" fontSize="22" fontWeight="900" fill="#fdba74" stroke="#7c2d12" strokeWidth="4.5" paintOrder="stroke" className="animate-float-popup">
-            -98 · EXPLOSIÓN
+            -84 · FIJO (+PM)
           </text>
         </g>
       );

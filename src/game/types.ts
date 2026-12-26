@@ -29,7 +29,7 @@ export type BattlePhase =
   | 'victory'
   | 'defeat';
 
-export type StatusType = 'vulnerable' | 'burn' | 'root' | 'frost' | 'fury' | 'pa_loss' | 'griffin_buff';
+export type StatusType = 'vulnerable' | 'burn' | 'root' | 'frost' | 'fury' | 'pa_loss' | 'griffin_buff' | 'invulnerable';
 
 export interface StatusEffect {
   type: StatusType;
@@ -101,6 +101,8 @@ export interface Spell {
   aoe: SpellAoeType;
   cooldown?: number;
   baseDamage?: number;
+  fixedDamage?: number;
+  bonusPerLastTurnPm?: number;
   baseHeal?: number;
   shieldGain?: number;
   shieldSelfPercent?: number;
@@ -248,6 +250,8 @@ export interface Unit {
   hitsByTarget?: Record<string, number>;
   lastElementCast?: ElementType;
   elementalAuras?: ElementType[];
+  pmSpentThisTurn?: number;
+  pmSpentLastTurn?: number;
 }
 
 export interface StageDefinition {

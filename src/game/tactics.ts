@@ -605,6 +605,17 @@ export function computeDamage(params: {
     missingHpBonus,
   } = params;
 
+  if (defender.statuses.some((s) => s.type === 'invulnerable')) {
+    const el = getElementalMultiplier(element, defender.element);
+    return {
+      amount: 0,
+      isCrit: false,
+      elementRelation: el.relation,
+      furyBonus: 0,
+      rangeBonus: false,
+    };
+  }
+
   let dmg = baseDamage + attacker.atk;
 
   // Optional missing HP bonus if a spell ever uses it

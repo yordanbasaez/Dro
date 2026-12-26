@@ -1654,8 +1654,50 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                   )}
                 </g>
 
+                {/* Golden Invulnerability barrier (Golden Griffin boss) */}
+                {u.statuses.some((s) => s.type === 'invulnerable') && (
+                  <g transform={`translate(0, ${u.isBoss ? -48 : -32})`} pointerEvents="none" className="animate-portal-pulse">
+                    <ellipse
+                      cx="0"
+                      cy="0"
+                      rx={u.isBoss ? 58 : 34}
+                      ry={u.isBoss ? 64 : 38}
+                      fill="#facc15"
+                      fillOpacity="0.16"
+                      stroke="#fef08a"
+                      strokeWidth="3.2"
+                      strokeDasharray="10 6"
+                    />
+                    <ellipse
+                      cx="0"
+                      cy="0"
+                      rx={u.isBoss ? 50 : 28}
+                      ry={u.isBoss ? 56 : 32}
+                      fill="none"
+                      stroke="#f59e0b"
+                      strokeWidth="1.8"
+                      opacity="0.85"
+                    />
+                  </g>
+                )}
+
                 {/* Crisp floating HP & Shield bar directly above head */}
                 <g transform={`translate(0, ${u.isBoss ? -116 : u.beastFormTurns ? -86 : -70})`} pointerEvents="none">
+                  {u.statuses.some((s) => s.type === 'invulnerable') && (
+                    <text
+                      x="0"
+                      y="-14"
+                      textAnchor="middle"
+                      fontSize="9.5"
+                      fontWeight="900"
+                      fill="#fef08a"
+                      stroke="#78350f"
+                      strokeWidth="3.2"
+                      paintOrder="stroke"
+                    >
+                      INVULNERABLE
+                    </text>
+                  )}
                   {u.beastFormTurns && u.beastFormTurns > 0 && (
                     <text
                       x="0"
@@ -1819,12 +1861,14 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                                         ? '#a855f7'
                                         : st.type === 'fury'
                                           ? '#ef4444'
-                                          : '#e11d48'
+                                          : st.type === 'invulnerable'
+                                            ? '#facc15'
+                                            : '#e11d48'
                             }
                             stroke="#1c140e"
                             strokeWidth="1.2"
                           />
-                          <text x="0" y="3" textAnchor="middle" fontSize="6.8" fontWeight="900" fill="#fff">
+                          <text x="0" y="3" textAnchor="middle" fontSize="6.8" fontWeight="900" fill={st.type === 'invulnerable' ? '#451a03' : '#fff'}>
                             {st.type === 'burn'
                               ? 'Q'
                               : st.type === 'frost'
@@ -1837,7 +1881,9 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                                       ? 'B'
                                       : st.type === 'fury'
                                         ? 'F'
-                                        : 'V'}
+                                        : st.type === 'invulnerable'
+                                          ? 'I'
+                                          : 'V'}
                           </text>
                         </g>
                       ))}
