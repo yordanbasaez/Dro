@@ -12,7 +12,11 @@ export type WorldZoneId =
   | 'map_dungeon'
   | 'map_griffins_west'
   | 'map_griffins_east'
-  | 'map_griffins_dungeon';
+  | 'map_griffins_dungeon'
+  | 'map_unicorns_crystal'
+  | 'map_unicorns_lunar'
+  | 'map_unicorns_solar'
+  | 'map_unicorns_dungeon';
 
 export interface WorldEncounter {
   id: string;
@@ -20,6 +24,8 @@ export interface WorldEncounter {
   name: string;
   element: ElementType;
   variant: DragonVariant;
+  secondaryVariant?: DragonVariant;
+  secondaryElement?: ElementType;
   isBoss?: boolean;
   isDungeon?: boolean;
   requiredLevel?: number;
@@ -47,23 +53,23 @@ interface WorldZoneMeta {
 export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
   map_west: {
     id: 'map_west',
-    indexLabel: 'Zona 1/6',
+    indexLabel: 'Zona 1/10',
     name: 'Pradera del Alba',
     subtitle: 'Dragones Niv. 1–2',
-    image: GAME_ASSETS.world1Map,
+    image: GAME_ASSETS.dragonWorldWest,
     rightZone: {
       id: 'map_east',
       label: 'Ruinas (Niv. 3–4)',
-      entryPos: { x: 465, y: 585 },
+      entryPos: { x: 380, y: 710 },
     },
     bounds: { minX: 200, maxX: 1390, minY: 155, maxY: 770, cx: 805, cy: 485, rx: 640, ry: 335 },
   },
   map_east: {
     id: 'map_east',
-    indexLabel: 'Zona 2/6',
+    indexLabel: 'Zona 2/10',
     name: 'Ruinas de la Tempestad',
     subtitle: 'Dragones Niv. 3–4',
-    image: GAME_ASSETS.world1EastMap,
+    image: GAME_ASSETS.dragonWorldEast,
     leftZone: {
       id: 'map_west',
       label: 'Pradera del Alba',
@@ -72,38 +78,38 @@ export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
     downZone: {
       id: 'map_dungeon',
       label: 'Mazmorra del Jefe',
-      entryPos: { x: 645, y: 495 },
+      entryPos: { x: 650, y: 630 },
     },
-    bounds: { minX: 290, maxX: 1360, minY: 195, maxY: 750, cx: 810, cy: 490, rx: 560, ry: 300 },
+    bounds: { minX: 260, maxX: 1390, minY: 195, maxY: 775, cx: 815, cy: 500, rx: 590, ry: 315 },
   },
   map_dungeon: {
     id: 'map_dungeon',
-    indexLabel: 'Zona 3/6',
+    indexLabel: 'Zona 3/10',
     name: 'Cima del Archidragón',
     subtitle: 'Mazmorra · Niv. 5+',
-    image: GAME_ASSETS.world1DungeonMap,
+    image: GAME_ASSETS.dragonWorldDungeon,
     upZone: {
       id: 'map_east',
       label: 'Ruinas de la Tempestad',
-      entryPos: { x: 830, y: 590 },
+      entryPos: { x: 1210, y: 580 },
     },
     downZone: {
       id: 'map_griffins_west',
       label: 'Valle de los Grifos',
-      entryPos: { x: 790, y: 520 },
+      entryPos: { x: 795, y: 365 },
     },
-    bounds: { minX: 340, maxX: 1290, minY: 230, maxY: 710, cx: 805, cy: 475, rx: 490, ry: 270 },
+    bounds: { minX: 260, maxX: 1290, minY: 230, maxY: 775, cx: 790, cy: 505, rx: 540, ry: 295 },
   },
   map_griffins_west: {
     id: 'map_griffins_west',
-    indexLabel: 'Zona 4/6',
+    indexLabel: 'Zona 4/10',
     name: 'Valle de los Grifos',
     subtitle: 'Grifos · 5 PM',
     image: GAME_ASSETS.griffinsValleyMap,
     upZone: {
       id: 'map_dungeon',
       label: 'Cima del Archidragón',
-      entryPos: { x: 645, y: 520 },
+      entryPos: { x: 650, y: 630 },
     },
     rightZone: {
       id: 'map_griffins_east',
@@ -114,14 +120,14 @@ export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
   },
   map_griffins_east: {
     id: 'map_griffins_east',
-    indexLabel: 'Zona 5/6',
+    indexLabel: 'Zona 5/10',
     name: 'Santuario Celeste',
     subtitle: 'Grifos · 5 PM',
     image: GAME_ASSETS.griffinsSkyMap,
     leftZone: {
       id: 'map_griffins_west',
       label: 'Valle de los Grifos',
-      entryPos: { x: 1120, y: 500 },
+      entryPos: { x: 1045, y: 625 },
     },
     downZone: {
       id: 'map_griffins_dungeon',
@@ -132,7 +138,7 @@ export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
   },
   map_griffins_dungeon: {
     id: 'map_griffins_dungeon',
-    indexLabel: 'Zona 6/6',
+    indexLabel: 'Zona 6/10',
     name: 'Templo del Grifo Dorado',
     subtitle: 'Mazmorra · Jefe Dorado',
     image: GAME_ASSETS.griffinsGoldDungeonMap,
@@ -141,7 +147,79 @@ export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
       label: 'Santuario Celeste',
       entryPos: { x: 800, y: 545 },
     },
+    rightZone: {
+      id: 'map_unicorns_crystal',
+      label: 'Claro de Cristal (Niv. 11–12)',
+      entryPos: { x: 350, y: 560 },
+    },
     bounds: { minX: 360, maxX: 1240, minY: 235, maxY: 705, cx: 800, cy: 475, rx: 455, ry: 255 },
+  },
+  map_unicorns_crystal: {
+    id: 'map_unicorns_crystal',
+    indexLabel: 'Zona 7/10',
+    name: 'Claro de Cristal',
+    subtitle: 'Unicornios · Niv. 11–12',
+    image: GAME_ASSETS.unicornCrystalMap,
+    leftZone: {
+      id: 'map_griffins_dungeon',
+      label: 'Templo del Grifo Dorado',
+      entryPos: { x: 1090, y: 470 },
+    },
+    rightZone: {
+      id: 'map_unicorns_lunar',
+      label: 'Sendero Lunar (Niv. 12–13)',
+      entryPos: { x: 340, y: 495 },
+    },
+    bounds: { minX: 240, maxX: 1360, minY: 195, maxY: 755, cx: 800, cy: 485, rx: 560, ry: 290 },
+  },
+  map_unicorns_lunar: {
+    id: 'map_unicorns_lunar',
+    indexLabel: 'Zona 8/10',
+    name: 'Sendero Lunar',
+    subtitle: 'Alce Místico · Niv. 13',
+    image: GAME_ASSETS.unicornLunarMap,
+    leftZone: {
+      id: 'map_unicorns_crystal',
+      label: 'Claro de Cristal',
+      entryPos: { x: 1220, y: 495 },
+    },
+    rightZone: {
+      id: 'map_unicorns_solar',
+      label: 'Pradera Solar (Niv. 14)',
+      entryPos: { x: 350, y: 510 },
+    },
+    bounds: { minX: 240, maxX: 1360, minY: 185, maxY: 755, cx: 800, cy: 485, rx: 560, ry: 295 },
+  },
+  map_unicorns_solar: {
+    id: 'map_unicorns_solar',
+    indexLabel: 'Zona 9/10',
+    name: 'Pradera Solar',
+    subtitle: 'Tigre Blanco · Niv. 14',
+    image: GAME_ASSETS.unicornSolarMap,
+    leftZone: {
+      id: 'map_unicorns_lunar',
+      label: 'Sendero Lunar',
+      entryPos: { x: 1220, y: 485 },
+    },
+    rightZone: {
+      id: 'map_unicorns_dungeon',
+      label: 'Mazmorra · Unicornio y Thestral',
+      entryPos: { x: 360, y: 545 },
+    },
+    bounds: { minX: 240, maxX: 1360, minY: 185, maxY: 755, cx: 800, cy: 485, rx: 560, ry: 295 },
+  },
+  map_unicorns_dungeon: {
+    id: 'map_unicorns_dungeon',
+    indexLabel: 'Zona 10/10',
+    name: 'Trono Celestial',
+    subtitle: 'Mazmorra · 2 Jefes (Niv. 15)',
+    image: GAME_ASSETS.unicornRealmMap,
+    leftZone: {
+      id: 'map_unicorns_solar',
+      label: 'Pradera Solar',
+      entryPos: { x: 1210, y: 505 },
+    },
+    bounds: { minX: 280, maxX: 1320, minY: 205, maxY: 745, cx: 800, cy: 480, rx: 520, ry: 280 },
   },
 };
 
@@ -154,8 +232,8 @@ export const WORLD1_ENCOUNTERS: WorldEncounter[] = [
     element: 'fire',
     variant: 'fire_drake',
     level: 1,
-    x: 415,
-    y: 625,
+    x: 475,
+    y: 585,
     dungeonId: 'cripta_brasas',
     stageIdx: 0,
     packLabel: 'Caldera · Niv. 1',
@@ -167,8 +245,8 @@ export const WORLD1_ENCOUNTERS: WorldEncounter[] = [
     element: 'water',
     variant: 'water_drake',
     level: 2,
-    x: 645,
-    y: 275,
+    x: 660,
+    y: 350,
     dungeonId: 'santuario_marea',
     stageIdx: 0,
     packLabel: 'Laguna · Niv. 2',
@@ -181,8 +259,8 @@ export const WORLD1_ENCOUNTERS: WorldEncounter[] = [
     element: 'earth',
     variant: 'earth_drake',
     level: 3,
-    x: 565,
-    y: 395,
+    x: 665,
+    y: 600,
     dungeonId: 'bastion_ambar',
     stageIdx: 0,
     packLabel: 'Ruinas · Niv. 3',
@@ -194,8 +272,8 @@ export const WORLD1_ENCOUNTERS: WorldEncounter[] = [
     element: 'air',
     variant: 'air_drake',
     level: 4,
-    x: 1125,
-    y: 315,
+    x: 1115,
+    y: 345,
     dungeonId: 'nido_tempestad',
     stageIdx: 0,
     packLabel: 'Cornisa · Niv. 4',
@@ -217,7 +295,7 @@ export const WORLD1_ENCOUNTERS: WorldEncounter[] = [
     stageIdx: 0,
     packLabel: '3 Oleadas · Requiere Niv. 5',
   },
-  // Zona 4: Valle de los Grifos (2 mobs: 2 azules & 2 rojos, 5 PM)
+  // Zona 4: Valle de los Grifos (transición volcán → valle: rojos lado volcánico, azules lado valle/agua)
   {
     id: 'w2_griffin_blue',
     zoneId: 'map_griffins_west',
@@ -225,8 +303,8 @@ export const WORLD1_ENCOUNTERS: WorldEncounter[] = [
     element: 'water',
     variant: 'griffin_blue',
     level: 6,
-    x: 515,
-    y: 350,
+    x: 1095,
+    y: 465,
     dungeonId: 'nido_grifo_azul',
     stageIdx: 0,
     packLabel: '2 Azules + 1 Aleatorio · 5 PM',
@@ -238,8 +316,8 @@ export const WORLD1_ENCOUNTERS: WorldEncounter[] = [
     element: 'fire',
     variant: 'griffin_red',
     level: 6,
-    x: 1095,
-    y: 605,
+    x: 505,
+    y: 575,
     dungeonId: 'nido_grifo_rojo',
     stageIdx: 0,
     packLabel: '2 Rojos + 1 Aleatorio · 5 PM',
@@ -288,6 +366,108 @@ export const WORLD1_ENCOUNTERS: WorldEncounter[] = [
     stageIdx: 0,
     packLabel: '3 Oleadas · Jefe Dorado',
   },
+  // Zona 7: Claro de Cristal (Unicornios Niv. 11–12)
+  {
+    id: 'w3_unicorn_crystal_a',
+    zoneId: 'map_unicorns_crystal',
+    name: 'Sapo y Lince',
+    element: 'earth',
+    variant: 'cabbage_frog',
+    secondaryVariant: 'crystal_lynx',
+    secondaryElement: 'fire',
+    level: 11,
+    x: 690,
+    y: 540,
+    dungeonId: 'claro_bestias_niv11',
+    stageIdx: 0,
+    packLabel: '1 Sapo + 1 Lince · Niv. 11',
+  },
+  {
+    id: 'w3_unicorn_crystal_b',
+    zoneId: 'map_unicorns_crystal',
+    name: 'Cerdo y Conejo',
+    element: 'air',
+    variant: 'unicorn_pig',
+    secondaryVariant: 'unicorn_bunny',
+    secondaryElement: 'earth',
+    level: 12,
+    x: 1015,
+    y: 430,
+    dungeonId: 'claro_bestias_niv12',
+    stageIdx: 0,
+    packLabel: '1 Cerdo + 1 Conejo · Niv. 12',
+  },
+  // Zona 8: Sendero Lunar (Alce Místico Niv. 13)
+  {
+    id: 'w3_unicorn_lunar_a',
+    zoneId: 'map_unicorns_lunar',
+    name: 'Alce Místico',
+    element: 'earth',
+    variant: 'mystic_elk',
+    level: 13,
+    x: 660,
+    y: 545,
+    dungeonId: 'arboleda_alce_niv13',
+    stageIdx: 0,
+    packLabel: 'Alce + Sapo + Lince · Niv. 13',
+  },
+  {
+    id: 'w3_unicorn_lunar_b',
+    zoneId: 'map_unicorns_lunar',
+    name: 'Alce Místico',
+    element: 'earth',
+    variant: 'mystic_elk',
+    level: 13,
+    x: 990,
+    y: 405,
+    dungeonId: 'arboleda_alce_niv13',
+    stageIdx: 0,
+    packLabel: 'Alce + Sapo + Lince · Niv. 13',
+  },
+  // Zona 9: Pradera Solar (Tigre Blanco Niv. 14)
+  {
+    id: 'w3_unicorn_solar_a',
+    zoneId: 'map_unicorns_solar',
+    name: 'Tigre Blanco',
+    element: 'water',
+    variant: 'white_tiger',
+    level: 14,
+    x: 685,
+    y: 540,
+    dungeonId: 'pradera_tigre_niv14',
+    stageIdx: 0,
+    packLabel: 'Tigre Blanco · Niv. 14',
+  },
+  {
+    id: 'w3_unicorn_solar_b',
+    zoneId: 'map_unicorns_solar',
+    name: 'Tigre de Ojos Azules',
+    element: 'water',
+    variant: 'white_tiger',
+    level: 14,
+    x: 1005,
+    y: 425,
+    dungeonId: 'pradera_tigre_niv14',
+    stageIdx: 0,
+    packLabel: 'Tigre Blanco · Niv. 14',
+  },
+  // Zona 10: Mazmorra · Trono Celestial (2 Jefes: Unicornio Prismático y Thestral)
+  {
+    id: 'w3_unicorn_dungeon',
+    zoneId: 'map_unicorns_dungeon',
+    name: 'Mazmorra · Unicornio y Thestral',
+    element: 'air',
+    variant: 'unicorn_boss',
+    isBoss: true,
+    isDungeon: true,
+    requiredLevel: 11,
+    level: 15,
+    x: 960,
+    y: 430,
+    dungeonId: 'mazmorra_unicornio_celestial',
+    stageIdx: 0,
+    packLabel: '3 Oleadas · 2 Jefes',
+  },
 ];
 
 const WORLD_W = 1600;
@@ -310,16 +490,40 @@ interface WorldMapViewProps {
   onOpenInventory: () => void;
 }
 
-function clampToZone(rawX: number, rawY: number, zone: WorldZoneMeta): { x: number; y: number } {
+interface VisibleRect {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  width: number;
+  height: number;
+}
+
+function clampToZone(
+  rawX: number,
+  rawY: number,
+  zone: WorldZoneMeta,
+  vis?: VisibleRect
+): { x: number; y: number } {
   const b = zone.bounds;
-  const x = Math.max(b.minX, Math.min(b.maxX, rawX));
-  const y = Math.max(b.minY, Math.min(b.maxY, rawY));
+  let x = Math.max(b.minX, Math.min(b.maxX, rawX));
+  let y = Math.max(b.minY, Math.min(b.maxY, rawY));
   const nx = (x - b.cx) / b.rx;
   const ny = (y - b.cy) / b.ry;
   const norm = nx * nx + ny * ny;
-  if (norm <= 1) return { x, y };
-  const s = 1 / Math.sqrt(norm);
-  return { x: b.cx + nx * s * b.rx, y: b.cy + ny * s * b.ry };
+  if (norm > 1) {
+    const s = 1 / Math.sqrt(norm);
+    x = b.cx + nx * s * b.rx;
+    y = b.cy + ny * s * b.ry;
+  }
+  if (vis) {
+    const padX = Math.min(62, vis.width * 0.12);
+    const padTop = 128;
+    const padBot = 102;
+    x = Math.max(vis.left + padX, Math.min(vis.right - padX, x));
+    y = Math.max(vis.top + padTop, Math.min(vis.bottom - padBot, y));
+  }
+  return { x, y };
 }
 
 export const WorldMapView: React.FC<WorldMapViewProps> = ({
@@ -339,7 +543,52 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   const zone = WORLD_ZONES[zoneId];
   const heroDef = getHeroDef(progression.selectedHeroId);
   const heroLevel = progression.heroes[progression.selectedHeroId]?.level ?? 1;
+  const frameRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const [frameSize, setFrameSize] = useState<{ w: number; h: number }>({ w: 1060, h: 610 });
+
+  useEffect(() => {
+    const el = frameRef.current;
+    if (!el) return;
+    const update = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        setFrameSize((prev) =>
+          Math.abs(prev.w - r.width) < 1 && Math.abs(prev.h - r.height) < 1
+            ? prev
+            : { w: r.width, h: r.height }
+        );
+      }
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const visibleRect = useMemo<VisibleRect>(() => {
+    const worldAspect = WORLD_W / WORLD_H;
+    const containerAspect = frameSize.w / Math.max(1, frameSize.h);
+    let width = WORLD_W;
+    let height = WORLD_H;
+    if (containerAspect < worldAspect) {
+      width = WORLD_H * containerAspect;
+    } else {
+      height = WORLD_W / containerAspect;
+    }
+    const left = (WORLD_W - width) / 2;
+    const top = (WORLD_H - height) / 2;
+    return { left, right: left + width, top, bottom: top + height, width, height };
+  }, [frameSize]);
+
+  const spriteScale = useMemo(
+    () => Math.max(0.8, Math.min(1, visibleRect.width / 620)),
+    [visibleRect.width]
+  );
+  const badgeScale = useMemo(
+    () => Math.max(0.7, Math.min(1, visibleRect.width / 780)),
+    [visibleRect.width]
+  );
 
   const [pos, setPos] = useState<{ x: number; y: number }>(playerPos);
   const [facing, setFacing] = useState<'left' | 'right'>('right');
@@ -358,6 +607,8 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   const engagingRef = useRef(false);
   const lockTimerRef = useRef<number | null>(null);
   const zoneRef = useRef(zone);
+  const visibleRectRef = useRef(visibleRect);
+  const placedEncountersRef = useRef<WorldEncounter[]>([]);
   const playerPosRef = useRef(playerPos);
   playerPosRef.current = playerPos;
 
@@ -365,10 +616,16 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   useEffect(() => { targetRef.current = target; }, [target]);
   useEffect(() => { pendingEncRef.current = pendingEncounterId; }, [pendingEncounterId]);
   useEffect(() => { zoneRef.current = zone; }, [zone]);
+  useEffect(() => { visibleRectRef.current = visibleRect; }, [visibleRect]);
 
   // Reset position cleanly only when switching between maps (not on every position update)
   useEffect(() => {
-    const startPos = playerPosRef.current;
+    const startPos = clampToZone(
+      playerPosRef.current.x,
+      playerPosRef.current.y,
+      zoneRef.current,
+      visibleRectRef.current
+    );
     engagingRef.current = false;
     setPos(startPos);
     posRef.current = startPos;
@@ -381,6 +638,18 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
     setIsWalking(false);
     setLockNotice(null);
   }, [zoneId]);
+
+  // Keep player hero inside visible frame when viewport resizes (e.g., mobile rotation)
+  useEffect(() => {
+    setPos((prev) => {
+      const clamped = clampToZone(prev.x, prev.y, zoneRef.current, visibleRect);
+      if (Math.abs(clamped.x - prev.x) < 0.5 && Math.abs(clamped.y - prev.y) < 0.5) {
+        return prev;
+      }
+      posRef.current = clamped;
+      return clamped;
+    });
+  }, [visibleRect]);
 
   const [hintVisible, setHintVisible] = useState(true);
 
@@ -401,6 +670,164 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
     () => WORLD1_ENCOUNTERS.filter((e) => e.zoneId === zoneId),
     [zoneId]
   );
+
+  const rawShopPos = useMemo(
+    () =>
+      zone.id === 'map_unicorns_dungeon'
+        ? { x: 430, y: 560, tier: 'griffin' as const, label: 'TIENDA · Santuario' }
+        : zone.id === 'map_griffins_dungeon'
+          ? { x: 330, y: 545, tier: 'griffin' as const, label: 'TIENDA · Grifos 6–10' }
+          : zone.id === 'map_dungeon'
+            ? { x: 350, y: 730, tier: 'dragon' as const, label: 'TIENDA · Dragones 1–5' }
+            : null,
+    [zone.id]
+  );
+
+  // Project encounters & shop stall strictly inside the visible frame on narrow/mobile screens,
+  // while keeping exact authored painted-terrain coordinates on desktop / wide viewports.
+  const { placedEncounters, placedShopPos } = useMemo(() => {
+    type BoxItem = {
+      id: string;
+      x: number;
+      y: number;
+      padX: number;
+      padTop: number;
+      padBot: number;
+    };
+
+    const items: BoxItem[] = zoneEncounters.map((enc) => {
+      const halfBadgeW = (enc.isDungeon ? 118 : 88) * badgeScale;
+      const halfSpriteW = (enc.isBoss ? 70 : 48) * spriteScale;
+      const padX = Math.min(
+        visibleRect.width * 0.44,
+        Math.max(halfBadgeW, halfSpriteW) + 18
+      );
+      const padTop = enc.isBoss ? Math.max(210, 146 * badgeScale + 82) : Math.max(190, 98 * badgeScale + 98);
+      const padBot = enc.isBoss ? 118 : 112;
+      return { id: enc.id, x: enc.x, y: enc.y, padX, padTop, padBot };
+    });
+
+    if (rawShopPos) {
+      const halfBadgeW = 92 * badgeScale;
+      const halfStallW = 58 * spriteScale;
+      items.push({
+        id: '__shop__',
+        x: rawShopPos.x,
+        y: rawShopPos.y,
+        padX: Math.min(visibleRect.width * 0.44, Math.max(halfBadgeW, halfStallW) + 18),
+        padTop: Math.max(190, 102 * badgeScale + 86),
+        padBot: 138,
+      });
+    }
+
+    const needsXRemap = items.some(
+      (it) => it.x < visibleRect.left + it.padX || it.x > visibleRect.right - it.padX
+    );
+    const needsYRemap = items.some(
+      (it) => it.y < visibleRect.top + it.padTop || it.y > visibleRect.bottom - it.padBot
+    );
+
+    const mapped = new Map<string, { x: number; y: number }>();
+
+    if (needsXRemap && items.length > 0) {
+      const minAuthX = Math.min(...items.map((it) => it.x));
+      const maxAuthX = Math.max(...items.map((it) => it.x));
+      const spanAuth = maxAuthX - minAuthX;
+      const safeLeft = Math.max(...items.map((it) => visibleRect.left + it.padX));
+      const safeRight = Math.min(...items.map((it) => visibleRect.right - it.padX));
+      const targetLeft = Math.min(safeLeft, (visibleRect.left + visibleRect.right) / 2);
+      const targetRight = Math.max(safeRight, targetLeft);
+      const inset = spanAuth > 1 ? Math.min(18, (targetRight - targetLeft) * 0.06) : 0;
+
+      for (const it of items) {
+        const t = spanAuth > 1 ? (it.x - minAuthX) / spanAuth : 0.5;
+        let nx = targetLeft + inset + t * Math.max(0, targetRight - targetLeft - inset * 2);
+        nx = Math.max(visibleRect.left + it.padX, Math.min(visibleRect.right - it.padX, nx));
+        mapped.set(it.id, { x: nx, y: it.y });
+      }
+    } else {
+      for (const it of items) {
+        mapped.set(it.id, { x: it.x, y: it.y });
+      }
+    }
+
+    if (needsYRemap && items.length > 0) {
+      const minAuthY = Math.min(...items.map((it) => it.y));
+      const maxAuthY = Math.max(...items.map((it) => it.y));
+      const spanAuthY = maxAuthY - minAuthY;
+      const safeTop = Math.max(...items.map((it) => visibleRect.top + it.padTop));
+      const safeBot = Math.min(...items.map((it) => visibleRect.bottom - it.padBot));
+
+      for (const it of items) {
+        const cur = mapped.get(it.id)!;
+        const t = spanAuthY > 1 ? (it.y - minAuthY) / spanAuthY : 0.5;
+        let ny = safeTop + t * Math.max(0, safeBot - safeTop);
+        ny = Math.max(visibleRect.top + it.padTop, Math.min(visibleRect.bottom - it.padBot, ny));
+        mapped.set(it.id, { x: cur.x, y: ny });
+      }
+    } else {
+      for (const it of items) {
+        const cur = mapped.get(it.id)!;
+        const ny = Math.max(visibleRect.top + it.padTop, Math.min(visibleRect.bottom - it.padBot, cur.y));
+        mapped.set(it.id, { x: cur.x, y: ny });
+      }
+    }
+
+    // Extra clearance away from vertical-center side arrow buttons when viewport is narrow
+    if (visibleRect.width < 1050) {
+      for (const it of items) {
+        const cur = mapped.get(it.id)!;
+        let { x, y } = cur;
+        const nearArrowY = Math.abs(y - (visibleRect.top + visibleRect.bottom) / 2) < 62;
+        if (zone.rightZone && nearArrowY && x > visibleRect.right - it.padX - 38) {
+          y = y < 450 ? Math.max(visibleRect.top + it.padTop, 365) : Math.min(visibleRect.bottom - it.padBot, 545);
+        }
+        if (zone.leftZone && nearArrowY && x < visibleRect.left + it.padX + 38) {
+          y = y < 450 ? Math.max(visibleRect.top + it.padTop, 365) : Math.min(visibleRect.bottom - it.padBot, 545);
+        }
+        mapped.set(it.id, { x, y });
+      }
+    }
+
+    // Prevent sprite/badge overlap when two entities get projected horizontally closer on narrow screens
+    if (items.length === 2) {
+      const a = items[0];
+      const b = items[1];
+      const pa = mapped.get(a.id)!;
+      const pb = mapped.get(b.id)!;
+      const dx = Math.abs(pa.x - pb.x);
+      const dy = Math.abs(pa.y - pb.y);
+      if (dx < 210 && dy < 175) {
+        const upper = pa.y <= pb.y ? a : b;
+        const lower = pa.y <= pb.y ? b : a;
+        const pu = mapped.get(upper.id)!;
+        const pl = mapped.get(lower.id)!;
+        mapped.set(upper.id, {
+          x: pu.x,
+          y: Math.max(visibleRect.top + upper.padTop, Math.min(pu.y, 345)),
+        });
+        mapped.set(lower.id, {
+          x: pl.x,
+          y: Math.min(visibleRect.bottom - lower.padBot, Math.max(pl.y, 625)),
+        });
+      }
+    }
+
+    const nextEncounters = zoneEncounters.map((enc) => {
+      const p = mapped.get(enc.id)!;
+      return { ...enc, x: p.x, y: p.y };
+    });
+
+    const nextShop = rawShopPos
+      ? { ...rawShopPos, ...mapped.get('__shop__')! }
+      : null;
+
+    return { placedEncounters: nextEncounters, placedShopPos: nextShop };
+  }, [zoneEncounters, rawShopPos, visibleRect, spriteScale, badgeScale, zone.leftZone, zone.rightZone]);
+
+  useEffect(() => {
+    placedEncountersRef.current = placedEncounters;
+  }, [placedEncounters]);
 
   const mobEncounters = WORLD1_ENCOUNTERS.filter((e) => !e.isDungeon);
   const mobsCleared = mobEncounters.filter((e) => defeatedSet.has(e.id)).length;
@@ -425,7 +852,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
         const dy = tgt.y - cur.y;
         const dist = Math.hypot(dx, dy);
         const encId = pendingEncRef.current;
-        const enc = encId ? WORLD1_ENCOUNTERS.find((e) => e.id === encId && e.zoneId === zoneRef.current.id) : null;
+        const enc = encId ? placedEncountersRef.current.find((e) => e.id === encId) : null;
 
         if (enc && dist <= ENGAGE_DIST && !defeatedSet.has(enc.id)) {
           if (enc.requiredLevel && heroLevel < enc.requiredLevel) {
@@ -497,7 +924,12 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
       else return;
 
       e.preventDefault();
-      const clamped = clampToZone(posRef.current.x + dx, posRef.current.y + dy, zoneRef.current);
+      const clamped = clampToZone(
+        posRef.current.x + dx,
+        posRef.current.y + dy,
+        zoneRef.current,
+        visibleRectRef.current
+      );
       setPendingEncounterId(null);
       setTarget(clamped);
       setHasMovedOnce(true);
@@ -523,7 +955,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
     const raw = toWorldCoords(e.clientX, e.clientY);
     if (!raw) return;
 
-    const tappedEnc = zoneEncounters.find(
+    const tappedEnc = placedEncounters.find(
       (enc) => !defeatedSet.has(enc.id) && Math.hypot(raw.x - enc.x, raw.y - (enc.y - 22)) <= 64
     );
     if (tappedEnc) {
@@ -531,7 +963,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
       return;
     }
 
-    const dest = clampToZone(raw.x, raw.y, zone);
+    const dest = clampToZone(raw.x, raw.y, zone, visibleRect);
     setPendingEncounterId(null);
     setTarget(dest);
     setHasMovedOnce(true);
@@ -581,25 +1013,41 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
       | { kind: 'enemy'; y: number; enc: WorldEncounter; key: string };
 
     const items: Item[] = [{ kind: 'hero', y: pos.y, key: 'hero' }];
-    for (const enc of zoneEncounters) {
+    for (const enc of placedEncounters) {
       items.push({ kind: 'enemy', y: enc.y, enc, key: enc.id });
     }
     return items.sort((a, b) => a.y - b.y);
-  }, [pos.y, zoneEncounters]);
+  }, [pos.y, placedEncounters]);
 
   const activeTargetLine = target && Math.hypot(target.x - pos.x, target.y - pos.y) > 12;
 
-  const shopPos =
-    zone.id === 'map_griffins_dungeon'
-      ? { x: 330, y: 545, tier: 'griffin' as const, label: 'TIENDA · Grifos 6–10' }
-      : zone.id === 'map_dungeon'
-        ? { x: 310, y: 550, tier: 'dragon' as const, label: 'TIENDA · Dragones 1–5' }
-        : null;
+  const shopPos = placedShopPos;
+
+  const isVolcanicZone =
+    zone.id === 'map_west' || zone.id === 'map_east' || zone.id === 'map_dungeon';
+  const isTransitionZone = zone.id === 'map_griffins_west';
 
   return (
-    <div className="relative w-full h-[calc(100vh-2.75rem)] flex items-center justify-center p-2 sm:p-3 overflow-hidden bg-[#123349]/65 select-none">
-      <div className="relative w-full max-w-[1060px] h-full max-h-[610px] rounded-2xl overflow-hidden border-[3px] border-[#2c1d13] shadow-[0_12px_32px_rgba(0,0,0,0.48)] bg-[#1e5f87]">
-      {/* Framed compact interactive open-world painted canvas */}
+    <div
+      className={`relative w-full h-[calc(100vh-2.75rem)] flex items-center justify-center p-2 sm:p-3 overflow-hidden select-none ${
+        isVolcanicZone
+          ? 'bg-[#1a0805]/75'
+          : isTransitionZone
+            ? 'bg-gradient-to-r from-[#3b120b]/80 via-[#6b3410]/70 to-[#123349]/75'
+            : 'bg-[#123349]/65'
+      }`}
+    >
+      <div
+        ref={frameRef}
+        className={`relative w-full max-w-[1060px] h-full max-h-[610px] rounded-2xl overflow-hidden border-[3px] shadow-[0_12px_32px_rgba(0,0,0,0.58)] ${
+          isVolcanicZone
+            ? 'border-[#5c2312] bg-[#1c0905]'
+            : isTransitionZone
+              ? 'border-[#5c361e] bg-[#2a1d14]'
+              : 'border-[#2c1d13] bg-[#1e5f87]'
+        }`}
+      >
+      {/* Framed compact interactive open-world canvas */}
       <svg
         ref={svgRef}
         viewBox={`0 0 ${WORLD_W} ${WORLD_H}`}
@@ -655,7 +1103,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
         )}
 
         {/* Ground rings & cleared markers for this zone's encounters */}
-        {zoneEncounters.map((enc) => {
+        {placedEncounters.map((enc) => {
           const cleared = defeatedSet.has(enc.id);
           const isHov = hoveredEncId === enc.id || pendingEncounterId === enc.id;
           const elColor = enc.isDungeon ? '#a855f7' : ELEMENT_META[enc.element].color;
@@ -786,22 +1234,47 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               className={isLocked ? 'cursor-not-allowed' : 'cursor-pointer'}
               opacity={isLocked ? 0.86 : 1}
             >
-              <ellipse cx="0" cy="4" rx={enc.isBoss ? 44 : 25} ry={enc.isBoss ? 18 : 10} fill="rgba(18,12,8,0.48)" />
-              <g transform={`scale(${isHov ? 1.14 : enc.isBoss ? 1.08 : 1.02})`} style={{ transition: 'transform 160ms ease' }}>
-                <DragonSprite
-                  variant={enc.variant}
-                  element={enc.element}
-                  facing={dragonFacing}
-                  isBoss={enc.isBoss}
-                />
-              </g>
+              <ellipse
+                cx="0"
+                cy="4"
+                rx={(enc.isBoss ? 44 : enc.secondaryVariant ? 46 : 25) * spriteScale}
+                ry={(enc.isBoss ? 18 : enc.secondaryVariant ? 13 : 10) * spriteScale}
+                fill="rgba(18,12,8,0.48)"
+              />
+              {enc.secondaryVariant ? (
+                <g transform={`scale(${(isHov ? 1.12 : 1.0) * spriteScale})`} style={{ transition: 'transform 160ms ease' }}>
+                  <g transform="translate(-24, 2)">
+                    <DragonSprite
+                      variant={enc.variant}
+                      element={enc.element}
+                      facing={dragonFacing}
+                    />
+                  </g>
+                  <g transform="translate(24, -2)">
+                    <DragonSprite
+                      variant={enc.secondaryVariant}
+                      element={enc.secondaryElement ?? enc.element}
+                      facing={dragonFacing}
+                    />
+                  </g>
+                </g>
+              ) : (
+                <g transform={`scale(${(isHov ? 1.14 : enc.isBoss ? 1.08 : 1.02) * spriteScale})`} style={{ transition: 'transform 160ms ease' }}>
+                  <DragonSprite
+                    variant={enc.variant}
+                    element={enc.element}
+                    facing={dragonFacing}
+                    isBoss={enc.isBoss}
+                  />
+                </g>
+              )}
 
               {/* Floating compact encounter / Mazmorra badge */}
-              <g transform={`translate(0, ${enc.isBoss ? -126 : -78})`} pointerEvents="none">
+              <g transform={`translate(0, ${(enc.isBoss ? -126 : -78) * spriteScale}) scale(${badgeScale})`} pointerEvents="none">
                 <rect
-                  x={enc.isDungeon ? -118 : isHov ? -88 : -76}
+                  x={enc.isDungeon ? -128 : isHov ? -88 : -76}
                   y="-18"
-                  width={enc.isDungeon ? 236 : isHov ? 176 : 152}
+                  width={enc.isDungeon ? 256 : isHov ? 176 : 152}
                   height={enc.isDungeon || isHov ? 28 : 22}
                   rx="8"
                   fill={enc.isDungeon ? (isLocked ? '#1f2937' : '#2e1065') : '#1f1713'}
@@ -824,7 +1297,9 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                         ? 'Entrar Mazmorra · 3 Oleadas'
                         : enc.variant === 'griffin_gold_boss'
                           ? 'MAZMORRA · Grifo Dorado'
-                          : 'MAZMORRA · Jefe Aetherion'
+                          : enc.variant === 'unicorn_boss'
+                            ? 'MAZMORRA · Unicornio y Thestral'
+                            : 'MAZMORRA · Jefe Aetherion'
                     : isHov
                       ? `Pelear · ${enc.name} (Niv. ${enc.level})`
                       : `${enc.name} · Niv. ${enc.level}`}
@@ -845,31 +1320,33 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
             }}
             className="cursor-pointer"
           >
-            <ellipse
-              cx="0"
-              cy="14"
-              rx="64"
-              ry="24"
-              fill="rgba(245, 158, 11, 0.24)"
-              stroke="#fde047"
-              strokeWidth="2.6"
-              strokeDasharray="8 5"
-              className="animate-portal-pulse"
-            />
-            {/* Wooden guild stall */}
-            <rect x="-42" y="-36" width="84" height="46" rx="6" fill="#5c3a21" stroke="#23140b" strokeWidth="3" />
-            <rect x="-34" y="-22" width="68" height="22" rx="4" fill="#2b190d" />
-            {/* Counter shelf with glowing potions/gear */}
-            <rect x="-46" y="-2" width="92" height="12" rx="4" fill="#92400e" stroke="#23140b" strokeWidth="2.5" />
-            <circle cx="-22" cy="-8" r="6" fill="#38bdf8" stroke="#082f49" strokeWidth="1.6" />
-            <circle cx="0" cy="-9" r="7" fill="#fde047" stroke="#78350f" strokeWidth="1.6" />
-            <circle cx="22" cy="-8" r="6" fill="#c084fc" stroke="#3b0764" strokeWidth="1.6" />
-            {/* Striped awning roof */}
-            <polygon points="-54,-34 0,-68 54,-34" fill="#b45309" stroke="#23140b" strokeWidth="3" strokeLinejoin="round" />
-            <polygon points="-32,-34 0,-68 32,-34" fill="#fbbf24" opacity="0.9" />
-            <rect x="-52" y="-36" width="104" height="10" rx="4" fill="#991b1b" stroke="#23140b" strokeWidth="2.4" />
+            <g transform={`scale(${spriteScale})`}>
+              <ellipse
+                cx="0"
+                cy="14"
+                rx="64"
+                ry="24"
+                fill="rgba(245, 158, 11, 0.24)"
+                stroke="#fde047"
+                strokeWidth="2.6"
+                strokeDasharray="8 5"
+                className="animate-portal-pulse"
+              />
+              {/* Wooden guild stall */}
+              <rect x="-42" y="-36" width="84" height="46" rx="6" fill="#5c3a21" stroke="#23140b" strokeWidth="3" />
+              <rect x="-34" y="-22" width="68" height="22" rx="4" fill="#2b190d" />
+              {/* Counter shelf with glowing potions/gear */}
+              <rect x="-46" y="-2" width="92" height="12" rx="4" fill="#92400e" stroke="#23140b" strokeWidth="2.5" />
+              <circle cx="-22" cy="-8" r="6" fill="#38bdf8" stroke="#082f49" strokeWidth="1.6" />
+              <circle cx="0" cy="-9" r="7" fill="#fde047" stroke="#78350f" strokeWidth="1.6" />
+              <circle cx="22" cy="-8" r="6" fill="#c084fc" stroke="#3b0764" strokeWidth="1.6" />
+              {/* Striped awning roof */}
+              <polygon points="-54,-34 0,-68 54,-34" fill="#b45309" stroke="#23140b" strokeWidth="3" strokeLinejoin="round" />
+              <polygon points="-32,-34 0,-68 32,-34" fill="#fbbf24" opacity="0.9" />
+              <rect x="-52" y="-36" width="104" height="10" rx="4" fill="#991b1b" stroke="#23140b" strokeWidth="2.4" />
+            </g>
             {/* Floating badge */}
-            <g transform="translate(0, -86)" pointerEvents="none">
+            <g transform={`translate(0, ${-86 * spriteScale}) scale(${badgeScale})`} pointerEvents="none">
               <rect x="-92" y="-14" width="184" height="26" rx="8" fill="#451a03" fillOpacity="0.94" stroke="#fde047" strokeWidth="2.4" />
               <text x="0" y="3" textAnchor="middle" fontSize="12" fontWeight="900" fill="#fef08a">
                 {shopPos.label}
@@ -1006,20 +1483,28 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
       {!zone.downZone && (
         <div
           aria-hidden={!hintVisible || (hasMovedOnce && remainingCount > 0)}
-          className={`pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-10 transition-opacity duration-500 ${
+          className={`hidden sm:block pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-10 transition-opacity duration-500 ${
             !hintVisible || (hasMovedOnce && remainingCount > 0) ? 'opacity-0' : 'opacity-100'
           }`}
         >
           <div className="pointer-events-none panel-wood rounded-xl px-3.5 py-1.5 text-[11px] font-bold text-[#fff8e6] flex items-center gap-2 whitespace-nowrap shadow-lg">
             {remainingCount === 0
-              ? '¡Todos los dragones, grifos y mazmorras completados! Reinicia para pelear de nuevo.'
+              ? '¡Todos los combates completados! Reinicia para pelear de nuevo.'
               : zone.id === 'map_west'
                 ? 'Toca el suelo para caminar · Usa → para ir a los dragones Niv. 3–4'
                 : zone.id === 'map_griffins_west'
                   ? 'Grifos Azules y Rojos (5 PM) · Usa → para Verdes y Morados'
                   : zone.id === 'map_griffins_dungeon'
                     ? 'Toca la Tienda o la Mazmorra de Aurelios'
-                    : 'Toca la Tienda o la Mazmorra de Aetherion'}
+                    : zone.id === 'map_unicorns_crystal'
+                      ? 'Unicornios de Cristal (Niv. 11–12) · Usa → para Sendero Lunar'
+                      : zone.id === 'map_unicorns_lunar'
+                        ? 'Unicornios Lunares (Niv. 12–13) · Usa → para Pradera Solar'
+                        : zone.id === 'map_unicorns_solar'
+                          ? 'Unicornios Solares (Niv. 14) · Usa → para la Mazmorra de los 2 Jefes'
+                          : zone.id === 'map_unicorns_dungeon'
+                            ? 'Toca la Tienda o la Mazmorra · Unicornio Prismático y Thestral'
+                            : 'Toca la Tienda o la Mazmorra de Aetherion'}
           </div>
         </div>
       )}

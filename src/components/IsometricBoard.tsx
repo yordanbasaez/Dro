@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { ELEMENT_META } from '../game/assets';
+import { ELEMENT_META, UNICORN_BOSS_PHASES } from '../game/assets';
 import { GRID_COLS, GRID_ROWS } from '../game/data';
-import { computeBombGlyphs, evaluateTimingShot, getActivePortals, getAoeTiles, getExitPortal, getPortalChain, getWavePushTiles, hasLineOfSight, isPortalActive, manhattan, MAX_GLYPH_SPAN, posKey, resolvePortalTarget, TIMING_BAR_SEGMENTS, unitAt } from '../game/tactics';
+import { computeBombGlyphs, evaluateTimingShot, getActivePortals, getAoeTiles, getExitPortal, getPortalChain, getSweetSpot50Pct, getWavePushTiles, hasLineOfSight, isPortalActive, isTileInSmoke, manhattan, MAX_GLYPH_SPAN, posKey, resolvePortalTarget, TIMING_BAR_SEGMENTS, unitAt } from '../game/tactics';
 import {
   ActiveVfx,
   BiomeType,
@@ -10,6 +10,8 @@ import {
   GridPos,
   Portal,
   PrepFormation,
+  ShurikenMark,
+  SmokeZone,
   SpartanWall,
   Spell,
   TimingShotState,
@@ -83,16 +85,16 @@ const BIOME_STYLES: Record<
   }
 > = {
   ember: {
-    tileA: '#6c5a52',
-    tileB: '#5c4b44',
-    stroke: '#33241f',
-    sideLeft: '#402c25',
-    sideRight: '#2e1e19',
-    skirtDark: '#231510',
-    pillarTop: '#8f553c',
-    pillarLeft: '#5e3121',
-    pillarRight: '#421f14',
-    accentRune: '#ff8a3d',
+    tileA: '#4e4546',
+    tileB: '#41393a',
+    stroke: '#f97316',
+    sideLeft: '#352b2d',
+    sideRight: '#271e20',
+    skirtDark: '#1b1416',
+    pillarTop: '#584c4e',
+    pillarLeft: '#3b3133',
+    pillarRight: '#282022',
+    accentRune: '#fb923c',
   },
   tide: {
     tileA: '#c6e5df',
@@ -132,6 +134,19 @@ const BIOME_STYLES: Record<
   },
 };
 
+const GOLD_TEMPLE_STYLE = {
+  tileA: '#f8e3a1',
+  tileB: '#edd07c',
+  stroke: '#a87424',
+  sideLeft: '#c99333',
+  sideRight: '#9e6b1e',
+  skirtDark: '#6b4512',
+  pillarTop: '#fceab2',
+  pillarLeft: '#d8a440',
+  pillarRight: '#a57121',
+  accentRune: '#fef08a',
+};
+
 interface IsometricBoardProps {
   biome: BiomeType;
   units: Unit[];
@@ -139,6 +154,9 @@ interface IsometricBoardProps {
   portals: Portal[];
   bombs: Bomb[];
   spartanWalls?: SpartanWall[];
+  smokeZone?: SmokeZone | null;
+  shurikenMark?: ShurikenMark | null;
+  carrots?: GridPos[];
   activeUnitId: string | null;
   selectedSpell: Spell | null;
   reachableTiles: Map<string, { cost: number; path: GridPos[]; viaPortal?: boolean }>;
@@ -161,6 +179,8 @@ interface IsometricBoardProps {
   prepFormations?: PrepFormation[];
   selectedPrepId?: number;
   onSelectPrepFormation?: (id: number) => void;
+  isDragonArena?: boolean;
+  isGoldTempleArena?: boolean;
 }
 
 const TimingBarSvg: React.FC<{
@@ -333,6 +353,9 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
   portals,
   bombs,
   spartanWalls = [],
+  smokeZone = null,
+  shurikenMark = null,
+  carrots = [],
   activeUnitId,
   selectedSpell,
   reachableTiles,
@@ -355,8 +378,15 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
   prepFormations = [],
   selectedPrepId = 2,
   onSelectPrepFormation,
+  isDragonArena = false,
+  isGoldTempleArena = false,
 }) => {
-  const b = BIOME_STYLES[biome];
+  const isVolcanic = !isGoldTempleArena && (isDragonArena || biome === 'ember');
+  const b = isGoldTempleArena
+    ? GOLD_TEMPLE_STYLE
+    : isDragonArena
+      ? BIOME_STYLES.ember
+      : BIOME_STYLES[biome];
   const activeUnit = units.find((u) => u.id === activeUnitId && u.alive) ?? null;
   const effectiveHoverPos = pendingCastPos ?? hoverPos;
 
@@ -738,12 +768,329 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
             <stop offset="48%" stopColor="#22d3ee" stopOpacity="0.88" />
             <stop offset="100%" stopColor="#0e7490" stopOpacity="0" />
           </radialGradient>
+          <linearGradient id="lavaFallGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#fef08a" stopOpacity="0.95" />
+            <stop offset="32%" stopColor="#fb923c" stopOpacity="0.92" />
+            <stop offset="78%" stopColor="#ea580c" stopOpacity="0.82" />
+            <stop offset="100%" stopColor="#c2410c" stopOpacity="0" />
+          </linearGradient>
+          <radialGradient id="lavaGlowAura" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#f97316" stopOpacity="0.45" />
+            <stop offset="65%" stopColor="#ea580c" stopOpacity="0.14" />
+            <stop offset="100%" stopColor="#7c2d12" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="goldAuraGrad" cx="50%" cy="46%" r="56%">
+            <stop offset="0%" stopColor="#fef9c3" stopOpacity="0.52" />
+            <stop offset="52%" stopColor="#f59e0b" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#78350f" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id="goldSunbeamGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#fef9c3" stopOpacity="0.44" />
+            <stop offset="60%" stopColor="#fde68a" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#fbbf24" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="goldWallLeftGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#fae39d" />
+            <stop offset="55%" stopColor="#dfb052" />
+            <stop offset="100%" stopColor="#a67223" />
+          </linearGradient>
+          <linearGradient id="goldWallRightGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#f2d47e" />
+            <stop offset="55%" stopColor="#c99535" />
+            <stop offset="100%" stopColor="#8c5c19" />
+          </linearGradient>
+          <linearGradient id="goldFlameGrad" x1="0%" y1="100%" x2="0%" y2="0%">
+            <stop offset="0%" stopColor="#f97316" />
+            <stop offset="55%" stopColor="#fde047" />
+            <stop offset="100%" stopColor="#fffbeb" />
+          </linearGradient>
         </defs>
 
-        {/* Subtle underside floating rock skirt */}
-        <g opacity="0.95">
-          <polygon points={islandBottomLeft} fill={b.skirtDark} stroke="#1a120d" strokeWidth="2.5" strokeLinejoin="round" />
-          <polygon points={islandBottomRight} fill={b.sideRight} stroke="#1a120d" strokeWidth="2.5" strokeLinejoin="round" />
+        {/* Warm magma underglow beneath the floating volcanic arena */}
+        {isVolcanic && (
+          <ellipse
+            cx={(leftCorner.sx + rightCorner.sx) / 2}
+            cy={bottomCorner.sy + 34}
+            rx={(rightCorner.sx - leftCorner.sx) * 0.48}
+            ry="68"
+            fill="url(#lavaGlowAura)"
+            pointerEvents="none"
+          />
+        )}
+
+        {/* Golden Temple Colosseum: sunlit halo, sunbeams & arched colonnade behind back edges */}
+        {isGoldTempleArena && (() => {
+          const backApex = isoToScreen(-0.5, -0.5);
+          const lerp = (a: number, c: number, t: number) => a + (c - a) * t;
+          const wallH = 66;
+          const colStepLeft = [0, 0.25, 0.5, 0.75, 1];
+          const colStepRight = [0, 0.2, 0.4, 0.6, 0.8, 1];
+          const brazierPts = [
+            { x: backApex.sx, y: backApex.sy - 14 },
+            { x: lerp(backApex.sx, leftCorner.sx, 0.5), y: lerp(backApex.sy, leftCorner.sy, 0.5) - 10 },
+            { x: lerp(backApex.sx, rightCorner.sx, 0.4), y: lerp(backApex.sy, rightCorner.sy, 0.4) - 10 },
+            { x: lerp(backApex.sx, rightCorner.sx, 0.8), y: lerp(backApex.sy, rightCorner.sy, 0.8) - 10 },
+          ];
+          return (
+            <g pointerEvents="none">
+              {/* Soft radiant sunlight behind the golden colosseum */}
+              <ellipse
+                cx={(leftCorner.sx + rightCorner.sx) / 2}
+                cy={backApex.sy + 145}
+                rx={(rightCorner.sx - leftCorner.sx) * 0.54}
+                ry="190"
+                fill="url(#goldAuraGrad)"
+              />
+              {/* Diagonal sunlit temple shafts */}
+              <polygon
+                points={`${backApex.sx - 340},0 ${backApex.sx - 190},0 ${backApex.sx + 90},${backApex.sy + 260} ${backApex.sx - 90},${backApex.sy + 260}`}
+                fill="url(#goldSunbeamGrad)"
+              />
+              <polygon
+                points={`${backApex.sx - 40},0 ${backApex.sx + 100},0 ${backApex.sx + 380},${backApex.sy + 260} ${backApex.sx + 210},${backApex.sy + 260}`}
+                fill="url(#goldSunbeamGrad)"
+              />
+
+              {/* Back-Left Colosseum Arched Colonnade Wall */}
+              <polygon
+                points={`${backApex.sx},${backApex.sy - 4} ${leftCorner.sx},${leftCorner.sy - 4} ${leftCorner.sx},${leftCorner.sy - wallH} ${backApex.sx},${backApex.sy - wallH}`}
+                fill="url(#goldWallLeftGrad)"
+                stroke="#6b4512"
+                strokeWidth="2.2"
+                strokeLinejoin="round"
+              />
+              {/* Ornate top cornice molding on back-left wall */}
+              <polygon
+                points={`${backApex.sx},${backApex.sy - wallH} ${leftCorner.sx},${leftCorner.sy - wallH} ${leftCorner.sx - 6},${leftCorner.sy - wallH - 9} ${backApex.sx},${backApex.sy - wallH - 9}`}
+                fill="#fceab2"
+                stroke="#7a5116"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              />
+              {/* Arched sanctuary cutouts along back-left wall */}
+              {[0.125, 0.375, 0.625, 0.875].map((t, idx) => {
+                const ax = lerp(backApex.sx, leftCorner.sx, t);
+                const ay = lerp(backApex.sy, leftCorner.sy, t);
+                return (
+                  <g key={`gl-arch-${idx}`}>
+                    <path
+                      d={`M ${ax - 17} ${ay - 8} L ${ax - 17} ${ay - 36} Q ${ax} ${ay - 58} ${ax + 17} ${ay - 36} L ${ax + 17} ${ay - 18} Z`}
+                      fill="#8f5d1a"
+                      fillOpacity="0.48"
+                      stroke="#7a5116"
+                      strokeWidth="1.6"
+                    />
+                    <path
+                      d={`M ${ax - 12} ${ay - 12} L ${ax - 12} ${ay - 34} Q ${ax} ${ay - 51} ${ax + 12} ${ay - 34} L ${ax + 12} ${ay - 21} Z`}
+                      fill="#fef3c7"
+                      fillOpacity="0.42"
+                    />
+                  </g>
+                );
+              })}
+
+              {/* Back-Right Colosseum Arched Colonnade Wall */}
+              <polygon
+                points={`${backApex.sx},${backApex.sy - 4} ${rightCorner.sx},${rightCorner.sy - 4} ${rightCorner.sx},${rightCorner.sy - wallH} ${backApex.sx},${backApex.sy - wallH}`}
+                fill="url(#goldWallRightGrad)"
+                stroke="#6b4512"
+                strokeWidth="2.2"
+                strokeLinejoin="round"
+              />
+              {/* Ornate top cornice molding on back-right wall */}
+              <polygon
+                points={`${backApex.sx},${backApex.sy - wallH} ${rightCorner.sx},${rightCorner.sy - wallH} ${rightCorner.sx + 6},${rightCorner.sy - wallH - 9} ${backApex.sx},${backApex.sy - wallH - 9}`}
+                fill="#fae39d"
+                stroke="#7a5116"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              />
+              {/* Arched sanctuary cutouts along back-right wall */}
+              {[0.1, 0.3, 0.5, 0.7, 0.9].map((t, idx) => {
+                const ax = lerp(backApex.sx, rightCorner.sx, t);
+                const ay = lerp(backApex.sy, rightCorner.sy, t);
+                return (
+                  <g key={`gr-arch-${idx}`}>
+                    <path
+                      d={`M ${ax - 17} ${ay - 18} L ${ax - 17} ${ay - 36} Q ${ax} ${ay - 58} ${ax + 17} ${ay - 36} L ${ax + 17} ${ay - 8} Z`}
+                      fill="#734812"
+                      fillOpacity="0.52"
+                      stroke="#6b4512"
+                      strokeWidth="1.6"
+                    />
+                    <path
+                      d={`M ${ax - 12} ${ay - 21} L ${ax - 12} ${ay - 34} Q ${ax} ${ay - 51} ${ax + 12} ${ay - 34} L ${ax + 12} ${ay - 12} Z`}
+                      fill="#fde68a"
+                      fillOpacity="0.36"
+                    />
+                  </g>
+                );
+              })}
+
+              {/* Tall fluted golden colosseum pillars along back walls */}
+              {colStepLeft.map((t, idx) => {
+                const px = lerp(backApex.sx, leftCorner.sx, t);
+                const py = lerp(backApex.sy, leftCorner.sy, t);
+                const pH = idx === 0 || idx === colStepLeft.length - 1 ? 82 : 70;
+                return (
+                  <g key={`gl-col-${idx}`}>
+                    <rect x={px - 7} y={py - pH} width="14" height={pH} rx="2" fill="#f2d47e" stroke="#6b4512" strokeWidth="1.6" />
+                    <line x1={px - 2.5} y1={py - pH + 6} x2={px - 2.5} y2={py - 4} stroke="#c99535" strokeWidth="1" opacity="0.7" />
+                    <line x1={px + 2.5} y1={py - pH + 6} x2={px + 2.5} y2={py - 4} stroke="#c99535" strokeWidth="1" opacity="0.7" />
+                    <rect x={px - 10} y={py - pH - 6} width="20" height="7" rx="1.5" fill="#fef08a" stroke="#6b4512" strokeWidth="1.5" />
+                  </g>
+                );
+              })}
+              {colStepRight.slice(1).map((t, idx) => {
+                const px = lerp(backApex.sx, rightCorner.sx, t);
+                const py = lerp(backApex.sy, rightCorner.sy, t);
+                const pH = idx === colStepRight.length - 2 ? 82 : 70;
+                return (
+                  <g key={`gr-col-${idx}`}>
+                    <rect x={px - 7} y={py - pH} width="14" height={pH} rx="2" fill="#e5be62" stroke="#6b4512" strokeWidth="1.6" />
+                    <line x1={px - 2.5} y1={py - pH + 6} x2={px - 2.5} y2={py - 4} stroke="#9e6b1e" strokeWidth="1" opacity="0.7" />
+                    <line x1={px + 2.5} y1={py - pH + 6} x2={px + 2.5} y2={py - 4} stroke="#9e6b1e" strokeWidth="1" opacity="0.7" />
+                    <rect x={px - 10} y={py - pH - 6} width="20" height="7" rx="1.5" fill="#fae39d" stroke="#6b4512" strokeWidth="1.5" />
+                  </g>
+                );
+              })}
+
+              {/* Glowing golden temple flame braziers perched atop key colonnade pillars */}
+              {brazierPts.map((pt, idx) => (
+                <g key={`g-braz-${idx}`} transform={`translate(${pt.x}, ${pt.y - 68})`}>
+                  <ellipse cx="0" cy="-6" rx="17" ry="11" fill="#fde047" opacity="0.34" className="animate-portal-pulse" />
+                  <path d="M-8,2 L8,2 L6,-5 L-6,-5 Z" fill="#b47a1f" stroke="#5c380b" strokeWidth="1.5" />
+                  <path
+                    d="M0,-22 C-8,-12 -7,-4 0,-4 C7,-4 8,-12 0,-22 Z"
+                    fill="url(#goldFlameGrad)"
+                    stroke="#ea580c"
+                    strokeWidth="0.9"
+                    className="animate-portal-pulse"
+                  />
+                  <ellipse cx="0" cy="-8" rx="3.2" ry="5" fill="#fffbeb" opacity="0.9" />
+                </g>
+              ))}
+            </g>
+          );
+        })()}
+
+        {/* Subtle underside floating rock / golden temple plinth skirt */}
+        <g opacity="0.98">
+          <polygon points={islandBottomLeft} fill={b.skirtDark} stroke={isVolcanic ? '#120b09' : isGoldTempleArena ? '#5c380b' : '#1a120d'} strokeWidth="2.5" strokeLinejoin="round" />
+          <polygon points={islandBottomRight} fill={b.sideRight} stroke={isVolcanic ? '#120b09' : isGoldTempleArena ? '#5c380b' : '#1a120d'} strokeWidth="2.5" strokeLinejoin="round" />
+          {isGoldTempleArena && (() => {
+            const blTopY = leftCorner.sy + TILE_H / 2 + TILE_DEPTH;
+            const bmTopY = bottomCorner.sy + TILE_H / 2 + TILE_DEPTH;
+            const brTopY = rightCorner.sy + TILE_H / 2 + TILE_DEPTH;
+            const lerp = (a: number, c: number, t: number) => a + (c - a) * t;
+            const frontBraziers = [
+              { x: leftCorner.sx + 4, y: leftCorner.sy + 4 },
+              { x: bottomCorner.sx, y: bottomCorner.sy + 14 },
+              { x: rightCorner.sx - 4, y: rightCorner.sy + 4 },
+            ];
+            return (
+              <g pointerEvents="none">
+                {/* Ornate sculpted gold frieze bands on the front temple plinth */}
+                <line
+                  x1={leftCorner.sx + 10}
+                  y1={blTopY + 12}
+                  x2={bottomCorner.sx}
+                  y2={bmTopY + 14}
+                  stroke="#fae39d"
+                  strokeWidth="3.2"
+                  opacity="0.72"
+                />
+                <line
+                  x1={bottomCorner.sx}
+                  y1={bmTopY + 14}
+                  x2={rightCorner.sx - 10}
+                  y2={brTopY + 12}
+                  stroke="#e5be62"
+                  strokeWidth="3.2"
+                  opacity="0.72"
+                />
+                {[0.18, 0.36, 0.54, 0.72, 0.88].map((t, idx) => {
+                  const mx = lerp(leftCorner.sx + 12, bottomCorner.sx - 8, t);
+                  const my = lerp(blTopY + 22, bmTopY + 26, t);
+                  return <circle key={`gl-stud-${idx}`} cx={mx} cy={my} r="2.8" fill="#fef08a" opacity="0.68" />;
+                })}
+                {[0.14, 0.32, 0.5, 0.68, 0.84].map((t, idx) => {
+                  const mx = lerp(bottomCorner.sx + 8, rightCorner.sx - 12, t);
+                  const my = lerp(bmTopY + 26, brTopY + 22, t);
+                  return <circle key={`gr-stud-${idx}`} cx={mx} cy={my} r="2.8" fill="#fde68a" opacity="0.65" />;
+                })}
+                {/* Low front corner golden flame pedestals */}
+                {frontBraziers.map((pt, idx) => (
+                  <g key={`gf-braz-${idx}`} transform={`translate(${pt.x}, ${pt.y - 6})`}>
+                    <ellipse cx="0" cy="-2" rx="14" ry="9" fill="#fde047" opacity="0.3" className="animate-portal-pulse" />
+                    <path d="M-7,5 L7,5 L5,-2 L-5,-2 Z" fill="#b47a1f" stroke="#5c380b" strokeWidth="1.4" />
+                    <path
+                      d="M0,-16 C-6,-8 -5,-2 0,-2 C5,-2 6,-8 0,-16 Z"
+                      fill="url(#goldFlameGrad)"
+                      stroke="#ea580c"
+                      strokeWidth="0.8"
+                      className="animate-portal-pulse"
+                    />
+                  </g>
+                ))}
+              </g>
+            );
+          })()}
+          {isVolcanic && (() => {
+            const blTopY = leftCorner.sy + TILE_H / 2 + TILE_DEPTH;
+            const bmTopY = bottomCorner.sy + TILE_H / 2 + TILE_DEPTH;
+            const brTopY = rightCorner.sy + TILE_H / 2 + TILE_DEPTH;
+            const lerp = (a: number, c: number, t: number) => a + (c - a) * t;
+            const falls = [
+              { x: lerp(leftCorner.sx, bottomCorner.sx, 0.24), y: lerp(blTopY, bmTopY, 0.24), w: 9, h: 52 },
+              { x: lerp(leftCorner.sx, bottomCorner.sx, 0.68), y: lerp(blTopY, bmTopY, 0.68), w: 12, h: 60 },
+              { x: lerp(bottomCorner.sx, rightCorner.sx, 0.34), y: lerp(bmTopY, brTopY, 0.34), w: 10, h: 56 },
+              { x: lerp(bottomCorner.sx, rightCorner.sx, 0.78), y: lerp(bmTopY, brTopY, 0.78), w: 8, h: 46 },
+            ];
+            return (
+              <g pointerEvents="none">
+                {/* Glowing magma fissure cracks across the cliff underside */}
+                <polyline
+                  points={`${lerp(leftCorner.sx, bottomCorner.sx, 0.14)},${lerp(blTopY, bmTopY, 0.14) + 6} ${lerp(leftCorner.sx, bottomCorner.sx, 0.28)},${lerp(blTopY, bmTopY, 0.28) + 20} ${lerp(leftCorner.sx, bottomCorner.sx, 0.45)},${lerp(blTopY, bmTopY, 0.45) + 12} ${lerp(leftCorner.sx, bottomCorner.sx, 0.62)},${lerp(blTopY, bmTopY, 0.62) + 28}`}
+                  fill="none"
+                  stroke="#fb923c"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  opacity="0.82"
+                />
+                <polyline
+                  points={`${lerp(bottomCorner.sx, rightCorner.sx, 0.18)},${lerp(bmTopY, brTopY, 0.18) + 22} ${lerp(bottomCorner.sx, rightCorner.sx, 0.42)},${lerp(bmTopY, brTopY, 0.42) + 14} ${lerp(bottomCorner.sx, rightCorner.sx, 0.64)},${lerp(bmTopY, brTopY, 0.64) + 26} ${lerp(bottomCorner.sx, rightCorner.sx, 0.86)},${lerp(bmTopY, brTopY, 0.86) + 10}`}
+                  fill="none"
+                  stroke="#f97316"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  opacity="0.78"
+                />
+                {/* Dripping lava waterfalls */}
+                {falls.map((fl, i) => (
+                  <g key={`lava-fall-${i}`}>
+                    <rect
+                      x={fl.x - fl.w / 2}
+                      y={fl.y - 6}
+                      width={fl.w}
+                      height={fl.h}
+                      rx={fl.w / 2}
+                      fill="url(#lavaFallGrad)"
+                    />
+                    <rect
+                      x={fl.x - fl.w * 0.2}
+                      y={fl.y - 4}
+                      width={fl.w * 0.4}
+                      height={fl.h * 0.72}
+                      rx={fl.w * 0.2}
+                      fill="#fef08a"
+                      opacity="0.75"
+                    />
+                  </g>
+                ))}
+              </g>
+            );
+          })()}
         </g>
 
         {/* Isometric tiles layer */}
@@ -810,20 +1157,69 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
               >
                 {/* 3D Extrusion on front borders */}
                 {isEdgeFrontLeft && (
-                  <polygon points={leftSide} fill={b.sideLeft} stroke={b.stroke} strokeWidth="1.6" strokeLinejoin="round" />
+                  <g>
+                    <polygon points={leftSide} fill={b.sideLeft} stroke={isVolcanic ? '#ea580c' : b.stroke} strokeWidth={isVolcanic ? '1.3' : '1.6'} strokeLinejoin="round" />
+                    {isVolcanic && (x % 2 === 0) && (
+                      <polyline
+                        points={`${sx - hw + 10},${sy + 4} ${sx - hw + 22},${sy + 14} ${sx - hw + 30},${sy + 24}`}
+                        fill="none"
+                        stroke="#fb923c"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                        opacity="0.8"
+                        pointerEvents="none"
+                      />
+                    )}
+                  </g>
                 )}
                 {isEdgeFrontRight && (
-                  <polygon points={rightSide} fill={b.sideRight} stroke={b.stroke} strokeWidth="1.6" strokeLinejoin="round" />
+                  <g>
+                    <polygon points={rightSide} fill={b.sideRight} stroke={isVolcanic ? '#ea580c' : b.stroke} strokeWidth={isVolcanic ? '1.3' : '1.6'} strokeLinejoin="round" />
+                    {isVolcanic && (y % 2 === 1) && (
+                      <polyline
+                        points={`${sx + 10},${sy + hh + 2} ${sx + 20},${sy + hh + 10} ${sx + 30},${sy + hh + 4}`}
+                        fill="none"
+                        stroke="#f97316"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        opacity="0.78"
+                        pointerEvents="none"
+                      />
+                    )}
+                  </g>
                 )}
 
                 {/* Tile top diamond */}
                 <polygon
                   points={topPoints}
                   fill={baseFill}
-                  stroke={b.stroke}
-                  strokeWidth="1.5"
+                  stroke={isVolcanic ? '#f97316' : isGoldTempleArena ? '#b37e26' : b.stroke}
+                  strokeWidth={isVolcanic ? '1.7' : isGoldTempleArena ? '1.6' : '1.5'}
+                  strokeOpacity={isVolcanic ? '0.88' : '1'}
                   strokeLinejoin="round"
                 />
+                {/* Subtle golden temple marble bevel inlay */}
+                {isGoldTempleArena && isAlt && (
+                  <polygon
+                    points={`${sx},${sy - hh + 4} ${sx + hw - 8},${sy} ${sx},${sy + hh - 4} ${sx - hw + 8},${sy}`}
+                    fill="none"
+                    stroke="#fff8db"
+                    strokeWidth="1.2"
+                    opacity="0.58"
+                    pointerEvents="none"
+                  />
+                )}
+                {/* Subtle volcanic inner stone crack detail */}
+                {isVolcanic && ((x * 7 + y * 13) % 5 === 0) && (
+                  <polyline
+                    points={`${sx - 12},${sy - 2} ${sx - 2},${sy + 5} ${sx + 10},${sy - 1}`}
+                    fill="none"
+                    stroke="#241c1d"
+                    strokeWidth="1.2"
+                    opacity="0.58"
+                    pointerEvents="none"
+                  />
+                )}
 
                 {/* Distinct enemy standing tile marker so players always see the exact enemy square/hitbox */}
                 {isEnemyHere && (
@@ -1216,6 +1612,173 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
           </g>
         )}
 
+        {/* Conejo Unicornio carrots planted firmly underground */}
+        {carrots.length > 0 && (
+          <g pointerEvents="none">
+            {carrots.map((c, idx) => {
+              const { sx, sy } = isoToScreen(c.x, c.y);
+              return (
+                <g key={`carrot-${c.x}-${c.y}-${idx}`} transform={`translate(${sx}, ${sy})`}>
+                  {/* Soft warm ground glow flat on tile */}
+                  <ellipse cx="0" cy="2" rx="16" ry="7.5" fill="rgba(251,146,60,0.2)" stroke="#fdba74" strokeWidth="1.2" strokeDasharray="3 3" opacity="0.85" />
+                  {/* Back rim of soil hole */}
+                  <ellipse cx="0" cy="1" rx="10.5" ry="4.5" fill="#451a03" opacity="0.72" />
+                  {/* Carrot crown peeking out of the underground soil */}
+                  <path
+                    d="M-5.5,2 C-6,-6.5 6,-6.5 5.5,2 Z"
+                    fill="#f97316"
+                    stroke="#7c2d12"
+                    strokeWidth="1.4"
+                    strokeLinejoin="round"
+                  />
+                  <path d="M-3,-2.2 L1.5,-1.8 M-2,0.4 L2.8,0.6" stroke="#ffedd5" strokeWidth="1" strokeLinecap="round" opacity="0.85" />
+                  {/* Lush green leafy sprout sticking out from underground */}
+                  <g>
+                    <path d="M-1.5,-4.5 C-9,-13 -14,-11 -7,-3 Z" fill="#22c55e" stroke="#14532d" strokeWidth="1.1" strokeLinejoin="round" />
+                    <path d="M0,-5 C-2,-18 5,-18 2.5,-4.5 Z" fill="#4ade80" stroke="#14532d" strokeWidth="1.1" strokeLinejoin="round" />
+                    <path d="M2,-4 C9,-13 14,-9 6,-2.5 Z" fill="#16a34a" stroke="#14532d" strokeWidth="1.1" strokeLinejoin="round" />
+                  </g>
+                  {/* Front soil mound covering the buried carrot body */}
+                  <path
+                    d="M-12,3 C-10,-1.2 -5,-0.2 0,0.4 C5,-0.2 10,-1.2 12,3 C8,7 -8,7 -12,3 Z"
+                    fill="#78350f"
+                    stroke="#451a03"
+                    strokeWidth="1.2"
+                    strokeLinejoin="round"
+                  />
+                  <circle cx="-6" cy="3.2" r="1.2" fill="#92400e" />
+                  <circle cx="5.2" cy="3.5" r="1.1" fill="#92400e" />
+                  <circle cx="-0.5" cy="4.4" r="0.9" fill="#b45309" />
+                  {/* Subtle sparkle at the leaf tip */}
+                  <circle cx="7" cy="-11" r="1.2" fill="#fef08a" className="animate-portal-pulse" />
+                </g>
+              );
+            })}
+          </g>
+        )}
+
+        {/* Akali W-style Smoke Bomb ring (4 inner corners + 2-tile outer ring) */}
+        {smokeZone && smokeZone.turnsLeft > 0 && (
+          <g pointerEvents="none">
+            {smokeZone.tiles.map((st, idx) => {
+              const { sx, sy } = isoToScreen(st.x, st.y);
+              const hw = TILE_W / 2 - 2;
+              const hh = TILE_H / 2 - 1;
+              const cheb = Math.max(Math.abs(st.x - smokeZone.center.x), Math.abs(st.y - smokeZone.center.y));
+              const isEdge = cheb === 3 || cheb === 1;
+              return (
+                <g key={`smoke-${idx}`}>
+                  <polygon
+                    points={`${sx},${sy - hh} ${sx + hw},${sy} ${sx},${sy + hh} ${sx - hw},${sy}`}
+                    fill={isEdge ? '#1e1b4b' : '#0f172a'}
+                    fillOpacity={isEdge ? 0.62 : 0.72}
+                    stroke="#a78bfa"
+                    strokeOpacity={isEdge ? 0.55 : 0.25}
+                    strokeWidth={isEdge ? 1.5 : 0.9}
+                  />
+                  {/* Soft layered swirling smoke clouds */}
+                  <ellipse
+                    cx={sx + ((idx % 3) - 1) * 9}
+                    cy={sy - 6 - (idx % 2) * 5}
+                    rx={26 + (idx % 3) * 4}
+                    ry={14 + (idx % 2) * 3}
+                    fill={idx % 2 === 0 ? '#1e1b4b' : '#312e81'}
+                    fillOpacity={0.58}
+                    className="animate-portal-pulse"
+                  />
+                  <ellipse
+                    cx={sx - ((idx % 2) * 10 - 5)}
+                    cy={sy - 11}
+                    rx={17 + (idx % 2) * 5}
+                    ry={9 + (idx % 3) * 2}
+                    fill="#4c1d95"
+                    fillOpacity={0.34}
+                  />
+                </g>
+              );
+            })}
+            {/* Clear center ring badge so player immediately sees turns left */}
+            {(() => {
+              const { sx, sy } = isoToScreen(smokeZone.center.x, smokeZone.center.y);
+              return (
+                <g transform={`translate(${sx}, ${sy})`}>
+                  <rect
+                    x="-40"
+                    y="-34"
+                    width="80"
+                    height="15"
+                    rx="7"
+                    fill="#1e1b4b"
+                    fillOpacity="0.88"
+                    stroke="#a78bfa"
+                    strokeWidth="1.3"
+                  />
+                  <text
+                    x="0"
+                    y="-23.5"
+                    textAnchor="middle"
+                    fontSize="8.8"
+                    fontWeight="900"
+                    fill="#e9d5ff"
+                  >
+                    HUMO · {smokeZone.turnsLeft}t
+                  </text>
+                </g>
+              );
+            })()}
+          </g>
+        )}
+
+        {/* Lingering smoke patch + embedded glowing Shuriken when thrown into smoke */}
+        {shurikenMark && shurikenMark.kind === 'smoke' && shurikenMark.turnsLeft > 0 && (() => {
+          const { sx, sy } = isoToScreen(shurikenMark.pos.x, shurikenMark.pos.y);
+          const hw = TILE_W / 2 - 2;
+          const hh = TILE_H / 2 - 1;
+          const alreadyDrawnInMainSmoke = Boolean(
+            smokeZone && smokeZone.turnsLeft > 0 && smokeZone.tiles.some((t) => t.x === shurikenMark.pos.x && t.y === shurikenMark.pos.y)
+          );
+          return (
+            <g pointerEvents="none">
+              {!alreadyDrawnInMainSmoke && (
+                <>
+                  <polygon
+                    points={`${sx},${sy - hh} ${sx + hw},${sy} ${sx},${sy + hh} ${sx - hw},${sy}`}
+                    fill="#1e1b4b"
+                    fillOpacity={0.72}
+                    stroke="#c4b5fd"
+                    strokeWidth="1.8"
+                  />
+                  <ellipse cx={sx} cy={sy - 6} rx="28" ry="15" fill="#312e81" fillOpacity="0.62" className="animate-portal-pulse" />
+                  <ellipse cx={sx - 4} cy={sy - 12} rx="18" ry="10" fill="#4c1d95" fillOpacity="0.42" />
+                </>
+              )}
+              <g transform={`translate(${sx}, ${sy - 12})`} className="animate-portal-pulse">
+                <polygon
+                  points="0,-13 4,-4 13,0 4,4 0,13 -4,4 -13,0 -4,-4"
+                  fill="#dc2626"
+                  stroke="#fef08a"
+                  strokeWidth="1.6"
+                  strokeLinejoin="round"
+                />
+                <circle cx="0" cy="0" r="3.2" fill="#fee2e2" stroke="#450a0a" strokeWidth="1.2" />
+                <text
+                  x="0"
+                  y="-17"
+                  textAnchor="middle"
+                  fontSize="8.6"
+                  fontWeight="900"
+                  fill="#fef08a"
+                  stroke="#450a0a"
+                  strokeWidth="3"
+                  paintOrder="stroke"
+                >
+                  SHURIKEN · {shurikenMark.turnsLeft}t
+                </text>
+              </g>
+            </g>
+          );
+        })()}
+
         {/* Active & Disabled Time Portals with spawn vortex animation */}
         {portals.map((pt) => {
           const { sx, sy } = isoToScreen(pt.pos.x, pt.pos.y);
@@ -1483,7 +2046,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                   <polygon
                     points={`${sx - hw},${sy} ${sx},${sy + hh} ${sx},${sy + hh - pillarH} ${sx - hw},${sy - pillarH}`}
                     fill={b.pillarLeft}
-                    stroke="#241913"
+                    stroke={isVolcanic ? '#1a1213' : isGoldTempleArena ? '#7a5116' : '#241913'}
                     strokeWidth="2"
                     strokeLinejoin="round"
                   />
@@ -1491,7 +2054,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                   <polygon
                     points={`${sx},${sy + hh} ${sx + hw},${sy} ${sx + hw},${sy - pillarH} ${sx},${sy + hh - pillarH}`}
                     fill={b.pillarRight}
-                    stroke="#241913"
+                    stroke={isVolcanic ? '#1a1213' : isGoldTempleArena ? '#7a5116' : '#241913'}
                     strokeWidth="2"
                     strokeLinejoin="round"
                   />
@@ -1499,10 +2062,65 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                   <polygon
                     points={`${sx},${sy - hh - pillarH} ${sx + hw},${sy - pillarH} ${sx},${sy + hh - pillarH} ${sx - hw},${sy - pillarH}`}
                     fill={b.pillarTop}
-                    stroke="#241913"
+                    stroke={isVolcanic ? '#1a1213' : isGoldTempleArena ? '#7a5116' : '#241913'}
                     strokeWidth="2"
                     strokeLinejoin="round"
                   />
+                  {/* Carved golden temple relief molding on obstacle cubes */}
+                  {isGoldTempleArena && (
+                    <g fill="none" strokeLinecap="round" strokeLinejoin="round" opacity="0.82">
+                      <polygon
+                        points={`${sx - hw + 6},${sy - 3} ${sx - 6},${sy + hh - 6} ${sx - 6},${sy + hh - pillarH + 6} ${sx - hw + 6},${sy - pillarH + 8}`}
+                        stroke="#9e6b1e"
+                        strokeWidth="1.5"
+                      />
+                      <polygon
+                        points={`${sx + 6},${sy + hh - 6} ${sx + hw - 6},${sy - 3} ${sx + hw - 6},${sy - pillarH + 8} ${sx + 6},${sy + hh - pillarH + 6}`}
+                        stroke="#7a5116"
+                        strokeWidth="1.5"
+                      />
+                      <polygon
+                        points={`${sx},${sy - hh - pillarH + 4} ${sx + hw - 7},${sy - pillarH} ${sx},${sy + hh - pillarH - 4} ${sx - hw + 7},${sy - pillarH}`}
+                        stroke="#c99535"
+                        strokeWidth="1.4"
+                      />
+                    </g>
+                  )}
+                  {/* Glowing magma veins on volcanic basalt pillars */}
+                  {isVolcanic && (
+                    <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline
+                        points={`${sx - hw + 4},${sy - pillarH + 10} ${sx - hw + 15},${sy - pillarH + 22} ${sx - 6},${sy + hh - 10}`}
+                        stroke="#f97316"
+                        strokeWidth="2.1"
+                        opacity="0.92"
+                      />
+                      <polyline
+                        points={`${sx - hw + 14},${sy - pillarH + 21} ${sx - hw + 10},${sy - 4}`}
+                        stroke="#fde047"
+                        strokeWidth="1.2"
+                        opacity="0.88"
+                      />
+                      <polyline
+                        points={`${sx + 4},${sy + hh - pillarH + 8} ${sx + 16},${sy - 14} ${sx + hw - 6},${sy - 8}`}
+                        stroke="#fb923c"
+                        strokeWidth="2"
+                        opacity="0.9"
+                      />
+                      <polyline
+                        points={`${sx + 15},${sy - 14} ${sx + 18},${sy - 26}`}
+                        stroke="#fde047"
+                        strokeWidth="1.1"
+                        opacity="0.85"
+                      />
+                      <polyline
+                        points={`${sx - 10},${sy - pillarH - 2} ${sx + 2},${sy - pillarH + 4} ${sx + 12},${sy - pillarH - 3}`}
+                        stroke="#fb923c"
+                        strokeWidth="1.7"
+                        opacity="0.88"
+                      />
+                    </g>
+                  )}
                 </g>
               );
             }
@@ -1766,7 +2384,10 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                 )}
 
                 {/* Cel-shaded Character / Dragon Sprite with directional action motion */}
-                <g className={u.airborne ? 'animate-griffin-hover' : ''}>
+                <g
+                  className={u.airborne ? 'animate-griffin-hover' : ''}
+                  opacity={u.team === 'player' && isTileInSmoke(u.pos, smokeZone, shurikenMark) ? 0.56 : 1}
+                >
                   <g
                     className={
                       u.portalAnim === 'vanish'
@@ -1775,7 +2396,17 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                           ? 'animate-portal-emerge-unit'
                           : u.portalAnim === 'dash'
                             ? 'animate-portal-dash-unit'
-                            : u.hitFlash
+                            : u.portalAnim === 'spin'
+                              ? 'animate-kairo-spin'
+                              : u.portalAnim === 'kairo_leap'
+                                ? 'animate-kairo-leap'
+                                : u.portalAnim === 'kairo_martelo'
+                                  ? 'animate-kairo-martelo'
+                                  : u.portalAnim === 'kairo_flare'
+                                    ? 'animate-kairo-flare'
+                                    : u.portalAnim === 'kairo_rodado'
+                                      ? 'animate-kairo-rodado'
+                                      : u.hitFlash
                               ? u.facing === 'right'
                                 ? 'animate-recoil-right'
                                 : 'animate-recoil-left'
@@ -1801,6 +2432,9 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                         element={u.element}
                         facing={u.facing}
                         isBoss={u.isBoss}
+                        unicornPhaseIndex={u.unicornPhaseIndex}
+                        isRolling={u.portalAnim === 'cabbage_roll'}
+                        isBunnyBeast={u.bunnyBeastMode}
                       />
                     )}
                   </g>
@@ -1834,7 +2468,53 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                 )}
 
                 {/* Crisp floating HP & Shield bar directly above head */}
-                <g transform={`translate(0, ${(u.isBoss ? -116 : u.beastFormTurns ? -86 : -70) - (u.airborne ? 72 : 0)})`} pointerEvents="none">
+                <g transform={`translate(0, ${(u.isBoss ? -116 : u.beastFormTurns || u.bunnyBeastMode || u.dragonVariant === 'mystic_elk' || u.dragonVariant === 'white_tiger' ? -96 : -70) - (u.airborne ? 72 : 0)})`} pointerEvents="none">
+                  {u.bunnyBeastMode && (
+                    <text
+                      x="0"
+                      y="-14"
+                      textAnchor="middle"
+                      fontSize="9.4"
+                      fontWeight="900"
+                      fill="#fde047"
+                      stroke="#7c2d12"
+                      strokeWidth="3.2"
+                      paintOrder="stroke"
+                      className="animate-portal-pulse"
+                    >
+                      ★ BESTIA +20% · +2 PM (1T) ★
+                    </text>
+                  )}
+                  {shurikenMark && shurikenMark.kind === 'enemy' && shurikenMark.targetUnitId === u.id && shurikenMark.turnsLeft > 0 && (
+                    <g transform="translate(36, -6)" className="animate-portal-pulse">
+                      <polygon
+                        points="0,-9 2.8,-2.8 9,0 2.8,2.8 0,9 -2.8,2.8 -9,0 -2.8,-2.8"
+                        fill="#dc2626"
+                        stroke="#fef08a"
+                        strokeWidth="1.4"
+                        strokeLinejoin="round"
+                      />
+                      <circle cx="0" cy="0" r="2.1" fill="#fee2e2" />
+                      <text x="0" y="-12" textAnchor="middle" fontSize="7.4" fontWeight="900" fill="#fef08a" stroke="#450a0a" strokeWidth="2.6" paintOrder="stroke">
+                        E·{shurikenMark.turnsLeft}t
+                      </text>
+                    </g>
+                  )}
+                  {u.team === 'player' && isTileInSmoke(u.pos, smokeZone, shurikenMark) && (
+                    <text
+                      x="0"
+                      y={u.isShadowClone ? -15 : -23}
+                      textAnchor="middle"
+                      fontSize="8.8"
+                      fontWeight="900"
+                      fill="#e9d5ff"
+                      stroke="#1e1b4b"
+                      strokeWidth="3.2"
+                      paintOrder="stroke"
+                    >
+                      SIGILO
+                    </text>
+                  )}
                   {u.airborne && (
                     <text
                       x="0"
@@ -1865,6 +2545,44 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                       INVULNERABLE
                     </text>
                   )}
+                  {u.dragonVariant === 'unicorn_boss' && (() => {
+                    const pIdx = u.unicornPhaseIndex ?? -1;
+                    if (pIdx < 0) {
+                      return (
+                        <text
+                          x="0"
+                          y="-14"
+                          textAnchor="middle"
+                          fontSize="9.6"
+                          fontWeight="900"
+                          fill="#f5d0fe"
+                          stroke="#312e81"
+                          strokeWidth="3.3"
+                          paintOrder="stroke"
+                          className="animate-portal-pulse"
+                        >
+                          ✦ PRISMÁTICO · ARCOÍRIS ✦
+                        </text>
+                      );
+                    }
+                    const phase = UNICORN_BOSS_PHASES[pIdx % UNICORN_BOSS_PHASES.length];
+                    return (
+                      <text
+                        x="0"
+                        y="-14"
+                        textAnchor="middle"
+                        fontSize={phase.isGold ? '10.2' : '9.2'}
+                        fontWeight="900"
+                        fill={phase.badgeFill}
+                        stroke={phase.badgeStroke}
+                        strokeWidth="3.3"
+                        paintOrder="stroke"
+                        className={phase.isGold ? 'animate-portal-pulse' : undefined}
+                      >
+                        {phase.isGold ? '★ ORO · +100% DAÑO ★' : `FASE · ${phase.label}`}
+                      </text>
+                    );
+                  })()}
                   {u.beastFormTurns && u.beastFormTurns > 0 && (
                     <text
                       x="0"
@@ -1938,49 +2656,199 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                       </text>
                     </g>
                   )}
-                  <rect
-                    x="-28"
-                    y="-7"
-                    width="56"
-                    height="9"
-                    rx="4"
-                    fill="#1f1713"
-                    stroke="#0d0907"
-                    strokeWidth="1.5"
-                  />
-                  <rect
-                    x="-26.5"
-                    y="-5.5"
-                    width={Math.max(0, (53 * hpPct) / 100)}
-                    height="6"
-                    rx="3"
-                    fill={u.team === 'player' ? '#22c55e' : '#ef4444'}
-                  />
-                  {u.shield > 0 && (
-                    <rect
-                      x="-26.5"
-                      y="-5.5"
-                      width={Math.max(4, Math.min(53, (53 * shieldPct) / 100))}
-                      height="6"
-                      rx="3"
-                      fill="#60a5fa"
-                      opacity="0.92"
-                    />
+                  {/* Akane's Hoja Sangrante blood drop marks (1-3) directly above enemy HP bar */}
+                  {u.team === 'enemy' && (() => {
+                    const bleedSt = u.statuses.find((s) => s.type === 'bleed_mark');
+                    const count = Math.min(3, Math.max(0, bleedSt?.value ?? 0));
+                    if (count <= 0) return null;
+                    const dropOffsetY = u.statuses.some((s) => s.type === 'invulnerable') ? -31 : -24;
+                    return (
+                      <g transform={`translate(0, ${dropOffsetY})`} pointerEvents="none" className="animate-portal-pulse">
+                        {[0, 1, 2].map((i) => {
+                          const ox = (i - 1) * 14;
+                          const filled = i < count;
+                          return (
+                            <g key={`bleed-drop-${i}`} transform={`translate(${ox}, 0)`}>
+                              <path
+                                d="M0,-7.5 C0,-7.5 5.4,-1.2 5.4,2.2 C5.4,5.3 3,7.6 0,7.6 C-3,7.6 -5.4,5.3 -5.4,2.2 C-5.4,-1.2 0,-7.5 0,-7.5 Z"
+                                fill={filled ? '#dc2626' : '#2a1615'}
+                                fillOpacity={filled ? 1 : 0.72}
+                                stroke={filled ? '#fecaca' : '#7f1d1d'}
+                                strokeWidth={filled ? 1.5 : 1.1}
+                              />
+                              {filled && (
+                                <ellipse cx="-1.6" cy="1.2" rx="1.2" ry="2.2" fill="#fee2e2" opacity="0.85" />
+                              )}
+                            </g>
+                          );
+                        })}
+                      </g>
+                    );
+                  })()}
+                  {/* Nyx's primed Elemental State badge above enemy HP bar */}
+                  {u.team === 'enemy' && (() => {
+                    const elemSt = u.statuses.find((s) => s.type === 'elem_mark');
+                    if (!elemSt || !elemSt.element) return null;
+                    const meta = ELEMENT_META[elemSt.element];
+                    const hasBleed = u.statuses.some((s) => s.type === 'bleed_mark' && s.value > 0);
+                    const hasInvuln = u.statuses.some((s) => s.type === 'invulnerable');
+                    const yOff = hasBleed ? (hasInvuln ? -46 : -39) : (hasInvuln ? -32 : -24);
+                    const shortName =
+                      elemSt.element === 'water'
+                        ? 'AGUA'
+                        : elemSt.element === 'fire'
+                          ? 'FUEGO'
+                          : elemSt.element === 'earth'
+                            ? 'TIERRA'
+                            : 'AIRE';
+                    return (
+                      <g transform={`translate(0, ${yOff})`} pointerEvents="none" className="animate-portal-pulse">
+                        <rect
+                          x="-24"
+                          y="-8.5"
+                          width="48"
+                          height="13.5"
+                          rx="6.5"
+                          fill={meta.dark}
+                          stroke={meta.glow}
+                          strokeWidth="1.6"
+                        />
+                        <text
+                          x="0"
+                          y="1"
+                          textAnchor="middle"
+                          fontSize="7.8"
+                          fontWeight="900"
+                          fill="#ffffff"
+                        >
+                          {shortName}
+                        </text>
+                      </g>
+                    );
+                  })()}
+                  {/* Kairo's Pulso del 50% live damage badge + Puntos de Estilo (1-3) */}
+                  {u.archetype === 'blood_dancer' && (() => {
+                    const prox = Math.round(getSweetSpot50Pct(u.hp, u.maxHp) * 100);
+                    const stylePts = Math.min(3, Math.max(0, u.stylePoints ?? 0));
+                    const showPulse = prox >= 15;
+                    const isPeak = prox >= 98;
+                    const diamondsY = showPulse ? -37 : -22;
+                    return (
+                      <>
+                        {stylePts > 0 && (
+                          <g transform={`translate(0, ${diamondsY})`} pointerEvents="none" className={stylePts >= 3 ? 'animate-portal-pulse' : undefined}>
+                            {[0, 1, 2].map((i) => {
+                              const ox = (i - 1) * 12;
+                              const filled = i < stylePts;
+                              return (
+                                <polygon
+                                  key={`style-pt-${i}`}
+                                  points={`${ox},-5 ${ox + 4.4},0 ${ox},5 ${ox - 4.4},0`}
+                                  fill={filled ? (stylePts >= 3 ? '#fbbf24' : '#f59e0b') : '#291c15'}
+                                  stroke={filled ? '#fef08a' : '#78350f'}
+                                  strokeWidth={filled ? 1.4 : 1}
+                                />
+                              );
+                            })}
+                          </g>
+                        )}
+                        {showPulse && (
+                          <g transform="translate(0, -23)" pointerEvents="none" className={isPeak ? 'animate-portal-pulse' : undefined}>
+                            <rect
+                              x={isPeak ? -36 : -30}
+                              y="-9"
+                              width={isPeak ? 72 : 60}
+                              height="13.5"
+                              rx="6.5"
+                              fill={isPeak ? '#881337' : '#450a0a'}
+                              stroke={isPeak ? '#fbbf24' : '#fb7185'}
+                              strokeWidth={isPeak ? 1.8 : 1.3}
+                            />
+                            <text
+                              x="0"
+                              y="0.5"
+                              textAnchor="middle"
+                              fontSize="7.8"
+                              fontWeight="900"
+                              fill={isPeak ? '#fef08a' : '#fecdd3'}
+                            >
+                              {isPeak ? '50% MÁX ×2' : `50% +${prox}%`}
+                            </text>
+                          </g>
+                        )}
+                      </>
+                    );
+                  })()}
+                  {u.isShadowClone ? (
+                    <g pointerEvents="none">
+                      <rect
+                        x="-32"
+                        y="-10"
+                        width="64"
+                        height="13"
+                        rx="6"
+                        fill="#2e1065"
+                        stroke="#c4b5fd"
+                        strokeWidth="1.5"
+                      />
+                      <text
+                        x="0"
+                        y="-0.5"
+                        textAnchor="middle"
+                        fontSize="8.2"
+                        fontWeight="900"
+                        fill="#f3e8ff"
+                      >
+                        SOMBRA · 1t
+                      </text>
+                    </g>
+                  ) : (
+                    <>
+                      <rect
+                        x="-28"
+                        y="-7"
+                        width="56"
+                        height="9"
+                        rx="4"
+                        fill="#1f1713"
+                        stroke="#0d0907"
+                        strokeWidth="1.5"
+                      />
+                      <rect
+                        x="-26.5"
+                        y="-5.5"
+                        width={Math.max(0, (53 * hpPct) / 100)}
+                        height="6"
+                        rx="3"
+                        fill={u.team === 'player' ? '#22c55e' : '#ef4444'}
+                      />
+                      {u.shield > 0 && (
+                        <rect
+                          x="-26.5"
+                          y="-5.5"
+                          width={Math.max(4, Math.min(53, (53 * shieldPct) / 100))}
+                          height="6"
+                          rx="3"
+                          fill="#60a5fa"
+                          opacity="0.92"
+                        />
+                      )}
+                      <text
+                        x="0"
+                        y="-11"
+                        textAnchor="middle"
+                        fontSize="10"
+                        fontWeight="800"
+                        fill="#fffaf0"
+                        stroke="#1c140e"
+                        strokeWidth="3"
+                        paintOrder="stroke"
+                        className="tabular-nums"
+                      >
+                        {u.hp}{u.shield > 0 ? ` +${u.shield}` : ''}
+                      </text>
+                    </>
                   )}
-                  <text
-                    x="0"
-                    y="-11"
-                    textAnchor="middle"
-                    fontSize="10"
-                    fontWeight="800"
-                    fill="#fffaf0"
-                    stroke="#1c140e"
-                    strokeWidth="3"
-                    paintOrder="stroke"
-                    className="tabular-nums"
-                  >
-                    {u.hp}{u.shield > 0 ? ` +${u.shield}` : ''}
-                  </text>
 
                   {/* Compact circle element badge (no nested SVG flame!) */}
                   {u.team === 'enemy' && (
@@ -2007,9 +2875,14 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                   )}
 
                   {/* Active status badges */}
-                  {u.statuses.length > 0 && (
-                    <g transform={`translate(${u.statuses.length * -7 + 7}, 8)`}>
-                      {u.statuses.map((st, idx) => (
+                  {(() => {
+                    const visibleStatuses = u.statuses.filter(
+                      (s) => s.type !== 'bleed_mark' && s.type !== 'elem_mark' && !(u.isShadowClone && s.type === 'invulnerable')
+                    );
+                    if (visibleStatuses.length === 0) return null;
+                    return (
+                    <g transform={`translate(${visibleStatuses.length * -7 + 7}, 8)`}>
+                      {visibleStatuses.map((st, idx) => (
                         <g key={`${st.type}-${idx}`} transform={`translate(${idx * 14}, 0)`}>
                           <circle
                             cx="0"
@@ -2057,7 +2930,8 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                         </g>
                       ))}
                     </g>
-                  )}
+                    );
+                  })()}
                 </g>
               </g>
             );
@@ -3523,6 +4397,41 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
               );
             }
 
+            if (fx.kind === 'cabbage_roll') {
+              return (
+                <g key={fx.id}>
+                  <line
+                    x1={pFrom.sx}
+                    y1={pFrom.sy - 18}
+                    x2={pTo.sx}
+                    y2={pTo.sy - 18}
+                    stroke="#a3e635"
+                    strokeWidth="12"
+                    strokeLinecap="round"
+                    opacity="0.34"
+                    className="animate-ring-expand"
+                  />
+                  <line
+                    x1={pFrom.sx}
+                    y1={pFrom.sy - 18}
+                    x2={pTo.sx}
+                    y2={pTo.sy - 18}
+                    stroke="#ecfccb"
+                    strokeWidth="3.2"
+                    strokeDasharray="10 8"
+                    strokeLinecap="round"
+                    opacity="0.82"
+                    className="animate-ring-expand"
+                  />
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 14})`} className="animate-shard-rise">
+                    <ellipse cx="-12" cy="-6" rx="7" ry="3.5" fill="#65a30d" stroke="#2c4420" strokeWidth="1.2" transform="rotate(-25 -12 -6)" />
+                    <ellipse cx="14" cy="-10" rx="6.5" ry="3.2" fill="#a3e635" stroke="#2c4420" strokeWidth="1.2" transform="rotate(30 14 -10)" />
+                    <ellipse cx="2" cy="-22" rx="6" ry="3" fill="#84cc16" stroke="#2c4420" strokeWidth="1.1" transform="rotate(-55 2 -22)" />
+                  </g>
+                </g>
+              );
+            }
+
             if (fx.kind === 'frost') {
               return (
                 <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 10})`}>
@@ -3682,6 +4591,336 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                     <ellipse cx="0" cy="0" rx="11" ry="3.5" fill="#ffffff" opacity="0.92" />
                   </g>
                   <polygon points="0,-24 5,-16 0,-8 -5,-16" fill="#e0f2fe" stroke="#0284c7" strokeWidth="1.2" className="animate-shard-rise" />
+                </g>
+              );
+            }
+
+            if (fx.kind === 'molino_whirlwind') {
+              const radius = Math.max(1, Math.min(4, fx.via?.[0]?.x ?? 1));
+              const scaleRx = 42 + radius * 32;
+              const scaleRy = 20 + radius * 16;
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 6})`} pointerEvents="none">
+                  {/* Outer expanding crimson ground shockwave matching AoE radius */}
+                  <ellipse
+                    cx="0"
+                    cy="8"
+                    rx={scaleRx}
+                    ry={scaleRy}
+                    fill="rgba(225,29,72,0.18)"
+                    stroke="#fb7185"
+                    strokeWidth="3.2"
+                    className="animate-molino-ring"
+                  />
+                  <ellipse
+                    cx="0"
+                    cy="8"
+                    rx={scaleRx * 0.72}
+                    ry={scaleRy * 0.72}
+                    fill="none"
+                    stroke="#fbbf24"
+                    strokeWidth="2.4"
+                    strokeDasharray="16 10"
+                    className="animate-molino-ring"
+                  />
+                  {/* Swirling crimson-gold breakdance whirlwind ribbons */}
+                  <g className="animate-molino-swirl">
+                    <ellipse
+                      cx="0"
+                      cy="-4"
+                      rx={scaleRx * 0.78}
+                      ry={scaleRy * 0.85}
+                      fill="none"
+                      stroke="#e11d48"
+                      strokeWidth="6"
+                      strokeLinecap="round"
+                      strokeDasharray="48 34"
+                      opacity="0.92"
+                    />
+                    <ellipse
+                      cx="0"
+                      cy="-16"
+                      rx={scaleRx * 0.56}
+                      ry={scaleRy * 0.62}
+                      fill="none"
+                      stroke="#f59e0b"
+                      strokeWidth="4.2"
+                      strokeLinecap="round"
+                      strokeDasharray="34 24"
+                      opacity="0.92"
+                    />
+                    <ellipse
+                      cx="0"
+                      cy="-26"
+                      rx={scaleRx * 0.36}
+                      ry={scaleRy * 0.42}
+                      fill="none"
+                      stroke="#fecdd3"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      strokeDasharray="22 18"
+                      opacity="0.9"
+                    />
+                  </g>
+                  {/* Vertical crimson wind streaks rising from the spin */}
+                  <path
+                    d={`M-${scaleRx * 0.32},6 C-${scaleRx * 0.44},-18 -${scaleRx * 0.16},-44 0,-56`}
+                    fill="none"
+                    stroke="#fb7185"
+                    strokeWidth="3.2"
+                    strokeLinecap="round"
+                    className="animate-molino-ring"
+                  />
+                  <path
+                    d={`M${scaleRx * 0.32},6 C${scaleRx * 0.44},-18 ${scaleRx * 0.16},-44 0,-56`}
+                    fill="none"
+                    stroke="#fde047"
+                    strokeWidth="2.8"
+                    strokeLinecap="round"
+                    className="animate-molino-ring"
+                  />
+                </g>
+              );
+            }
+
+            if (fx.kind === 'meia_lua_kick') {
+              const dir = pTo.sx >= pFrom.sx ? 1 : -1;
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 20})`} pointerEvents="none">
+                  {/* Motion streak from leap to kick */}
+                  <line
+                    x1={pFrom.sx - pTo.sx}
+                    y1={pFrom.sy - pTo.sy + 4}
+                    x2={-10 * dir}
+                    y2="0"
+                    stroke="#fbbf24"
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                    strokeDasharray="10 8"
+                    opacity="0.7"
+                    className="animate-kick-arc"
+                  />
+                  {/* Sweeping horizontal crimson-gold Meia Lua crescent kick arc */}
+                  <path
+                    d={`M${-44 * dir},14 C${-26 * dir},-34 ${32 * dir},-34 ${46 * dir},10`}
+                    fill="none"
+                    stroke="#e11d48"
+                    strokeWidth="9"
+                    strokeLinecap="round"
+                    className="animate-kick-arc"
+                  />
+                  <path
+                    d={`M${-38 * dir},12 C${-22 * dir},-26 ${28 * dir},-26 ${40 * dir},8`}
+                    fill="none"
+                    stroke="#fde047"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    className="animate-kick-arc"
+                  />
+                  {/* Stamped impact burst mark */}
+                  <g className="animate-kick-stamp" transform={`translate(${12 * dir}, -4)`}>
+                    <polygon points="0,-16 5,-5 17,-4 7,4 11,15 0,8 -11,15 -7,4 -17,-4 -5,-5" fill="#fef08a" stroke="#be123c" strokeWidth="2.2" />
+                    <ellipse cx="0" cy="0" rx="18" ry="8" transform={`rotate(${-18 * dir})`} fill="none" stroke="#fff1f2" strokeWidth="2" opacity="0.9" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'martelo_kick') {
+              const dir = pTo.sx >= pFrom.sx ? 1 : -1;
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 20})`} pointerEvents="none">
+                  {/* High descending hammer-kick whip arc */}
+                  <path
+                    d={`M${-30 * dir},-56 C${22 * dir},-62 ${40 * dir},-20 ${10 * dir},14`}
+                    fill="none"
+                    stroke="#be123c"
+                    strokeWidth="10"
+                    strokeLinecap="round"
+                    className="animate-kick-arc"
+                  />
+                  <path
+                    d={`M${-24 * dir},-52 C${18 * dir},-54 ${32 * dir},-18 ${8 * dir},10`}
+                    fill="none"
+                    stroke="#fbbf24"
+                    strokeWidth="4.2"
+                    strokeLinecap="round"
+                    className="animate-kick-arc"
+                  />
+                  {/* Ground shockwave ellipse + impact cross */}
+                  <ellipse cx="0" cy="18" rx="34" ry="13" fill="rgba(225,29,72,0.22)" stroke="#fb7185" strokeWidth="3" className="animate-molino-ring" />
+                  <g className="animate-kick-stamp" transform="translate(0, 0)">
+                    <polygon points="0,-20 5,-6 19,-6 8,3 12,17 0,9 -12,17 -8,3 -19,-6 -5,-6" fill="#fecdd3" stroke="#881337" strokeWidth="2.4" />
+                    <circle cx="0" cy="0" r="6" fill="#fef08a" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'flare_combo') {
+              const pts = [
+                { ox: -24, oy: -28, rot: -22 },
+                { ox: 26, oy: -24, rot: 25 },
+                { ox: -18, oy: -4, rot: -40 },
+                { ox: 22, oy: -2, rot: 36 },
+                { ox: 0, oy: -38, rot: 8 },
+              ];
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 4})`} pointerEvents="none">
+                  {/* Low spinning breakdance flare ellipse */}
+                  <ellipse cx="0" cy="-10" rx="44" ry="16" fill="none" stroke="#e11d48" strokeWidth="5" strokeDasharray="30 18" className="animate-molino-swirl" />
+                  <ellipse cx="0" cy="-14" rx="32" ry="12" fill="none" stroke="#fde047" strokeWidth="3" strokeDasharray="20 14" className="animate-molino-swirl" />
+                  {/* 5 rapid multi-hit impact marks all around the enemy */}
+                  {pts.map((pt, i) => (
+                    <g key={`flare-hit-${i}`} transform={`translate(${pt.ox}, ${pt.oy}) rotate(${pt.rot})`}>
+                      <g className="animate-kick-stamp" style={{ animationDelay: `${i * 55}ms` }}>
+                        <line x1="-14" y1="0" x2="14" y2="0" stroke="#fef08a" strokeWidth="3.2" strokeLinecap="round" />
+                        <polygon points="0,-10 3,-3 10,0 3,3 0,10 -3,3 -10,0 -3,-3" fill="#fb7185" stroke="#fff1f2" strokeWidth="1.2" />
+                      </g>
+                    </g>
+                  ))}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'queixada_kick') {
+              const dir = pTo.sx >= pFrom.sx ? 1 : -1;
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 20})`} pointerEvents="none">
+                  {/* Rising diagonal Martelo de Queixada slash arc */}
+                  <path
+                    d={`M${-38 * dir},22 C${-14 * dir},6 ${16 * dir},-24 ${36 * dir},-50`}
+                    fill="none"
+                    stroke="#f59e0b"
+                    strokeWidth="9"
+                    strokeLinecap="round"
+                    className="animate-kick-arc"
+                  />
+                  <path
+                    d={`M${-32 * dir},18 C${-10 * dir},4 ${14 * dir},-20 ${30 * dir},-44`}
+                    fill="none"
+                    stroke="#fff1f2"
+                    strokeWidth="3.6"
+                    strokeLinecap="round"
+                    className="animate-kick-arc"
+                  />
+                  <g className="animate-kick-stamp" transform={`translate(${10 * dir}, -16)`}>
+                    <polygon points="0,-15 4,-4 15,-2 5,4 8,14 0,7 -8,14 -5,4 -15,-2 -4,-4" fill="#fde047" stroke="#b45309" strokeWidth="2" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'rodado_kick') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 22})`} pointerEvents="none">
+                  {/* Full spinning Martelo Rodado finishing wheel */}
+                  <ellipse cx="0" cy="0" rx="48" ry="22" fill="rgba(225,29,72,0.18)" stroke="#e11d48" strokeWidth="8" strokeDasharray="78 36" className="animate-molino-swirl" />
+                  <ellipse cx="0" cy="0" rx="36" ry="16" fill="none" stroke="#fde047" strokeWidth="4.5" strokeDasharray="56 26" className="animate-molino-swirl" />
+                  {/* Massive golden-crimson finisher impact stamp */}
+                  <g className="animate-kick-stamp">
+                    <polygon points="0,-28 8,-9 28,-8 12,5 18,24 0,13 -18,24 -12,5 -28,-8 -8,-9" fill="#fef08a" stroke="#be123c" strokeWidth="3" />
+                    <circle cx="0" cy="0" r="8" fill="#ffffff" />
+                  </g>
+                  <ellipse cx="0" cy="22" rx="44" ry="16" fill="none" stroke="#fb7185" strokeWidth="3.2" className="animate-molino-ring" />
+                </g>
+              );
+            }
+
+            if (fx.kind === 'reaction_acid') {
+              const drops = [
+                { ox: -22, delay: 0 },
+                { ox: -8, delay: 80 },
+                { ox: 6, delay: 40 },
+                { ox: 20, delay: 110 },
+                { ox: 0, delay: 150 },
+              ];
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 8})`} pointerEvents="none">
+                  {/* Bubbling neon-green corrosive acid puddle */}
+                  <ellipse cx="0" cy="10" rx="38" ry="15" fill="rgba(132,204,22,0.42)" stroke="#bef264" strokeWidth="3" className="animate-molino-ring" />
+                  <circle cx="-14" cy="9" r="4" fill="#d9f99d" className="animate-portal-pulse" />
+                  <circle cx="15" cy="12" r="3.2" fill="#a3e635" className="animate-portal-pulse" />
+                  {/* Heavy acid rain drops plunging from above */}
+                  {drops.map((d, i) => (
+                    <g key={`acid-drop-${i}`} transform={`translate(${d.ox}, -6)`}>
+                      <g className="animate-acid-drop" style={{ animationDelay: `${d.delay}ms` }}>
+                        <path d="M0,-12 C0,-12 7,-2 7,3 C7,7 4,10 0,10 C-4,10 -7,7 -7,3 C-7,-2 0,-12 0,-12 Z" fill="#84cc16" stroke="#ecfccb" strokeWidth="1.6" />
+                        <ellipse cx="-2" cy="1" rx="1.6" ry="2.8" fill="#fef9c3" opacity="0.85" />
+                      </g>
+                    </g>
+                  ))}
+                  <g className="animate-kick-stamp" transform="translate(0, -14)">
+                    <polygon points="0,-16 4,-5 15,-4 6,3 9,14 0,7 -9,14 -6,3 -15,-4 -4,-5" fill="#bef264" stroke="#365314" strokeWidth="2" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'reaction_glacial') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 6})`} pointerEvents="none">
+                  {/* Frozen ground ring */}
+                  <ellipse cx="0" cy="8" rx="40" ry="16" fill="rgba(56,189,248,0.34)" stroke="#e0f2fe" strokeWidth="3.2" className="animate-molino-ring" />
+                  {/* Giant crashing glacial ice monolith */}
+                  <g className="animate-glacial-slam">
+                    <polygon points="-24,6 -16,-36 0,-64 18,-34 25,6 0,14" fill="#38bdf8" stroke="#e0f2fe" strokeWidth="2.4" strokeLinejoin="round" />
+                    <polygon points="0,-64 18,-34 25,6 0,14" fill="#0284c7" opacity="0.48" />
+                    <polygon points="-10,-12 -4,-44 0,-56 2,-10" fill="#f0f9ff" opacity="0.72" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'reaction_magma') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 4})`} pointerEvents="none">
+                  {/* Molten fissure crack */}
+                  <ellipse cx="0" cy="6" rx="42" ry="17" fill="rgba(234,88,12,0.38)" stroke="#fdba74" strokeWidth="3.2" className="animate-molino-ring" />
+                  {/* Erupting magma boulders & lava jets */}
+                  <g className="animate-magma-erupt">
+                    <polygon points="-24,10 -14,-22 0,-42 14,-20 26,10" fill="#ea580c" stroke="#fef08a" strokeWidth="2.2" strokeLinejoin="round" />
+                    <polygon points="-10,10 -4,-28 6,-12 12,10" fill="#facc15" opacity="0.9" />
+                    <circle cx="-18" cy="-26" r="5" fill="#7c2d12" stroke="#fdba74" strokeWidth="1.4" />
+                    <circle cx="19" cy="-22" r="4.5" fill="#7c2d12" stroke="#fdba74" strokeWidth="1.4" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'reaction_storm') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 14})`} pointerEvents="none">
+                  <ellipse cx="0" cy="18" rx="44" ry="17" fill="rgba(56,189,248,0.2)" stroke="#fde047" strokeWidth="3" className="animate-molino-ring" />
+                  <path d="M-4,-86 L-14,-44 L4,-40 L-10,-8 L12,-14 L-2,18" fill="none" stroke="#38bdf8" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" className="animate-kick-stamp" />
+                  <path d="M-4,-86 L-14,-44 L4,-40 L-10,-8 L12,-14 L-2,18" fill="none" stroke="#fef08a" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" className="animate-kick-stamp" />
+                </g>
+              );
+            }
+
+            if (fx.kind === 'reaction_inferno') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 6})`} pointerEvents="none">
+                  <ellipse cx="0" cy="6" rx="46" ry="19" fill="rgba(239,68,68,0.34)" stroke="#fde047" strokeWidth="3.2" className="animate-molino-ring" />
+                  <g className="animate-molino-swirl">
+                    <ellipse cx="0" cy="-10" rx="34" ry="16" fill="none" stroke="#ef4444" strokeWidth="7" strokeDasharray="34 18" />
+                    <ellipse cx="0" cy="-28" rx="24" ry="12" fill="none" stroke="#fb923c" strokeWidth="5" strokeDasharray="24 14" />
+                    <ellipse cx="0" cy="-42" rx="14" ry="8" fill="none" stroke="#fef08a" strokeWidth="3.5" strokeDasharray="16 10" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'reaction_sandstorm') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 10})`} pointerEvents="none">
+                  <ellipse cx="0" cy="8" rx="42" ry="17" fill="rgba(217,119,6,0.28)" stroke="#fcd34d" strokeWidth="2.8" className="animate-molino-ring" />
+                  <g className="animate-molino-swirl">
+                    <ellipse cx="0" cy="-6" rx="36" ry="15" fill="none" stroke="#d97706" strokeWidth="6" strokeDasharray="28 18" />
+                    <ellipse cx="0" cy="-22" rx="26" ry="11" fill="none" stroke="#fde68a" strokeWidth="4" strokeDasharray="20 14" />
+                    <polygon points="-24,-14 -18,-20 -14,-12" fill="#92400e" />
+                    <polygon points="22,-8 28,-14 24,-4" fill="#92400e" />
+                  </g>
                 </g>
               );
             }

@@ -1,6 +1,6 @@
 import { ELEMENT_ADVANTAGE_MULTIPLIER, ELEMENT_META, ELEMENT_RESIST_MULTIPLIER } from './assets';
 import { GRID_COLS, GRID_ROWS } from './data';
-import { Bomb, ElementType, GlyphLink, GlyphTile, GridPos, ObstacleLayout, Portal, PortalRedirectResult, PrepFormation, SpartanWall, Spell, TimingZone, Unit } from './types';
+import { Bomb, ElementType, GlyphLink, GlyphTile, GridPos, ObstacleLayout, Portal, PortalRedirectResult, PrepFormation, ShurikenMark, SmokeZone, SpartanWall, Spell, TimingZone, Unit } from './types';
 
 export const posKey = (p: GridPos): string => `${p.x},${p.y}`;
 export const samePos = (a: GridPos, b: GridPos): boolean => a.x === b.x && a.y === b.y;
@@ -404,6 +404,11 @@ export function computeSpellTargetTiles(
         continue;
       }
 
+      if (spell.cloneSwapAction) {
+        if (occ && occ.id === caster.ownerId) valid.push(p);
+        continue;
+      }
+
       if (spell.targetMode === 'unit') {
         if (occ && occ.id !== caster.id) valid.push(p);
         continue;
@@ -548,17 +553,15 @@ export function getAoeTiles(center: GridPos, aoe: Spell['aoe']): GridPos[] {
     }
     return tiles;
   }
-  // diamond1
-  const offsets = [
-    { x: 0, y: 0 },
-    { x: 1, y: 0 },
-    { x: -1, y: 0 },
-    { x: 0, y: 1 },
-    { x: 0, y: -1 },
-  ];
-  for (const o of offsets) {
-    const p = { x: center.x + o.x, y: center.y + o.y };
-    if (inBounds(p)) tiles.push(p);
+  // diamond1 / diamond2 / diamond3 / diamond4
+  const radius =
+    aoe === 'diamond4' ? 4 : aoe === 'diamond3' ? 3 : aoe === 'diamond2' ? 2 : 1;
+  for (let dx = -radius; dx <= radius; dx++) {
+    for (let dy = -radius; dy <= radius; dy++) {
+      if (Math.abs(dx) + Math.abs(dy) > radius) continue;
+      const p = { x: center.x + dx, y: center.y + dy };
+      if (inBounds(p)) tiles.push(p);
+    }
   }
   return tiles;
 }
@@ -586,12 +589,14 @@ export function computeDamage(params: {
   timingMultiplier?: number;
   distanceBonus?: boolean;
   missingHpBonus?: boolean;
+  sweetSpot50HpBonus?: boolean;
 }): {
   amount: number;
   isCrit: boolean;
   elementRelation: 'weak' | 'resist' | 'neutral';
   furyBonus: number;
   rangeBonus: boolean;
+  sweetSpot50Pct: number;
 } {
   const {
     baseDamage,
@@ -603,6 +608,7 @@ export function computeDamage(params: {
     timingMultiplier = 1,
     distanceBonus,
     missingHpBonus,
+    sweetSpot50HpBonus,
   } = params;
 
   if (defender.statuses.some((s) => s.type === 'invulnerable')) {
@@ -613,6 +619,7 @@ export function computeDamage(params: {
       elementRelation: el.relation,
       furyBonus: 0,
       rangeBonus: false,
+      sweetSpot50Pct: 0,
     };
   }
 
@@ -625,6 +632,15 @@ export function computeDamage(params: {
     const stacks = Math.floor(missingRatio / 0.2);
     furyBonus = stacks * 0.1;
     dmg *= 1 + furyBonus;
+  }
+
+  // Kairo's Pulso del 50% passive: peaks at +100% damage (x2.0) when exactly at 50% HP
+  let sweetSpot50Pct = 0;
+  if (sweetSpot50HpBonus) {
+    const prox = getSweetSpot50Pct(attacker.hp, attacker.maxHp);
+    sweetSpot50Pct = Math.round(prox * 100);
+    furyBonus = Math.max(furyBonus, prox);
+    dmg *= 1 + prox;
   }
 
   // Colt's Powder passive: +18% if distance >= 4
@@ -650,6 +666,11 @@ export function computeDamage(params: {
   const griffinBuff = attacker.statuses.find((s) => s.type === 'griffin_buff');
   if (griffinBuff) {
     dmg *= 1 + griffinBuff.value / 100;
+  }
+
+  // Prismatic Unicorn Gold Mode: +100% damage for that turn
+  if (attacker.unicornGoldMode) {
+    dmg *= 2;
   }
 
   // Vulnerable increases damage taken
@@ -688,7 +709,16 @@ export function computeDamage(params: {
     elementRelation: el.relation,
     furyBonus,
     rangeBonus,
+    sweetSpot50Pct,
   };
+}
+
+export function getSweetSpot50Pct(hp: number, maxHp: number): number {
+  const safeMax = Math.max(1, maxHp);
+  const ratio = Math.max(0, Math.min(1, hp / safeMax));
+  const distFrom50 = Math.abs(ratio - 0.5);
+  if (distFrom50 <= 0.02) return 1;
+  return Math.max(0, 1 - distFrom50 / 0.5);
 }
 
 /**
@@ -808,23 +838,75 @@ export function getDragonAttackRange(dragon: Unit): number {
 }
 
 /**
- * Computes AI move + target (hero, Tymabot summon, OR bomb) for an elemental dragon.
+ * Akali-style W smoke ring (revised):
+ * Outer ring reduced from 3 to 2 tiles outward in each direction (Chebyshev distance 2..3),
+ * PLUS the 4 corner squares of the 8 tiles surrounding the cast center (|dx|===1 && |dy|===1).
+ * Leaves the inner '+' cross (center + 4 orthogonal neighbors) clear.
+ */
+export function computeSmokeTiles(center: GridPos): GridPos[] {
+  const tiles: GridPos[] = [];
+  for (let dx = -3; dx <= 3; dx++) {
+    for (let dy = -3; dy <= 3; dy++) {
+      const adx = Math.abs(dx);
+      const ady = Math.abs(dy);
+      const cheb = Math.max(adx, ady);
+      const isInnerCorner = adx === 1 && ady === 1;
+      const isOuterRing = cheb >= 2 && cheb <= 3;
+      if (!isInnerCorner && !isOuterRing) continue;
+      const p = { x: center.x + dx, y: center.y + dy };
+      if (inBounds(p)) tiles.push(p);
+    }
+  }
+  return tiles;
+}
+
+export function isTileInSmoke(
+  pos: GridPos,
+  smokeZone: SmokeZone | null | undefined,
+  shurikenMark?: ShurikenMark | null
+): boolean {
+  if (smokeZone && smokeZone.turnsLeft > 0 && smokeZone.tiles.some((t) => t.x === pos.x && t.y === pos.y)) {
+    return true;
+  }
+  if (
+    shurikenMark &&
+    shurikenMark.kind === 'smoke' &&
+    shurikenMark.turnsLeft > 0 &&
+    shurikenMark.pos.x === pos.x &&
+    shurikenMark.pos.y === pos.y
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Computes AI move + target (hero, Tymabot summon, bomb, or blind smoke search) for an elemental dragon.
  */
 export function chooseDragonAction(
   dragon: Unit,
   units: Unit[],
   obstacles: GridPos[],
   portals: Portal[],
-  bombs: Bomb[] = []
+  bombs: Bomb[] = [],
+  smokeZone: SmokeZone | null = null,
+  shurikenMark: ShurikenMark | null = null
 ): {
   movePath: GridPos[];
   targetId: string | null;
   targetBombId: string | null;
+  blindSmokeTargetPos: GridPos | null;
   attackKind: 'melee' | 'breath' | 'none';
 } {
-  const heroes = units.filter((u) => u.alive && u.team === 'player');
-  if (heroes.length === 0 && bombs.length === 0) {
-    return { movePath: [dragon.pos], targetId: null, targetBombId: null, attackKind: 'none' };
+  const heroes = units.filter(
+    (u) => u.alive && u.team === 'player' && !u.isShadowClone && !isTileInSmoke(u.pos, smokeZone, shurikenMark)
+  );
+  const hasActiveSmoke = Boolean(
+    (smokeZone && smokeZone.turnsLeft > 0 && smokeZone.tiles.length > 0) ||
+      (shurikenMark && shurikenMark.kind === 'smoke' && shurikenMark.turnsLeft > 0)
+  );
+  if (heroes.length === 0 && bombs.length === 0 && !hasActiveSmoke) {
+    return { movePath: [dragon.pos], targetId: null, targetBombId: null, blindSmokeTargetPos: null, attackKind: 'none' };
   }
 
   const reachable = computeReachableTiles(dragon, units, obstacles, portals, bombs);
@@ -851,11 +933,12 @@ export function chooseDragonAction(
     movePath: GridPos[];
     targetId: string | null;
     targetBombId: string | null;
+    blindSmokeTargetPos: GridPos | null;
     attackKind: 'melee' | 'breath' | 'none';
-  } = { movePath: [dragon.pos], targetId: null, targetBombId: null, attackKind: 'none' };
+  } = { movePath: [dragon.pos], targetId: null, targetBombId: null, blindSmokeTargetPos: null, attackKind: 'none' };
 
   for (const cand of candidates) {
-    // Evaluate attacking player heroes & Tymabot
+    // Evaluate attacking visible player heroes & Tymabot
     for (const hero of heroes) {
       const dist = manhattan(cand.pos, hero.pos);
       const canHit = dist <= attackRange;
@@ -879,6 +962,7 @@ export function chooseDragonAction(
           movePath: cand.path,
           targetId: canHit ? hero.id : null,
           targetBombId: null,
+          blindSmokeTargetPos: null,
           attackKind: canHit ? (dist >= 2 ? 'breath' : 'melee') : 'none',
         };
       }
@@ -900,9 +984,51 @@ export function chooseDragonAction(
           movePath: cand.path,
           targetId: null,
           targetBombId: bm.id,
+          blindSmokeTargetPos: null,
           attackKind: dist >= 2 ? 'breath' : 'melee',
         };
       }
+    }
+  }
+
+  // If no visible player targets exist, search and strike blindly inside the smoke shroud!
+  if (heroes.length === 0 && hasActiveSmoke) {
+    const smokeTiles: GridPos[] = [
+      ...(smokeZone && smokeZone.turnsLeft > 0 ? smokeZone.tiles : []),
+      ...(shurikenMark && shurikenMark.kind === 'smoke' && shurikenMark.turnsLeft > 0 ? [shurikenMark.pos] : []),
+    ];
+    const inRangeCandidates: Array<{ path: GridPos[]; tile: GridPos; dist: number }> = [];
+    let nearestMove: { path: GridPos[]; dist: number } = { path: [dragon.pos], dist: Infinity };
+
+    for (const cand of candidates) {
+      for (const st of smokeTiles) {
+        const dist = manhattan(cand.pos, st);
+        if (dist < nearestMove.dist) {
+          nearestMove = { path: cand.path, dist };
+        }
+        if (dist >= 1 && dist <= attackRange) {
+          inRangeCandidates.push({ path: cand.path, tile: st, dist });
+        }
+      }
+    }
+
+    if (inRangeCandidates.length > 0) {
+      const pick = inRangeCandidates[Math.floor(Math.random() * inRangeCandidates.length)];
+      bestChoice = {
+        movePath: pick.path,
+        targetId: null,
+        targetBombId: null,
+        blindSmokeTargetPos: { ...pick.tile },
+        attackKind: pick.dist >= 2 ? 'breath' : 'melee',
+      };
+    } else {
+      bestChoice = {
+        movePath: nearestMove.path,
+        targetId: null,
+        targetBombId: null,
+        blindSmokeTargetPos: null,
+        attackKind: 'none',
+      };
     }
   }
 

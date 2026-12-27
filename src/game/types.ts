@@ -1,6 +1,6 @@
 export type ElementType = 'fire' | 'water' | 'earth' | 'air';
 
-export type HeroArchetype = 'rogue' | 'portal_mage' | 'gunslinger' | 'bot' | 'beastmaster' | 'beast_hound' | 'spartan' | 'elemental_mage';
+export type HeroArchetype = 'rogue' | 'portal_mage' | 'gunslinger' | 'bot' | 'beastmaster' | 'beast_hound' | 'spartan' | 'elemental_mage' | 'ninja_assassin' | 'shadow_clone' | 'blood_dancer' | 'reaction_mage';
 
 export type DragonVariant =
   | 'fire_drake'
@@ -15,7 +15,18 @@ export type DragonVariant =
   | 'griffin_red'
   | 'griffin_green'
   | 'griffin_sky'
-  | 'griffin_gold_boss';
+  | 'griffin_gold_boss'
+  | 'unicorn_crystal'
+  | 'unicorn_lunar'
+  | 'unicorn_solar'
+  | 'unicorn_boss'
+  | 'thestral_boss'
+  | 'cabbage_frog'
+  | 'crystal_lynx'
+  | 'unicorn_pig'
+  | 'unicorn_bunny'
+  | 'mystic_elk'
+  | 'white_tiger';
 
 export type BiomeType = 'ember' | 'tide' | 'amber' | 'storm';
 
@@ -30,7 +41,7 @@ export type BattlePhase =
   | 'victory'
   | 'defeat';
 
-export type StatusType = 'vulnerable' | 'burn' | 'root' | 'frost' | 'fury' | 'pa_loss' | 'griffin_buff' | 'invulnerable' | 'pm_burn';
+export type StatusType = 'vulnerable' | 'burn' | 'root' | 'frost' | 'fury' | 'pa_loss' | 'griffin_buff' | 'invulnerable' | 'pm_burn' | 'bleed_mark' | 'elem_mark';
 
 export interface StatusEffect {
   type: StatusType;
@@ -38,6 +49,7 @@ export interface StatusEffect {
   value: number;
   percentCurrentHp?: number;
   pendingTurn?: boolean;
+  element?: ElementType;
 }
 
 export interface GridPos {
@@ -71,6 +83,23 @@ export interface SpartanWall {
   element: ElementType;
 }
 
+export interface SmokeZone {
+  center: GridPos;
+  tiles: GridPos[];
+  turnsLeft: number;
+  ownerId: string;
+}
+
+export interface ShurikenMark {
+  kind: 'enemy' | 'smoke';
+  targetUnitId?: string;
+  pos: GridPos;
+  turnsLeft: number;
+  ownerId: string;
+  persistsSmoke?: boolean;
+  throwDir: GridPos;
+}
+
 export interface GlyphTile {
   pos: GridPos;
   element: ElementType;
@@ -88,7 +117,7 @@ export interface GlyphLink {
 }
 
 export type SpellTargetMode = 'enemy' | 'empty' | 'any' | 'self' | 'unit';
-export type SpellAoeType = 'single' | 'diamond1' | 'cross1' | 'cross3';
+export type SpellAoeType = 'single' | 'diamond1' | 'diamond2' | 'diamond3' | 'diamond4' | 'cross1' | 'cross3';
 
 export interface Spell {
   id: string;
@@ -126,6 +155,13 @@ export interface Spell {
   buffBeastAction?: boolean;
   fuseBeastAction?: boolean;
   beastLeapAction?: boolean;
+  summonCloneAction?: boolean;
+  cloneCopyAction?: boolean;
+  cloneSwapAction?: boolean;
+  appliesBleedMark?: boolean;
+  smokeBombAction?: boolean;
+  shurikenFlipAction?: boolean;
+  shurikenRecastAction?: boolean;
   spawnWallBehind?: boolean;
   wavePush?: boolean;
   spartanBonusLeap?: boolean;
@@ -141,6 +177,17 @@ export interface Spell {
   distanceBonus?: boolean;
   timingShot?: boolean;
   missingHpBonus?: boolean;
+  sweetSpot50HpBonus?: boolean;
+  targetCurrentHpDmgPct?: number;
+  gainsStylePoint?: boolean;
+  followPush?: boolean;
+  styleDmgPctPerPoint?: number;
+  styleRangePerPoint?: number;
+  stylePushPerPoint?: number;
+  styleSelfDmgReductionPct?: number;
+  spinWhirlwind?: boolean;
+  appliesElementStatus?: ElementType;
+  detonateReactionAction?: boolean;
   infiniteScalePct?: number;
   maxCastsPerTurn?: number;
   maxCastsPerTarget?: number;
@@ -239,7 +286,7 @@ export interface Unit {
   hitFlash?: number;
   attackAnim?: number;
   hopAnim?: number;
-  portalAnim?: 'vanish' | 'emerge' | 'dash';
+  portalAnim?: 'vanish' | 'emerge' | 'dash' | 'spin' | 'kairo_leap' | 'kairo_martelo' | 'kairo_flare' | 'kairo_rodado' | 'cabbage_roll';
   beastFormTurns?: number;
   beastBuffPa?: number;
   beastBuffPm?: number;
@@ -249,6 +296,7 @@ export interface Unit {
   spellStacks?: Record<string, number>;
   eagleEyeTurns?: number;
   castsThisTurn?: number;
+  spellCastsThisTurn?: Record<string, number>;
   hitsByTarget?: Record<string, number>;
   lastElementCast?: ElementType;
   elementalAuras?: ElementType[];
@@ -256,6 +304,13 @@ export interface Unit {
   pmSpentLastTurn?: number;
   equipBonusAtk?: number;
   airborne?: boolean;
+  lastSpellId?: string;
+  isShadowClone?: boolean;
+  cloneTurnsLeft?: number;
+  stylePoints?: number;
+  unicornPhaseIndex?: number;
+  unicornGoldMode?: boolean;
+  bunnyBeastMode?: boolean;
 }
 
 export interface PrepFormation {
@@ -293,6 +348,7 @@ export interface StageDefinition {
     atk: number;
     pm: number;
     pos: GridPos;
+    portrait?: string;
   }>;
 }
 
@@ -367,7 +423,20 @@ export type VfxKind =
   | 'griffin_feather_leap'
   | 'griffin_sky_buff'
   | 'griffin_fire_wings'
-  | 'griffin_red_fury';
+  | 'griffin_red_fury'
+  | 'molino_whirlwind'
+  | 'meia_lua_kick'
+  | 'martelo_kick'
+  | 'flare_combo'
+  | 'queixada_kick'
+  | 'rodado_kick'
+  | 'reaction_acid'
+  | 'reaction_glacial'
+  | 'reaction_magma'
+  | 'reaction_storm'
+  | 'reaction_inferno'
+  | 'reaction_sandstorm'
+  | 'cabbage_roll';
 
 export interface ActiveVfx {
   id: string;

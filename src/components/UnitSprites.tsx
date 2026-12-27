@@ -1,4 +1,5 @@
 import React from 'react';
+import { UNICORN_BOSS_PHASES } from '../game/assets';
 import { DragonVariant, ElementType, HeroArchetype } from '../game/types';
 
 export const ElementIcon: React.FC<{
@@ -814,6 +815,395 @@ export const HeroSprite: React.FC<{
     );
   }
 
+  if (archetype === 'ninja_assassin' || archetype === 'shadow_clone') {
+    const isClone = archetype === 'shadow_clone';
+    return (
+      <g transform={`scale(${flip}, 1)`} opacity={isClone ? 0.78 : 1}>
+        <g className="animate-unit-bob">
+          {/* Flowing shadow aura for clone */}
+          {isClone && (
+            <ellipse
+              cx="0"
+              cy="-24"
+              rx="18"
+              ry="28"
+              fill="#4c1d95"
+              fillOpacity="0.28"
+              className="animate-portal-pulse"
+            />
+          )}
+
+          {/* Long flowing crimson / violet ninja scarf trailing behind */}
+          <path
+            d="M-5,-34 C-18,-36 -26,-27 -24,-15 C-19,-21 -14,-23 -7,-25 Z"
+            fill={isClone ? '#7c3aed' : '#dc2626'}
+            stroke={isClone ? '#1e1b4b' : '#450a0a'}
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+            className="animate-cape-sway"
+          />
+          <path
+            d="M-7,-30 C-19,-26 -24,-14 -20,-4 C-15,-12 -11,-17 -5,-22 Z"
+            fill={isClone ? '#5b21b6' : '#991b1b'}
+            stroke={isClone ? '#1e1b4b' : '#450a0a'}
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+            className="animate-cape-sway"
+          />
+
+          {/* Agile ninja legs & armored shinobi boots */}
+          <path
+            d="M-7,-12 L-10,4 L-3.5,5 L-1.5,-12 Z"
+            fill={isClone ? '#1e1b4b' : '#18181b'}
+            stroke="#09090b"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M2,-12 L4.5,5 L10.5,4 L8,-12 Z"
+            fill={isClone ? '#1e1b4b' : '#27272a'}
+            stroke="#09090b"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          {/* Crimson/violet leg wraps */}
+          <path d="M-9,-2 L-3.5,-1.5 M4.2,-1.5 L9.8,-2" stroke={isClone ? '#a78bfa' : '#ef4444'} strokeWidth="1.8" />
+          <path d="M-9.5,2 L-3.5,2.5 M4.5,2.5 L10.2,2" stroke={isClone ? '#a78bfa' : '#dc2626'} strokeWidth="1.6" />
+
+          {/* Secondary katana sheath angled across back */}
+          <line
+            x1="-14"
+            y1="-42"
+            x2="9"
+            y2="-15"
+            stroke={isClone ? '#312e81' : '#3f3f46'}
+            strokeWidth="3.2"
+            strokeLinecap="round"
+          />
+          <line x1="-14" y1="-42" x2="-10" y2="-37" stroke={isClone ? '#c4b5fd' : '#dc2626'} strokeWidth="2.8" />
+
+          {/* Sleek female shinobi tunic & crimson sash */}
+          <path
+            d="M-8.5,-32 L8.5,-32 L7.2,-11 L-7.2,-11 Z"
+            fill={isClone ? '#2e1065' : '#1f2937'}
+            stroke={isClone ? '#0f0a24' : '#09090b'}
+            strokeWidth="1.9"
+            strokeLinejoin="round"
+          />
+          {/* Diagonal crimson/violet trim */}
+          <path d="M-6,-31 L6,-15" stroke={isClone ? '#8b5cf6' : '#dc2626'} strokeWidth="2.2" strokeLinecap="round" />
+          {/* Waist sash & silver kunai buckle */}
+          <rect
+            x="-8.5"
+            y="-16"
+            width="17"
+            height="4"
+            rx="1.2"
+            fill={isClone ? '#7c3aed' : '#b91c1c'}
+            stroke={isClone ? '#1e1b4b' : '#450a0a'}
+            strokeWidth="1.3"
+          />
+          <polygon points="0,-16.5 3.2,-14 0,-11.5 -3.2,-14" fill={isClone ? '#e9d5ff' : '#fca5a5'} stroke="#09090b" strokeWidth="1" />
+
+          {/* Raised crimson-edged katana blade held ready */}
+          <path
+            d="M8,-20 L25,-43 L27,-41 L11,-17 Z"
+            fill={isClone ? '#c4b5fd' : '#e2e8f0'}
+            stroke={isClone ? '#4c1d95' : '#0f172a'}
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M10.5,-18.5 L25.5,-42"
+            stroke={isClone ? '#8b5cf6' : '#ef4444'}
+            strokeWidth="1.3"
+            opacity="0.9"
+          />
+          {/* Katana guard */}
+          <ellipse cx="9" cy="-19" rx="3.8" ry="1.8" transform="rotate(-48 9 -19)" fill={isClone ? '#a78bfa' : '#d97706'} stroke="#09090b" strokeWidth="1.1" />
+
+          {/* High ninja scarf/collar */}
+          <path
+            d="M-10,-33 Q0,-26 10,-33 L9,-38 Q0,-33 -9,-38 Z"
+            fill={isClone ? '#6d28d9' : '#b91c1c'}
+            stroke={isClone ? '#1e1b4b' : '#450a0a'}
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+
+          {/* High dark ponytail swinging behind head */}
+          <path
+            d="M-4,-49 C-16,-54 -22,-45 -20,-34 C-15,-39 -12,-43 -7,-44 Z"
+            fill={isClone ? '#1e1b4b' : '#18181b'}
+            stroke={isClone ? '#4c1d95' : '#09090b'}
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+            className="animate-cape-sway"
+          />
+          {/* Hair tie */}
+          <circle cx="-6" cy="-48" r="2.2" fill={isClone ? '#c4b5fd' : '#ef4444'} stroke="#09090b" strokeWidth="1" />
+
+          {/* Head with lower ninja face mask & fierce glowing eyes */}
+          <circle cx="0" cy="-43.5" r="8.4" fill={isClone ? '#3b0764' : '#f1c7a5'} stroke={isClone ? '#1e1b4b' : '#1f1612'} strokeWidth="1.8" />
+          {/* Dark shinobi mask covering nose/mouth */}
+          <path
+            d="M-8.2,-42.5 Q0,-39 8.2,-42.5 L7.2,-36.5 Q0,-33.5 -7.2,-36.5 Z"
+            fill={isClone ? '#1e1b4b' : '#18181b'}
+            stroke="#09090b"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+          {/* Sharp glowing eyes */}
+          <path d="M-5,-44.2 L-1.5,-43.4 M1.5,-43.4 L5,-44.2" stroke={isClone ? '#d8b4fe' : '#111827'} strokeWidth="1.7" strokeLinecap="round" />
+          <ellipse cx="-3.1" cy="-42.9" rx="1.45" ry="1.15" fill={isClone ? '#e9d5ff' : '#ef4444'} />
+          <ellipse cx="3.1" cy="-42.9" rx="1.45" ry="1.15" fill={isClone ? '#e9d5ff' : '#ef4444'} />
+          <circle cx="-2.8" cy="-43.1" r="0.5" fill="#ffffff" />
+          <circle cx="3.4" cy="-43.1" r="0.5" fill="#ffffff" />
+
+          {/* Sleek ninja hair bangs & crimson/violet headband */}
+          <path
+            d="M-9.2,-44.5 C-10,-52 -5,-56 0,-56.2 C5.5,-56 9.8,-51.5 9.2,-44.5 L6,-47.5 L2.5,-45.5 L0,-48.2 L-3,-45.5 L-6.2,-47.2 Z"
+            fill={isClone ? '#0f172a' : '#18181b'}
+            stroke={isClone ? '#4c1d95' : '#09090b'}
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+          {/* Headband ribbon */}
+          <path d="M-8.8,-47.8 Q0,-49.8 8.8,-47.8" fill="none" stroke={isClone ? '#a78bfa' : '#dc2626'} strokeWidth="2.4" strokeLinecap="round" />
+          <rect x="-3.4" y="-49.8" width="6.8" height="3.2" rx="0.8" fill={isClone ? '#ddd6fe' : '#cbd5e1'} stroke="#09090b" strokeWidth="1" />
+        </g>
+      </g>
+    );
+  }
+
+  if (archetype === 'blood_dancer') {
+    return (
+      <g transform={`scale(${flip}, 1)`}>
+        <g className="animate-unit-bob">
+          {/* Swirling Sacrier crimson blood-energy aura ring behind body */}
+          <ellipse
+            cx="0"
+            cy="-25"
+            rx="21"
+            ry="9"
+            transform="rotate(-14 0 -25)"
+            fill="none"
+            stroke="#e11d48"
+            strokeWidth="2.4"
+            strokeOpacity="0.8"
+            strokeDasharray="16 8"
+            className="animate-portal-pulse"
+          />
+          <ellipse
+            cx="0"
+            cy="-18"
+            rx="17"
+            ry="6.5"
+            transform="rotate(16 0 -18)"
+            fill="none"
+            stroke="#f59e0b"
+            strokeWidth="1.6"
+            strokeOpacity="0.72"
+            strokeDasharray="10 7"
+            className="animate-portal-pulse"
+          />
+
+          {/* Loose crimson & black capoeira abadá trousers in dynamic ginga stance */}
+          <path
+            d="M-8,-14 L-15,3 L-6.5,5.5 L-1.5,-11 Z"
+            fill="#18181b"
+            stroke="#09090b"
+            strokeWidth="1.9"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M2,-12 L6.5,5.5 L15,2.5 L9.5,-14 Z"
+            fill="#27272a"
+            stroke="#09090b"
+            strokeWidth="1.9"
+            strokeLinejoin="round"
+          />
+          {/* Crimson side stripes on capoeira pants */}
+          <path d="M-11,-9 L-13,2.5" stroke="#e11d48" strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M8.5,-9.5 L12.8,2" stroke="#e11d48" strokeWidth="2.4" strokeLinecap="round" />
+          {/* Athletic breakdance high-top sneakers */}
+          <path d="M-16,3 L-7,5 L-6,7.5 L-15.5,6.8 Z" fill="#dc2626" stroke="#09090b" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M6.5,5 L15.5,2.2 L16,5.2 L7,7.5 Z" fill="#dc2626" stroke="#09090b" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M-15.5,6.5 L-6.5,7.2 M7,7.2 L15.8,5" stroke="#fef3c7" strokeWidth="1.3" strokeLinecap="round" />
+
+          {/* Athletic sleeveless crimson/black torso */}
+          <path
+            d="M-9,-33 L9,-33 L8.2,-13 L-8.2,-13 Z"
+            fill="#9f1239"
+            stroke="#09090b"
+            strokeWidth="1.9"
+            strokeLinejoin="round"
+          />
+          {/* Black geometric streetwear vest stripes */}
+          <path d="M-5.5,-32.5 L0,-23 L5.5,-32.5" fill="none" stroke="#18181b" strokeWidth="3.2" strokeLinejoin="round" />
+          <path d="M-7.5,-22 L7.5,-22" stroke="#f59e0b" strokeWidth="1.2" opacity="0.65" />
+
+          {/* Golden-red capoeira corda waist belt with trailing knot */}
+          <rect
+            x="-9.2"
+            y="-16.5"
+            width="18.4"
+            height="4"
+            rx="1.5"
+            fill="#f59e0b"
+            stroke="#451a03"
+            strokeWidth="1.3"
+          />
+          <path
+            d="M-4,-12.5 C-9,-7 -11,-3 -10,0"
+            fill="none"
+            stroke="#e11d48"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            className="animate-cape-sway"
+          />
+          <path
+            d="M-2,-12.5 C-5,-7 -6,-2 -4,1"
+            fill="none"
+            stroke="#f59e0b"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            className="animate-cape-sway"
+          />
+
+          {/* Dynamic muscular breakdance arms with glowing blood-wrapped hands */}
+          <path
+            d="M-9,-31 L-17,-22 L-13,-16"
+            fill="none"
+            stroke="#7c472e"
+            strokeWidth="5.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M9,-31 L18,-36 L22,-27"
+            fill="none"
+            stroke="#7c472e"
+            strokeWidth="5.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          {/* Crimson blood-soaked wrist wraps */}
+          <path d="M-15.5,-19.5 L-12.5,-16" stroke="#e11d48" strokeWidth="4.2" strokeLinecap="round" />
+          <path d="M19.5,-32.5 L22,-27" stroke="#e11d48" strokeWidth="4.2" strokeLinecap="round" />
+          {/* Swirling energy whip from raised fist */}
+          <path
+            d="M22,-27 C27,-31 28,-38 22,-42 C18,-44 15,-40 16,-36"
+            fill="none"
+            stroke="#fb7185"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            className="animate-portal-pulse"
+          />
+
+          {/* Braided dark hair sweeping dynamically */}
+          <path
+            d="M-6,-49 C-14,-53 -19,-46 -18,-38 C-14,-41 -11,-43 -7,-44 Z"
+            fill="#18181b"
+            stroke="#09090b"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+            className="animate-cape-sway"
+          />
+          <circle cx="-13.5" cy="-46.5" r="1.4" fill="#f59e0b" />
+          <circle cx="-15.8" cy="-42.5" r="1.3" fill="#e11d48" />
+
+          {/* Head with confident grin & glowing ruby-red Sacrier eyes */}
+          <circle cx="0" cy="-43.5" r="8.6" fill="#8d5538" stroke="#1f1612" strokeWidth="1.8" />
+          {/* Confident grin */}
+          <path d="M-3.5,-39.5 Q0.5,-36.8 4.4,-39.8" fill="#fef2f2" stroke="#1f1612" strokeWidth="1.2" strokeLinecap="round" />
+          {/* Glowing ruby eyes */}
+          <path d="M-5.2,-44.4 L-1.4,-43.4 M1.4,-43.4 L5.2,-44.4" stroke="#09090b" strokeWidth="1.6" strokeLinecap="round" />
+          <ellipse cx="-3.1" cy="-42.8" rx="1.5" ry="1.2" fill="#f43f5e" />
+          <ellipse cx="3.1" cy="-42.8" rx="1.5" ry="1.2" fill="#f43f5e" />
+          <circle cx="-2.7" cy="-43" r="0.55" fill="#fff1f2" />
+          <circle cx="3.5" cy="-43" r="0.55" fill="#fff1f2" />
+
+          {/* Thick braided crown hair with gold & crimson beads */}
+          <path
+            d="M-9.5,-44.5 C-10,-53 -4,-57 1,-56.5 C6.5,-56 10.2,-51 9.5,-44.5 L6.5,-47.8 L3,-45.6 L0,-48.6 L-3.2,-45.8 L-6.4,-47.8 Z"
+            fill="#18181b"
+            stroke="#09090b"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+          <circle cx="4.5" cy="-49.5" r="1.35" fill="#f59e0b" />
+          <circle cx="-4.2" cy="-50.2" r="1.25" fill="#e11d48" />
+        </g>
+      </g>
+    );
+  }
+
+  if (archetype === 'reaction_mage') {
+    return (
+      <g transform={`scale(${flip}, 1)`}>
+        <g className="animate-hero-float">
+          {/* Orbiting alchemy runes & 4 tiny elemental spheres (Fire, Water, Earth, Air) */}
+          <g className="animate-portal-pulse">
+            <ellipse cx="0" cy="-28" rx="22" ry="9" fill="none" stroke="#a78bfa" strokeWidth="1.4" strokeDasharray="8 6" opacity="0.7" />
+            <circle cx="-21" cy="-27" r="3.4" fill="#ef4444" stroke="#fef2f2" strokeWidth="1.1" />
+            <circle cx="21" cy="-31" r="3.4" fill="#0ea5e9" stroke="#e0f2fe" strokeWidth="1.1" />
+            <circle cx="-15" cy="-14" r="3" fill="#22c55e" stroke="#dcfce7" strokeWidth="1" />
+            <circle cx="17" cy="-15" r="3" fill="#2dd4bf" stroke="#ccfbf1" strokeWidth="1" />
+          </g>
+
+          {/* Alchemical staff held on right side with glowing acid-violet prism */}
+          <line x1="12" y1="3" x2="17" y2="-45" stroke="#4c1d95" strokeWidth="3.2" strokeLinecap="round" />
+          <polygon points="17,-56 22,-47 17,-39 12,-47" fill="#a855f7" stroke="#f3e8ff" strokeWidth="1.4" />
+          <circle cx="17" cy="-47.5" r="2.8" fill="#84cc16" opacity="0.95" />
+
+          {/* Flowing royal violet & gold alchemy cloak */}
+          <path
+            d="M-11,-31 Q0,-34 11,-31 L14,2 Q0,8 -14,2 Z"
+            fill="#5b21b6"
+            stroke="#1e1b4b"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          {/* Inner dark indigo robe with golden alchemy trim */}
+          <path d="M-5.5,-29 L5.5,-29 L7.5,2 L-7.5,2 Z" fill="#2e1065" stroke="#1e1b4b" strokeWidth="1.2" />
+          <path d="M0,-28 L0,2" stroke="#fbbf24" strokeWidth="1.6" />
+          <path d="M-9,-28 Q0,-24 9,-28" fill="none" stroke="#fbbf24" strokeWidth="1.8" strokeLinecap="round" />
+          <polygon points="0,-24 3.5,-20 0,-16 -3.5,-20" fill="#84cc16" stroke="#1e1b4b" strokeWidth="1" />
+
+          {/* High flared violet mage collar */}
+          <path
+            d="M-12,-33 L-10,-40 Q0,-36 10,-40 L12,-33 Q0,-28 -12,-33 Z"
+            fill="#6d28d9"
+            stroke="#fbbf24"
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+
+          {/* Face with sharp violet eyes & confident smile */}
+          <circle cx="0" cy="-43.5" r="8.2" fill="#f6d6c1" stroke="#1e1b4b" strokeWidth="1.7" />
+          <ellipse cx="-2.9" cy="-43.1" rx="1.4" ry="1.15" fill="#7c3aed" />
+          <ellipse cx="2.9" cy="-43.1" rx="1.4" ry="1.15" fill="#7c3aed" />
+          <circle cx="-2.6" cy="-43.4" r="0.5" fill="#f5f3ff" />
+          <circle cx="3.2" cy="-43.4" r="0.5" fill="#f5f3ff" />
+          <path d="M-2.2,-39 Q0.2,-37.4 2.6,-39.2" fill="none" stroke="#4c1d95" strokeWidth="1.2" strokeLinecap="round" />
+
+          {/* Silver-white bob hair */}
+          <path
+            d="M-10,-43 C-11,-53 -5.5,-56.5 0,-56.5 C5.8,-56.5 11,-53 10,-43 C9.2,-37 7.6,-34.5 6,-34 L5.5,-44 L2.2,-46.5 L0,-44.5 L-2.5,-46.8 L-5.8,-44 L-6,-34 C-7.8,-34.5 -9.3,-37 -10,-43 Z"
+            fill="#e2e8f0"
+            stroke="#334155"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          {/* Glowing violet alchemical circlet */}
+          <path d="M-8.8,-47.8 Q0,-44.5 8.8,-47.8" fill="none" stroke="#c084fc" strokeWidth="2.1" strokeLinecap="round" />
+          <polygon points="0,-48.2 2.4,-45.2 0,-42.5 -2.4,-45.2" fill="#84cc16" stroke="#4c1d95" strokeWidth="0.9" />
+        </g>
+      </g>
+    );
+  }
+
   // Colt — Fiery Red Skeleton Gunslinger (matches red-fire skeleton cowboy portrait on world map & battle)
   return (
     <g transform={`scale(${flip}, 1)`}>
@@ -1149,9 +1539,1140 @@ export const DragonSprite: React.FC<{
   element: ElementType;
   facing: 'left' | 'right';
   isBoss?: boolean;
-}> = ({ variant, element, facing, isBoss }) => {
+  unicornPhaseIndex?: number;
+  isRolling?: boolean;
+  isBunnyBeast?: boolean;
+}> = ({ variant, element, facing, isBoss, unicornPhaseIndex, isRolling, isBunnyBeast }) => {
   const pal = DRAGON_PALETTES[element];
   const flip = facing === 'right' ? -1 : 1; // Default enemy faces left toward heroes
+
+  if (variant === 'mystic_elk') {
+    const eScale = 1.12;
+    return (
+      <g transform={`scale(${flip * eScale}, ${eScale})`}>
+        <ellipse cx="0" cy="4" rx="18" ry="6" fill="rgba(26, 46, 22, 0.28)" />
+        <g className="animate-dragon-breath">
+          {/* Floating mystical forest spores */}
+          <circle cx="-26" cy="-58" r="1.4" fill="#bef264" className="animate-portal-pulse" />
+          <circle cx="24" cy="-64" r="1.2" fill="#86efac" className="animate-portal-pulse" />
+          <circle cx="28" cy="-22" r="1.3" fill="#fde047" className="animate-portal-pulse" />
+
+          {/* Sweeping feathered fern/leaf tail curving gracefully upward */}
+          <g className="animate-tail-sway">
+            <path
+              d="M14,-24 C29,-16 39,-24 37,-42 C36,-48 33,-54 29,-58 C28,-46 27,-34 19,-28 Z"
+              fill="#4d6b3c"
+              stroke="#1f2e17"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M21,-22 C33,-19 36,-33 32,-48 C29,-41 27,-32 20,-26 Z"
+              fill="#7c8f43"
+              opacity="0.88"
+            />
+            {/* Individual dark-olive & amber tail feathers */}
+            <path d="M35,-24 L42,-28 M36,-32 L44,-36 M36,-40 L43,-45 M34,-48 L40,-54 M24,-20 L27,-12 M31,-21 L36,-14" stroke="#364a22" strokeWidth="1.6" strokeLinecap="round" />
+            <path d="M31,-28 L33,-38 L31,-49" fill="none" stroke="#d9b45b" strokeWidth="1.2" strokeLinecap="round" opacity="0.85" />
+          </g>
+
+          {/* Slender cream & mossy-green spirit elk legs with dark hooves */}
+          <path d="M-9,-18 L-13,-3 L-11,4 L-7,3 L-8,-4 L-5,-16 Z" fill="#d8dccf" stroke="#24331d" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M-11,4 L-7,3 L-6.5,5.5 L-11.2,6 Z" fill="#2c241b" />
+          <path d="M-1,-16 L-4,-1 L-2,5 L2,4 L1,-2 L3,-15 Z" fill="#e7e9df" stroke="#24331d" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M-2,5 L2,4 L2.6,6.4 L-2.2,7 Z" fill="#2c241b" />
+          <path d="M9,-18 L12,-3 L11,4.5 L15,4 L15.5,-3 L13,-17 Z" fill="#5e764d" stroke="#24331d" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M11,4.5 L15,4 L15.5,6.4 L10.8,6.8 Z" fill="#2c241b" />
+          <path d="M13,-19 L18,-4 L19,3.5 L22.5,2.5 L21.5,-5 L16,-19 Z" fill="#d8dccf" stroke="#24331d" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M19,3.5 L22.5,2.5 L23,4.8 L18.8,5.6 Z" fill="#2c241b" />
+
+          {/* Spiky amber-olive dorsal crest down neck & back */}
+          <path
+            d="M-6,-42 L0,-50 L-1,-40 L7,-47 L3,-36 L12,-41 L7,-31 L16,-33 L10,-25 Z"
+            fill="#8c7a36"
+            stroke="#24331d"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+
+          {/* Graceful dappled moss-green torso & cream chest */}
+          <path
+            d="M-13,-24 C-14,-35 -4,-40 8,-36 C17,-33 21,-26 17,-18 C11,-12 -4,-13 -13,-24 Z"
+            fill="#607b52"
+            stroke="#24331d"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M-11,-24 C-11,-31 -4,-34 4,-31 C1,-23 -4,-17 -11,-24 Z"
+            fill="#e8eadf"
+            opacity="0.92"
+          />
+          {/* Soft cream fawn spots along flank */}
+          <circle cx="4" cy="-29" r="1.4" fill="#e8eadf" opacity="0.82" />
+          <circle cx="9" cy="-27" r="1.6" fill="#e8eadf" opacity="0.78" />
+          <circle cx="13" cy="-24" r="1.3" fill="#e8eadf" opacity="0.75" />
+          <circle cx="7" cy="-22" r="1.2" fill="#e8eadf" opacity="0.7" />
+          <circle cx="1" cy="-26" r="1.1" fill="#e8eadf" opacity="0.75" />
+
+          {/* Slender arched neck & fluffy ruff */}
+          <path
+            d="M-12,-28 C-14,-38 -11,-46 -5,-49 C-1,-46 1,-38 -2,-30 Z"
+            fill="#d9dfd0"
+            stroke="#24331d"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M-11,-32 C-15,-34 -14,-41 -9,-44"
+            fill="none"
+            stroke="#738c56"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+          />
+
+          {/* Magnificent wide mossy-amber branching elk antlers */}
+          <path
+            d="M-7,-50 C-14,-61 -25,-66 -32,-63 C-26,-67 -20,-71 -16,-76 M-20,-64 C-25,-69 -28,-74 -29,-79 M-12,-58 C-11,-66 -12,-73 -15,-81 M-4,-51 C2,-63 14,-70 25,-68 M5,-62 C10,-68 15,-74 21,-79 M-1,-56 C2,-67 4,-76 2,-84 M-18,-62 C-24,-59 -29,-58 -33,-56"
+            fill="none"
+            stroke="#3a4520"
+            strokeWidth="4.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M-7,-50 C-14,-61 -25,-66 -32,-63 C-26,-67 -20,-71 -16,-76 M-20,-64 C-25,-69 -28,-74 -29,-79 M-12,-58 C-11,-66 -12,-73 -15,-81 M-4,-51 C2,-63 14,-70 25,-68 M5,-62 C10,-68 15,-74 21,-79 M-1,-56 C2,-67 4,-76 2,-84 M-18,-62 C-24,-59 -29,-58 -33,-56"
+            fill="none"
+            stroke="#9fb053"
+            strokeWidth="2.3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          {/* Small mossy vine sprigs hanging from antlers */}
+          <path d="M-21,-61 L-21,-56 M-13,-64 L-12,-59 M10,-64 L11,-58" stroke="#65a30d" strokeWidth="1.2" strokeLinecap="round" />
+
+          {/* Tall slender spirit-elk ear */}
+          <path
+            d="M-5,-49 C-1,-57 4,-60 7,-56 C5,-50 1,-46 -3,-46 Z"
+            fill="#e8eadf"
+            stroke="#24331d"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+
+          {/* Refined triangular forest-spirit elk head */}
+          <path
+            d="M-21,-40 C-16,-45 -12,-51 -5,-51 C-1,-48 -1,-43 -6,-39 C-11,-36 -17,-36 -21,-40 Z"
+            fill="#e7eadf"
+            stroke="#24331d"
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          <path d="M-19,-40 L-12,-46 L-5,-47 C-6,-42 -11,-39 -19,-40 Z" fill="#6f8754" opacity="0.72" />
+          {/* Dark nose & sharp crimson-amber eye */}
+          <circle cx="-21" cy="-39.5" r="1.8" fill="#1f1d18" />
+          <path d="M-13.5,-44.5 L-9,-45.5 L-10.5,-42.5 Z" fill="#b91c1c" />
+          <circle cx="-11.5" cy="-44.3" r="0.7" fill="#fef08a" />
+        </g>
+      </g>
+    );
+  }
+
+  if (variant === 'white_tiger') {
+    const tScale = 1.16;
+    return (
+      <g transform={`scale(${flip * tScale}, ${tScale})`}>
+        <ellipse cx="0" cy="4" rx="22" ry="7" fill="rgba(30, 27, 75, 0.30)" />
+        {/* Soft radiant golden energy aura around horns */}
+        <ellipse cx="-10" cy="-62" rx="22" ry="20" fill="rgba(251, 191, 36, 0.18)" className="animate-portal-pulse" />
+        <g className="animate-dragon-breath">
+          {/* Tiny floating golden sparks */}
+          <circle cx="-26" cy="-64" r="1.5" fill="#fde047" className="animate-portal-pulse" />
+          <circle cx="8" cy="-76" r="1.4" fill="#fef08a" className="animate-portal-pulse" />
+          <circle cx="-24" cy="-34" r="1.3" fill="#38bdf8" className="animate-portal-pulse" />
+
+          {/* Sweeping snowy tiger tail */}
+          <g className="animate-tail-sway">
+            <path
+              d="M19,-18 C32,-20 39,-30 35,-39 C31,-34 27,-28 19,-23 Z"
+              fill="#f1f5f9"
+              stroke="#334155"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+            <path d="M27,-24 L30,-20 M31,-30 L35,-28" stroke="#7e22ce" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
+          </g>
+
+          {/* Powerful muscular snowy-white tiger legs & claws */}
+          <path d="M-14,-15 L-17,-2 L-15,5 L-7,5 L-6,-4 L-5,-15 Z" fill="#e2e8f0" stroke="#334155" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M-15,5 L-17,6.5 M-12,5 L-13,6.8 M-9,5 L-9.5,6.8" stroke="#1e293b" strokeWidth="1.4" strokeLinecap="round" />
+          <path d="M-3,-14 L-4,-1 L-2,6 L6,5.5 L6,-3 L6,-14 Z" fill="#f8fafc" stroke="#334155" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M-2,6 L-3.5,7.4 M1.5,5.8 L0.8,7.4 M4.5,5.6 L4.2,7.3" stroke="#1e293b" strokeWidth="1.4" strokeLinecap="round" />
+          <path d="M9,-15 L10,-2 L11,5 L18,4.5 L18,-4 L16,-16 Z" fill="#e2e8f0" stroke="#334155" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M11,5 L9.8,6.5 M14,4.8 L13.5,6.5 M16.8,4.6 L16.8,6.4" stroke="#1e293b" strokeWidth="1.4" strokeLinecap="round" />
+
+          {/* Muscular white tiger torso with purple flank stripes */}
+          <path
+            d="M-18,-24 C-20,-37 -7,-44 8,-40 C20,-37 25,-26 21,-15 C14,-9 -8,-9 -18,-24 Z"
+            fill="#f8fafc"
+            stroke="#334155"
+            strokeWidth="1.9"
+            strokeLinejoin="round"
+          />
+          {/* Shading along belly & hindquarter */}
+          <path d="M-14,-16 Q2,-8 18,-16" fill="none" stroke="#cbd5e1" strokeWidth="4.2" opacity="0.7" />
+          {/* Signature violet/purple tiger stripes */}
+          <path
+            d="M4,-39 C2,-32 1,-26 3,-20 M9,-39 C7,-32 6,-24 8,-18 M15,-36 C13,-30 13,-23 15,-18 M19,-30 C18,-26 18,-22 19,-18"
+            fill="none"
+            stroke="#7e22ce"
+            strokeWidth="2.3"
+            strokeLinecap="round"
+            opacity="0.88"
+          />
+
+          {/* Fluffy white neck & shoulder ruff */}
+          <path
+            d="M-21,-28 C-23,-36 -18,-46 -8,-48 C-2,-46 1,-36 -4,-26 C-11,-23 -18,-24 -21,-28 Z"
+            fill="#ffffff"
+            stroke="#334155"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+
+          {/* Two tall spiraling GLOWING GOLDEN energy horns */}
+          <path
+            d="M-16,-45 C-23,-58 -25,-70 -19,-79 C-16,-84 -10,-82 -12,-76"
+            fill="none"
+            stroke="#f59e0b"
+            strokeWidth="5.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M-16,-45 C-23,-58 -25,-70 -19,-79 C-16,-84 -10,-82 -12,-76"
+            fill="none"
+            stroke="#fef08a"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M-7,-46 C-4,-60 5,-72 12,-78 C17,-82 22,-78 18,-72"
+            fill="none"
+            stroke="#f59e0b"
+            strokeWidth="6.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M-7,-46 C-4,-60 5,-72 12,-78 C17,-82 22,-78 18,-72"
+            fill="none"
+            stroke="#fef08a"
+            strokeWidth="3.0"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          {/* Crackle lines along golden horns */}
+          <path d="M-21,-58 L-16,-61 L-21,-67 M0,-60 L6,-64 L4,-70" fill="none" stroke="#ffffff" strokeWidth="1.1" strokeLinecap="round" opacity="0.9" />
+
+          {/* Pointed white tiger ear */}
+          <path d="M-6,-44 L-1,-52 L2,-42 Z" fill="#f1f5f9" stroke="#334155" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M-4,-45 L-1,-49 L0.5,-43.5 Z" fill="#fda4af" opacity="0.7" />
+
+          {/* Fierce white tiger head */}
+          <path
+            d="M-24,-33 C-26,-40 -21,-47 -12,-47 C-4,-47 0,-41 -2,-33 C-4,-27 -10,-25 -16,-25 C-21,-25 -23,-29 -24,-33 Z"
+            fill="#ffffff"
+            stroke="#334155"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          {/* Subtle purple brow stripe */}
+          <path d="M-19,-42 L-16,-40 M-8,-43 L-11,-40" stroke="#7e22ce" strokeWidth="1.6" strokeLinecap="round" opacity="0.82" />
+          {/* Glowing golden forehead runes */}
+          <polygon points="-15,-45 -13.5,-42 -15,-39 -16.5,-42" fill="#fde047" className="animate-portal-pulse" />
+          <polygon points="-10,-45.5 -8.7,-43 -10,-40.5 -11.3,-43" fill="#fef08a" className="animate-portal-pulse" />
+
+          {/* Piercing glowing BLUE eyes ("de ojos azules") */}
+          <ellipse cx="-18.2" cy="-35.8" rx="3.4" ry="2.2" fill="rgba(56,189,248,0.45)" className="animate-portal-pulse" />
+          <path d="M-21,-36.2 Q-18.2,-38.2 -15.4,-35.6 Q-18.2,-33.8 -21,-36.2 Z" fill="#38bdf8" stroke="#0c4a6e" strokeWidth="1" />
+          <circle cx="-18.4" cy="-35.9" r="1.2" fill="#e0f2fe" />
+          <ellipse cx="-11.5" cy="-35.6" rx="2.9" ry="1.9" fill="rgba(56,189,248,0.45)" className="animate-portal-pulse" />
+          <path d="M-13.8,-36 Q-11.5,-37.7 -9.2,-35.4 Q-11.5,-33.8 -13.8,-36 Z" fill="#38bdf8" stroke="#0c4a6e" strokeWidth="1" />
+          <circle cx="-11.7" cy="-35.7" r="1.05" fill="#e0f2fe" />
+
+          {/* Snout, rosy nose & saber fang */}
+          <path d="M-22.5,-30.5 L-19,-32 L-16.5,-30 L-19.5,-28 Z" fill="#f43f5e" stroke="#4c0519" strokeWidth="1" strokeLinejoin="round" />
+          <path d="M-22,-27 Q-19,-26 -15,-27.5" fill="none" stroke="#334155" strokeWidth="1.2" strokeLinecap="round" />
+          <polygon points="-20.5,-26.5 -19.2,-21.8 -17.8,-26.5" fill="#fefce8" stroke="#475569" strokeWidth="0.9" />
+          <polygon points="-15.8,-27 -14.8,-23.2 -13.8,-27" fill="#fefce8" stroke="#475569" strokeWidth="0.9" />
+        </g>
+      </g>
+    );
+  }
+
+  if (variant === 'unicorn_pig') {
+    const pScale = 1.06;
+    return (
+      <g transform={`scale(${flip * pScale}, ${pScale})`}>
+        {/* Soft ground shadow indicating low float just above the tile */}
+        <ellipse cx="0" cy="4" rx="14" ry="5" fill="rgba(45, 24, 34, 0.22)" />
+        <g className="animate-pig-float">
+          {/* Tiny floating sparkle stars around piglet */}
+          <circle cx="-22" cy="-42" r="1.4" fill="#fde047" className="animate-portal-pulse" />
+          <circle cx="24" cy="-38" r="1.2" fill="#7dd3fc" className="animate-portal-pulse" />
+          <circle cx="-18" cy="-14" r="1.1" fill="#fde047" className="animate-portal-pulse" />
+
+          {/* Iridescent cyan-pink fairy wings (gentle flutter) */}
+          <g className="animate-pig-wing-gentle">
+            <path
+              d="M2,-27 C10,-43 24,-51 31,-46 C27,-34 17,-25 4,-22 Z"
+              fill="#a5f3fc"
+              stroke="#0e7490"
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+              opacity="0.88"
+            />
+            <path
+              d="M5,-26 C14,-39 23,-45 27,-42 C22,-34 15,-27 6,-24 Z"
+              fill="#fbcfe8"
+              opacity="0.6"
+            />
+            <path d="M5,-26 L23,-40 M7,-25 L19,-32" stroke="#0891b2" strokeWidth="0.9" opacity="0.7" />
+          </g>
+          {/* Far small wing peeking behind ear */}
+          <path
+            d="M-3,-30 C-1,-42 4,-50 8,-47 C6,-38 3,-32 -1,-28 Z"
+            fill="#67e8f9"
+            stroke="#0e7490"
+            strokeWidth="1.2"
+            opacity="0.8"
+          />
+
+          {/* Cute curly pink tail */}
+          <path
+            d="M17,-20 C22,-22 23,-17 20,-15 C18,-14 19,-18 22,-17"
+            fill="none"
+            stroke="#9d174d"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          />
+
+          {/* Dainty little pink pig legs & hooves */}
+          <path d="M-9,-11 L-11,1 L-7.5,2 L-5,-10 Z" fill="#f9d2dc" stroke="#6b2b3d" strokeWidth="1.3" strokeLinejoin="round" />
+          <path d="M-11,1 L-7.5,2 L-8,4.2 L-11.2,3.5 Z" fill="#5b2c35" />
+          <path d="M-3,-10 L-4,2 L-0.5,2.5 L1.5,-9 Z" fill="#f5bccb" stroke="#6b2b3d" strokeWidth="1.3" strokeLinejoin="round" />
+          <path d="M-4,2 L-0.5,2.5 L-1,4.6 L-4.2,4 Z" fill="#5b2c35" />
+          <path d="M7,-10 L7.5,1.5 L11,1.5 L11,-10 Z" fill="#f5bccb" stroke="#6b2b3d" strokeWidth="1.3" strokeLinejoin="round" />
+          <path d="M7.5,1.5 L11,1.5 L10.6,3.8 L7.4,3.8 Z" fill="#5b2c35" />
+          <path d="M12,-12 L15,0.5 L18.5,-0.5 L15.5,-12 Z" fill="#f9d2dc" stroke="#6b2b3d" strokeWidth="1.3" strokeLinejoin="round" />
+          <path d="M15,0.5 L18.5,-0.5 L18.8,1.8 L15.3,2.6 Z" fill="#5b2c35" />
+
+          {/* Plump pastel-pink piglet torso */}
+          <ellipse cx="2" cy="-20" rx="16.5" ry="12" fill="#fce4ec" stroke="#6b2b3d" strokeWidth="1.7" />
+          <path d="M-10,-15 Q2,-7 15,-14" fill="none" stroke="#f4b6c8" strokeWidth="4" opacity="0.65" />
+
+          {/* Cute round piglet head */}
+          <ellipse cx="-11" cy="-28" rx="11.5" ry="10.5" fill="#fce4ec" stroke="#6b2b3d" strokeWidth="1.7" />
+          {/* Rosy blush cheek */}
+          <ellipse cx="-12.5" cy="-23.5" rx="4.2" ry="2.6" fill="#f48fb1" opacity="0.55" />
+
+          {/* Floppy pointed pink ear */}
+          <path
+            d="M-5,-34 C2,-36 8,-33 11,-28 C6,-25 0,-25 -4,-29 Z"
+            fill="#f48fb1"
+            stroke="#6b2b3d"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+
+          {/* Adorable round rosy pig snout & nostrils */}
+          <ellipse cx="-21.5" cy="-28.5" rx="5.2" ry="4.4" fill="#f48fb1" stroke="#6b2b3d" strokeWidth="1.5" />
+          <ellipse cx="-22.8" cy="-28.7" rx="1.1" ry="1.4" fill="#5b2c35" />
+          <ellipse cx="-19.8" cy="-28.5" rx="1.1" ry="1.4" fill="#5b2c35" />
+
+          {/* Cute smiling dark eye */}
+          <path d="M-15.5,-31.5 C-14,-33 -11.5,-33 -10,-31.2" fill="none" stroke="#1f1713" strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="-13" cy="-31.2" r="1.4" fill="#1f1713" />
+          <circle cx="-13.5" cy="-31.7" r="0.5" fill="#ffffff" />
+          {/* Happy gentle smile */}
+          <path d="M-20.5,-24 C-18.5,-22.2 -15.5,-22.5 -14,-24" fill="none" stroke="#6b2b3d" strokeWidth="1.2" strokeLinecap="round" />
+
+          {/* Spiraled unicorn horn */}
+          <path
+            d="M-14,-37 L-15.5,-54 L-9,-38 Z"
+            fill="#9d4edd"
+            stroke="#4c1d95"
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+          <path d="M-14.2,-42 L-10.5,-41.5 M-14.7,-46.5 L-12,-46 M-15.1,-50.5 L-13.5,-50" stroke="#fce4ec" strokeWidth="1.1" />
+          <circle cx="-15.5" cy="-54" r="2.2" fill="#fde047" opacity="0.9" className="animate-portal-pulse" />
+        </g>
+      </g>
+    );
+  }
+
+  if (variant === 'unicorn_bunny') {
+    const bScale = isBunnyBeast ? 1.44 : 1.06;
+    const furMain = isBunnyBeast ? '#7c3f1d' : '#a8673a';
+    const furLight = isBunnyBeast ? '#fed7aa' : '#f5f0e8';
+    const furSpot = isBunnyBeast ? '#3b1507' : '#4a2a14';
+    const outline = isBunnyBeast ? '#270a03' : '#3a2112';
+    const hornFill = isBunnyBeast ? '#fde047' : '#d4a359';
+    return (
+      <g transform={`scale(${flip * bScale}, ${bScale})`}>
+        <g className="animate-dragon-breath">
+          {/* Fierce beast aura when transformed! */}
+          {isBunnyBeast && (
+            <ellipse
+              cx="1"
+              cy="-24"
+              rx="28"
+              ry="26"
+              fill="rgba(251,146,60,0.28)"
+              stroke="#fde047"
+              strokeWidth="2.2"
+              strokeDasharray="7 5"
+              className="animate-portal-pulse"
+            />
+          )}
+
+          {/* Fluffy cream bobtail */}
+          <circle cx="16" cy="-8" r={isBunnyBeast ? 6.8 : 5.5} fill={furLight} stroke={outline} strokeWidth="1.4" />
+
+          {/* Strong bunny haunches & feet */}
+          <ellipse cx="7" cy="-12" rx="11.5" ry="10.5" fill={furMain} stroke={outline} strokeWidth="1.6" />
+          {/* Dark spots on flank like the artwork */}
+          <circle cx="9" cy="-15" r="2.2" fill={furSpot} opacity="0.82" />
+          <circle cx="13" cy="-11" r="1.9" fill={furSpot} opacity="0.78" />
+          <circle cx="5" cy="-9" r="1.6" fill={furSpot} opacity="0.75" />
+          <path d="M-2,-3 L-11,-1.5 L-11,2.5 L8,2.5 C12,1.5 11,-2.5 5,-3 Z" fill={isBunnyBeast ? '#5c2b12' : '#7a4626'} stroke={outline} strokeWidth="1.5" strokeLinejoin="round" />
+
+          {/* Plump upright torso & fluffy white chest tuft */}
+          <ellipse cx="0" cy="-21" rx="12.5" ry="13.5" fill={furMain} stroke={outline} strokeWidth="1.6" />
+          <path
+            d="M-11,-26 C-13,-18 -9,-10 -1,-10 C3,-13 1,-21 -3,-28 Z"
+            fill={furLight}
+            stroke={isBunnyBeast ? '#9a3412' : '#9c8671'}
+            strokeWidth="1.1"
+          />
+
+          {/* Cute tucked front paws (sharper claws in Beast Mode!) */}
+          <path
+            d="M-9,-22 C-15,-18 -17,-12 -14,-8 L-10,-9 C-11,-13 -9,-16 -5,-19 Z"
+            fill={furMain}
+            stroke={outline}
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+          {isBunnyBeast && (
+            <path d="M-14,-8 L-17.5,-6 M-12.5,-8.5 L-15.5,-5.5" stroke="#fef08a" strokeWidth="1.4" strokeLinecap="round" />
+          )}
+
+          {/* Round fluffy bunny head */}
+          <ellipse cx="-5" cy="-35" rx="11.5" ry="9.5" fill={furMain} stroke={outline} strokeWidth="1.6" />
+          {/* Bristled beast mane crest */}
+          {isBunnyBeast && (
+            <path
+              d="M4,-41 L11,-46 L8,-38 L14,-39 L9,-33 L13,-29 L5,-30"
+              fill="#f97316"
+              stroke="#450a0a"
+              strokeWidth="1.1"
+              strokeLinejoin="round"
+            />
+          )}
+
+          {/* Lop drooping ears */}
+          <path
+            d="M-11,-40 C-20,-39 -23,-29 -19,-22 C-14,-23 -11,-29 -9,-36 Z"
+            fill={isBunnyBeast ? '#5c2b12' : '#7a4626'}
+            stroke={outline}
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M2,-40 C10,-39 14,-29 11,-21 C6,-22 3,-29 1,-36 Z"
+            fill={isBunnyBeast ? '#431407' : '#5e341b'}
+            stroke={outline}
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+
+          {/* Fluffy cheek muzzle & cute nose */}
+          <ellipse cx="-11" cy="-32.5" rx="5.2" ry="3.8" fill={isBunnyBeast ? '#c27140' : '#c68352'} />
+          <polygon points="-13.5,-34 -10.5,-34 -12,-32.2" fill="#f472b6" stroke={outline} strokeWidth="0.8" strokeLinejoin="round" />
+          {/* Fierce beast fangs when transformed */}
+          {isBunnyBeast && (
+            <>
+              <polygon points="-13.2,-31.5 -12.4,-28.6 -11.6,-31.5" fill="#ffffff" stroke="#270a03" strokeWidth="0.6" />
+              <polygon points="-10.6,-31.5 -9.8,-28.8 -9.1,-31.5" fill="#ffffff" stroke="#270a03" strokeWidth="0.6" />
+            </>
+          )}
+
+          {/* Glossy eyes (fierce glowing amber in Beast Mode!) */}
+          <circle cx="-11.5" cy="-36.5" r={isBunnyBeast ? 2.5 : 2.1} fill={isBunnyBeast ? '#facc15' : '#1c120d'} stroke={isBunnyBeast ? '#450a0a' : 'none'} strokeWidth="0.7" />
+          <circle cx="-12.1" cy="-37.2" r="0.75" fill="#ffffff" />
+          <circle cx="-4.8" cy="-36" r={isBunnyBeast ? 2.8 : 2.3} fill={isBunnyBeast ? '#fde047' : '#1c120d'} stroke={isBunnyBeast ? '#450a0a' : 'none'} strokeWidth="0.7" />
+          <circle cx="-5.5" cy="-36.8" r="0.85" fill="#ffffff" />
+          {isBunnyBeast && (
+            <path d="M-13.5,-39.5 L-9.5,-38 M-7,-38.2 L-2.5,-40" stroke="#270a03" strokeWidth="1.5" strokeLinecap="round" />
+          )}
+
+          {/* Tall spiraling golden unicorn horn */}
+          <path
+            d="M-8,-42 L-9,-66 L-2,-42 Z"
+            fill={hornFill}
+            stroke={outline}
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+          <path d="M-7.8,-47 L-3.6,-46.5 M-8.1,-52 L-4.8,-51.5 M-8.5,-57 L-6.2,-56.5" stroke="#fffbeb" strokeWidth="1.15" />
+          {isBunnyBeast && (
+            <circle cx="-9" cy="-66" r="4.2" fill="#fef08a" opacity="0.95" className="animate-portal-pulse" />
+          )}
+        </g>
+      </g>
+    );
+  }
+
+  if (variant === 'cabbage_frog') {
+    const fScale = 1.06;
+    if (isRolling) {
+      return (
+        <g transform={`scale(${flip * fScale}, ${fScale})`}>
+          {/* Speed dust shadow underneath rolling ball */}
+          <ellipse cx="14" cy="2" rx="14" ry="4" fill="rgba(163,230,53,0.42)" />
+          <g transform="translate(0, -21)">
+            <g className="animate-cabbage-roll">
+              {/* Outer plump curled cabbage ball */}
+              <circle cx="0" cy="0" r="20.5" fill="#65924a" stroke="#2c4420" strokeWidth="2.1" />
+              {/* Layered spiral leaf folds */}
+              <path
+                d="M-19,-3 C-10,-16 8,-18 19,-6 C10,-2 -4,-2 -19,-3 Z"
+                fill="#7ea95a"
+                stroke="#2c4420"
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M-14,14 C-18,0 -6,-14 10,-14 C10,-2 2,10 -14,14 Z"
+                fill="#598341"
+                stroke="#2c4420"
+                strokeWidth="1.4"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M17,9 C6,19 -10,16 -16,5 C-5,0 7,1 17,9 Z"
+                fill="#8cb363"
+                stroke="#2c4420"
+                strokeWidth="1.4"
+                strokeLinejoin="round"
+              />
+              {/* Cream cabbage ribs & spiral swirl */}
+              <path
+                d="M-14,-8 C-4,-14 8,-11 13,-2 M-11,10 C-2,14 9,10 14,2 M-6,0 C0,-7 9,-4 6,5"
+                fill="none"
+                stroke="#d6da9b"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                opacity="0.9"
+              />
+              {/* Cute tucked frog eye peeking while spinning */}
+              <circle cx="-7" cy="-5" r="4.2" fill="#efe3a5" stroke="#2c4420" strokeWidth="1.3" />
+              <ellipse cx="-8" cy="-5" rx="2.3" ry="1.6" fill="#1e596b" />
+              <circle cx="-6.6" cy="-6" r="0.8" fill="#ffffff" />
+            </g>
+            {/* Dynamic motion arcs around the rolling ball */}
+            <path d="M18,-14 A22,22 0 0,1 22,10" fill="none" stroke="#d9f99d" strokeWidth="2.4" strokeLinecap="round" opacity="0.9" />
+            <path d="M15,16 A24,24 0 0,1 -6,21" fill="none" stroke="#a3e635" strokeWidth="1.8" strokeLinecap="round" opacity="0.8" />
+          </g>
+        </g>
+      );
+    }
+    return (
+      <g transform={`scale(${flip * fScale}, ${fScale})`}>
+        <g className="animate-dragon-breath">
+          {/* Plump round cabbage-frog base body */}
+          <ellipse cx="2" cy="-21" rx="22" ry="18.5" fill="#6b9651" stroke="#2c4420" strokeWidth="1.9" />
+          {/* Rear folded cabbage leaf shell */}
+          <path
+            d="M-14,-28 C-6,-42 15,-41 24,-24 C27,-16 26,-9 21,-5 C15,-12 10,-22 -2,-27 C-7,-28 -11,-27 -14,-28 Z"
+            fill="#5e8a45"
+            stroke="#2c4420"
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          {/* Leaf veins on back */}
+          <path
+            d="M-2,-34 C6,-32 14,-25 20,-15 M2,-29 C10,-25 16,-19 21,-10 M-8,-31 C0,-33 10,-32 18,-27"
+            fill="none"
+            stroke="#a9c779"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            opacity="0.82"
+          />
+          {/* Big plump folded throat / belly cabbage leaf */}
+          <path
+            d="M-18,-22 C-22,-13 -20,-3 -9,2 C2,5 12,1 15,-9 C9,-19 -4,-23 -18,-22 Z"
+            fill="#7da458"
+            stroke="#2c4420"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+          {/* Cream-tan belly fade & curved cabbage ribs */}
+          <path
+            d="M-15,-21 C-16,-11 -12,-3 -3,1 M-9,-21 C-8,-12 -4,-4 3,-1 M-3,-19 C1,-12 4,-6 9,-4"
+            fill="none"
+            stroke="#c5cb87"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            opacity="0.88"
+          />
+          {/* Cute wide frog mouth ridge */}
+          <path
+            d="M-19,-22 C-13,-24 -7,-23 -2,-20"
+            fill="none"
+            stroke="#2c4420"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+          />
+          {/* Pale cream-yellow snout ridge running between the bulging eyes */}
+          <path
+            d="M-16,-24 C-15,-31 -12,-36 -7,-38 C-3,-36 -4,-30 -6,-23 Z"
+            fill="#d4d299"
+            stroke="#3f5226"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+          {/* Far bulging eye */}
+          <ellipse cx="-16" cy="-31" rx="5.2" ry="5.6" fill="#e5d99f" stroke="#2c4420" strokeWidth="1.5" />
+          <ellipse cx="-17.2" cy="-31.2" rx="3" ry="2.2" fill="#215568" transform="rotate(-12 -17 -31)" />
+          <circle cx="-18" cy="-32.5" r="1.2" fill="#ffffff" />
+          {/* Near bulging eye */}
+          <ellipse cx="-6.5" cy="-30.5" rx="6.6" ry="6.8" fill="#efe3a5" stroke="#2c4420" strokeWidth="1.7" />
+          <ellipse cx="-7.5" cy="-30.2" rx="4.2" ry="2.7" fill="#1e596b" transform="rotate(-10 -7.5 -30.2)" />
+          <circle cx="-5.5" cy="-32" r="1.5" fill="#ffffff" />
+          {/* Rear bent green/tan leg */}
+          <path
+            d="M11,-15 C14,-23 22,-20 23,-9 C23,-4 21,0 16,2 L12,3 L14,5 L21,5 C23,4 22,1 19,-1"
+            fill="#6c914d"
+            stroke="#2c4420"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          {/* Little tan webbed toes (back foot) */}
+          <path d="M11,2 L8,4.2 L12,5.5 L16,5.5 L19,4.2" fill="#b8a773" stroke="#2c4420" strokeWidth="1.3" strokeLinejoin="round" />
+          {/* Front little tan-olive leg & toes */}
+          <path
+            d="M-5,-12 L-8,2 L-11,4.8 L-6,6 L-2.5,5.2 L-1,1 L1,-11 Z"
+            fill="#7b9e59"
+            stroke="#2c4420"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          <path d="M-11,4.5 L-13,5.6 M-8.5,5.8 L-9.5,7.2 M-5.2,6.2 L-5.2,7.5" stroke="#b8a773" strokeWidth="2.1" strokeLinecap="round" />
+          <path d="M-17,-3 L-20,0 L-16,1.8 L-13,0.6" fill="#b8a773" stroke="#2c4420" strokeWidth="1.3" strokeLinejoin="round" />
+          {/* Soft green leaf sheen dot */}
+          <ellipse cx="4" cy="-33" rx="6" ry="2.4" fill="#b5d484" opacity="0.55" transform="rotate(-10 4 -33)" />
+        </g>
+      </g>
+    );
+  }
+
+  if (variant === 'crystal_lynx') {
+    const lScale = 1.08;
+    return (
+      <g transform={`scale(${flip * lScale}, ${lScale})`}>
+        <g className="animate-dragon-breath">
+          {/* Curved fluffy armored tail with pink stripes */}
+          <g className="animate-tail-sway">
+            <path
+              d="M12,-14 C23,-15 30,-7 26,1 C22,5 15,3 14,-2 C18,-1 21,-3 20,-7 C18,-10 14,-11 10,-10 Z"
+              fill="#b5aa86"
+              stroke="#2e2a1f"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+            <path d="M18,-13 L21,-9 M23,-10 L25,-5 M24,-2 L21,2" stroke="#c026d3" strokeWidth="1.9" strokeLinecap="round" opacity="0.82" />
+          </g>
+
+          {/* Strong armored hind legs & claws */}
+          <path d="M6,-15 L14,-7 L11,2 L16,3.5 L15,5.5 L6,5 L4,-1 C2,-6 4,-12 6,-15 Z" fill="#8f8969" stroke="#2e2a1f" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M6,5 L4,6 M9,5.5 L7.5,6.6 M12,5.5 L11,6.6" stroke="#18181b" strokeWidth="1.2" strokeLinecap="round" />
+
+          {/* Slight front paws raised alertly like the artwork */}
+          <path d="M-8,-18 L-15,-10 L-13,-2 L-9,-3 L-10,-9 L-5,-15 Z" fill="#9c9472" stroke="#2e2a1f" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M-13,-2 L-14.5,0.5 M-11,-2.2 L-12,0.5" stroke="#18181b" strokeWidth="1.1" strokeLinecap="round" />
+          <path d="M-4,-17 L-9,-9 L-7,0 L-3,-1 L-4,-8 L0,-14 Z" fill="#c7bc98" stroke="#2e2a1f" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M-7,0 L-8,2.2 M-4.5,0 L-5.2,2.2" stroke="#18181b" strokeWidth="1.1" strokeLinecap="round" />
+
+          {/* Upright agile feline-lizard torso */}
+          <path
+            d="M-7,-28 C-11,-22 -10,-14 -4,-10 C2,-6 11,-7 15,-13 C17,-19 13,-25 6,-28 Z"
+            fill="#b5aa85"
+            stroke="#2e2a1f"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+          {/* Armored green-brown reptile scale plates across back */}
+          <path
+            d="M-1,-27 C5,-28 13,-23 15,-15 C11,-12 6,-13 2,-17 C-1,-20 -2,-24 -1,-27 Z"
+            fill="#66684f"
+            stroke="#2e2a1f"
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+          <path d="M2,-25 L7,-21 M5,-23 L10,-18 M8,-20 L13,-15" stroke="#3f4130" strokeWidth="1.2" strokeLinecap="round" />
+
+          {/* Vivid magenta-pink crystal markings across chest & flank */}
+          <path d="M-8,-23 L-2,-20 M-9,-18 L-1,-15 M2,-12 L8,-10" stroke="#d946ef" strokeWidth="2.1" strokeLinecap="round" opacity="0.88" />
+          <path d="M-7,-26 L-1,-24" stroke="#ec4899" strokeWidth="1.8" strokeLinecap="round" />
+
+          {/* Sharp ivory horn spikes protruding from back & shoulders */}
+          <polygon points="1,-28 4,-34 7,-27" fill="#f5f5f0" stroke="#2e2a1f" strokeWidth="1.2" strokeLinejoin="round" />
+          <polygon points="6,-26 11,-32 12,-23" fill="#f5f5f0" stroke="#2e2a1f" strokeWidth="1.2" strokeLinejoin="round" />
+          <polygon points="11,-21 17,-25 16,-17" fill="#e7e5dc" stroke="#2e2a1f" strokeWidth="1.2" strokeLinejoin="round" />
+
+          {/* Expressive upright feline head with plated crown & jaw spikes */}
+          <path
+            d="M-13,-37 C-15,-43 -10,-48 -4,-47 C3,-46 7,-40 5,-33 C3,-29 -4,-28 -10,-31 C-13,-32 -14,-35 -13,-37 Z"
+            fill="#cfc5a1"
+            stroke="#2e2a1f"
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          {/* Pointed lynx ears with pink inner ear */}
+          <polygon points="-10,-45 -9,-54 -4,-47" fill="#b5aa85" stroke="#2e2a1f" strokeWidth="1.3" strokeLinejoin="round" />
+          <polygon points="-8.5,-46 -8.2,-51.5 -5.5,-47" fill="#f472b6" />
+          <polygon points="-3,-46 2,-55 4,-44" fill="#9c9472" stroke="#2e2a1f" strokeWidth="1.3" strokeLinejoin="round" />
+          <polygon points="-1.2,-46 1.5,-52 2.6,-45" fill="#ec4899" />
+
+          {/* Cheek & chin ivory spikes */}
+          <polygon points="3,-37 9,-39 5,-33" fill="#f5f5f0" stroke="#2e2a1f" strokeWidth="1.1" strokeLinejoin="round" />
+          <polygon points="-1,-31 3,-27 -4,-29" fill="#f5f5f0" stroke="#2e2a1f" strokeWidth="1.1" strokeLinejoin="round" />
+          {/* Little forehead ridge horns */}
+          <polygon points="-7,-47 -6,-51 -4,-47" fill="#e7e5dc" stroke="#2e2a1f" strokeWidth="1" />
+
+          {/* Vivid magenta face stripes */}
+          <path d="M-2,-37 L3,-35 M-1,-40 L4,-39" stroke="#d946ef" strokeWidth="1.5" strokeLinecap="round" />
+
+          {/* Big expressive golden-amber eyes */}
+          <circle cx="-10" cy="-39.5" r="2.8" fill="#18181b" />
+          <circle cx="-10" cy="-39.5" r="2.1" fill="#eab308" />
+          <circle cx="-10.2" cy="-39.5" r="1.2" fill="#18181b" />
+          <circle cx="-10.8" cy="-40.4" r="0.7" fill="#ffffff" />
+
+          <circle cx="-3.5" cy="-39" r="3.1" fill="#18181b" />
+          <circle cx="-3.5" cy="-39" r="2.4" fill="#facc15" />
+          <circle cx="-3.7" cy="-39" r="1.3" fill="#18181b" />
+          <circle cx="-4.4" cy="-39.9" r="0.8" fill="#ffffff" />
+
+          {/* Cute pink feline nose & fierce little white fangs */}
+          <polygon points="-9.5,-35.5 -7,-35.5 -8.3,-33.8" fill="#f472b6" stroke="#2e2a1f" strokeWidth="0.8" strokeLinejoin="round" />
+          <path d="M-11,-32.8 L-8.3,-33.4 L-5.5,-32.5" fill="none" stroke="#2e2a1f" strokeWidth="1.1" strokeLinecap="round" />
+          <polygon points="-10.3,-33 -9.4,-30.5 -8.7,-33" fill="#ffffff" stroke="#2e2a1f" strokeWidth="0.7" />
+          <polygon points="-7.2,-32.8 -6.3,-30.2 -5.7,-32.5" fill="#ffffff" stroke="#2e2a1f" strokeWidth="0.7" />
+
+          {/* Subtle glowing pink crystal motes */}
+          <circle cx="19" cy="-31" r="1.5" fill="#f472b6" opacity="0.8" className="animate-portal-pulse" />
+          <circle cx="-16" cy="-46" r="1.2" fill="#e879f9" opacity="0.7" className="animate-portal-pulse" />
+        </g>
+      </g>
+    );
+  }
+
+  if (variant === 'thestral_boss') {
+    const tScale = 1.48;
+    return (
+      <g transform={`scale(${flip * tScale}, ${tScale})`}>
+        <g className="animate-dragon-breath">
+          {/* Eerie dark spectral aura behind Thestral */}
+          <ellipse
+            cx="2"
+            cy="-28"
+            rx="34"
+            ry="24"
+            fill="rgba(15,23,42,0.28)"
+            stroke="#52525b"
+            strokeWidth="1.2"
+            strokeDasharray="6 6"
+            className="animate-portal-pulse"
+          />
+
+          {/* Back leathery tattered bat-like skeletal wing */}
+          <g className="animate-wing-flap">
+            <path
+              d="M-3,-28 C-1,-46 5,-64 11,-72 C17,-62 24,-55 30,-52 C22,-47 16,-40 12,-33 C8,-36 3,-32 -3,-28 Z"
+              fill="#1f2024"
+              stroke="#09090b"
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+              opacity="0.92"
+            />
+            <path
+              d="M11,-72 L13,-46 M11,-72 L21,-52"
+              stroke="#3f3f46"
+              strokeWidth="1.1"
+              strokeLinecap="round"
+              opacity="0.7"
+            />
+          </g>
+
+          {/* Long ragged wispy black tail (inspired by drawing) */}
+          <g className="animate-tail-sway">
+            <path
+              d="M18,-25 C28,-33 38,-25 39,-10 C37,-4 35,2 32,7 C31,-4 28,-12 24,-17 C21,-13 20,-7 18,-2 C18,-10 17,-18 18,-25 Z"
+              fill="#18181b"
+              stroke="#09090b"
+              strokeWidth="1.2"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M21,-24 C30,-27 36,-19 36,-6 M24,-21 C32,-20 34,-11 31,4 M20,-19 C25,-16 26,-9 24,2 M28,-25 C34,-21 38,-14 38,-4"
+              fill="none"
+              stroke="#52525b"
+              strokeWidth="0.9"
+              strokeLinecap="round"
+              opacity="0.82"
+            />
+          </g>
+
+          {/* Thin bony jointed hind & front legs with tattered wisps & dark hooves */}
+          {/* Far hind leg */}
+          <path d="M12,-18 L18,-9 L13,2 L15,4 L20,-9 L15,-18 Z" fill="#18181b" stroke="#09090b" strokeWidth="1.2" strokeLinejoin="round" />
+          <path d="M13,2 L15,4 L15.5,6.2 L12,6.2 Z" fill="#09090b" />
+          {/* Near hind leg (raised slightly, sharp hock & ragged fetlock wisps) */}
+          <path d="M17,-17 L23,-6 L17,0 L19.5,1.8 L26,-6.5 L20,-18 Z" fill="#27272a" stroke="#09090b" strokeWidth="1.3" strokeLinejoin="round" />
+          <path d="M17,0 L19.5,1.8 L20.5,4.2 L16.2,3.4 Z" fill="#09090b" />
+          <path d="M17.5,2 L16,8 M19.5,2 L19,7.5" stroke="#3f3f46" strokeWidth="0.8" strokeLinecap="round" />
+
+          {/* Far front leg (bent high like the drawing) */}
+          <path d="M-11,-19 L-19,-14 L-15,-4 L-17.5,-2 L-13,-2.5 L-17,-13 L-9,-18 Z" fill="#18181b" stroke="#09090b" strokeWidth="1.2" strokeLinejoin="round" />
+          <path d="M-17.5,-2 L-13,-2.5 L-14.2,0.2 L-18.8,-0.2 Z" fill="#09090b" />
+          <path d="M-17.5,-0.5 L-18.5,5.5 M-15.5,0 L-16,4.5" stroke="#3f3f46" strokeWidth="0.8" strokeLinecap="round" />
+
+          {/* Near front leg (planted slender bone leg) */}
+          <path d="M-7,-18 L-10,-8 L-11,3.5 L-8.5,3.5 L-7.5,-8 L-4,-17 Z" fill="#27272a" stroke="#09090b" strokeWidth="1.3" strokeLinejoin="round" />
+          <path d="M-11,3.5 L-8.5,3.5 L-7.8,6.2 L-12.4,6.2 Z" fill="#09090b" />
+          {/* Joint highlights */}
+          <circle cx="-8.8" cy="-8" r="1.2" fill="#52525b" opacity="0.65" />
+          <circle cx="23.5" cy="-6.2" r="1.3" fill="#52525b" opacity="0.65" />
+
+          {/* Gaunt skeletal torso with sharply tucked waist & bony hips */}
+          <path
+            d="M-14,-25 C-11,-32 1,-32 9,-29 C15,-27 20,-28 22,-23 C20,-17 16,-15 11,-17 C6,-19 3,-12 -4,-13 C-10,-14 -14,-19 -14,-25 Z"
+            fill="#1f2024"
+            stroke="#09090b"
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          {/* Bony spine ridge & hip point */}
+          <path
+            d="M-2,-30 L2,-31.5 L5,-29.5 L8,-31 L11,-28.5 L14,-29.5 L18,-26.5"
+            fill="none"
+            stroke="#71717a"
+            strokeWidth="1.1"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          {/* Distinct protruding ribs (signature Thestral look) */}
+          <path
+            d="M-8,-27 C-10,-22 -9,-17 -6,-15 M-5,-28 C-7,-22 -6,-17 -3,-14.5 M-2,-28 C-4,-22 -3,-17 0,-14.5 M1,-28 C-1,-22 0,-17 3,-15 M4,-27 C2,-22 3,-18 6,-16 M7,-26 C5,-22 6,-19 8.5,-17.5"
+            fill="none"
+            stroke="#71717a"
+            strokeWidth="1.35"
+            strokeLinecap="round"
+          />
+          <path
+            d="M-6.5,-26 C-8,-21.5 -7.5,-17.5 -5,-15.5 M-3.5,-27 C-5,-21.5 -4.5,-17 -2,-15 M-0.5,-27 C-2,-21.5 -1.5,-17 1,-15 M2.5,-27 C1,-21.5 1.5,-17.5 4,-15.5"
+            fill="none"
+            stroke="#09090b"
+            strokeWidth="1.1"
+            strokeLinecap="round"
+          />
+
+          {/* Gaunt arched neck */}
+          <path
+            d="M-13,-24 C-16,-33 -17,-41 -13,-46 L-7,-43 C-9,-36 -7,-29 -4,-22 Z"
+            fill="#1c1d21"
+            stroke="#09090b"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+
+          {/* Prominent near tattered leathery bat-like wing rising steeply */}
+          <g className="animate-wing-flap">
+            <path
+              d="M-6,-28 C-5,-44 0,-60 7,-76 C12,-69 19,-64 26,-63 C22,-56 18,-51 15,-46 C19,-47 22,-46 24,-43 C17,-42 12,-38 9,-32 C4,-33 0,-31 -6,-28 Z"
+              fill="#27272a"
+              stroke="#09090b"
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+            />
+            {/* Wing membrane highlights & bony struts */}
+            <path
+              d="M-3,-30 C-2,-44 2,-59 7,-75 M7,-75 L10,-43 M7,-75 L17,-54 M7,-75 L25,-63"
+              fill="none"
+              stroke="#52525b"
+              strokeWidth="1.15"
+              strokeLinecap="round"
+            />
+            {/* Tattered notch detail on trailing edge */}
+            <path
+              d="M1,-31 L5,-44 M5,-31 L9,-36"
+              stroke="#09090b"
+              strokeWidth="0.9"
+              opacity="0.85"
+            />
+          </g>
+
+          {/* Ragged stringy black mane falling over neck & shoulder */}
+          <g className="animate-cape-sway">
+            <path
+              d="M-12,-46 C-18,-42 -21,-33 -18,-23 L-16,-29 L-14,-21 L-12,-28 L-9,-20 L-8,-31 L-6,-24 C-4,-32 -4,-40 -9,-46 Z"
+              fill="#111113"
+              stroke="#09090b"
+              strokeWidth="1.1"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M-13,-44 C-16,-38 -17,-31 -16,-24 M-11,-43 C-12,-36 -11,-29 -10,-22 M-9,-43 C-8,-36 -7,-30 -7,-24 M-15,-43 C-19,-37 -19,-30 -18,-24"
+              fill="none"
+              stroke="#52525b"
+              strokeWidth="0.8"
+              strokeLinecap="round"
+              opacity="0.75"
+            />
+          </g>
+
+          {/* Elongated skull-like horse head with exposed teeth & hollow cheek */}
+          <path
+            d="M-11,-48 L-28,-36 L-27,-31.5 L-23,-33 L-21,-31 L-12,-37 L-7,-44 Z"
+            fill="#1f2024"
+            stroke="#09090b"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          {/* Bony cheek & skull ridge highlight */}
+          <path d="M-14,-44 L-24,-36.5 M-16,-41 L-21,-37" stroke="#71717a" strokeWidth="1" strokeLinecap="round" />
+          {/* Exposed snarling teeth */}
+          <path
+            d="M-26.2,-32.8 L-25.2,-34.4 L-24.2,-32.8 L-23.1,-34.5 L-22.2,-33 L-21.1,-34.7"
+            fill="none"
+            stroke="#d4d4d8"
+            strokeWidth="0.95"
+            strokeLinejoin="round"
+          />
+          {/* Small pointed dark ear */}
+          <polygon points="-11,-47 -7.5,-56.5 -6,-46" fill="#18181b" stroke="#09090b" strokeWidth="1.3" strokeLinejoin="round" />
+          {/* Eerie pale round eye */}
+          <circle cx="-14.5" cy="-42.5" r="2.1" fill="#09090b" />
+          <circle cx="-14.7" cy="-42.5" r="1.45" fill="#f4f4f5" className="animate-portal-pulse" />
+          <circle cx="-15" cy="-42.8" r="0.45" fill="#ffffff" />
+
+          {/* Floating shadow/ash embers around boss */}
+          <circle cx="-24" cy="-52" r="1.2" fill="#a1a1aa" opacity="0.7" className="animate-portal-pulse" />
+          <circle cx="24" cy="-48" r="1.4" fill="#d4d4d8" opacity="0.6" className="animate-portal-pulse" />
+          <circle cx="-28" cy="-22" r="1.1" fill="#71717a" opacity="0.65" className="animate-portal-pulse" />
+        </g>
+      </g>
+    );
+  }
+
+  const isUnicorn = variant.startsWith('unicorn_');
+  if (isUnicorn) {
+    const isUniBoss = variant === 'unicorn_boss' || Boolean(isBoss);
+    const uScale = isUniBoss ? 1.46 : 1.02;
+    const isRainbowMode = isUniBoss && (unicornPhaseIndex === undefined || unicornPhaseIndex < 0);
+    const bossPhase = UNICORN_BOSS_PHASES[Math.max(0, unicornPhaseIndex ?? 0) % UNICORN_BOSS_PHASES.length];
+    const isGoldMode = isUniBoss && !isRainbowMode && Boolean(bossPhase.isGold);
+    const rainbowPal = {
+      coat: 'url(#uni-rainbow-coat)',
+      shade: 'url(#uni-rainbow-mane)',
+      mane: 'url(#uni-rainbow-mane)',
+      maneAlt: 'url(#uni-rainbow-horn)',
+      horn: 'url(#uni-rainbow-horn)',
+      hoof: '#9333ea',
+      eye: '#2563eb',
+      outline: '#312e81',
+      aura: 'rgba(192,132,252,0.22)',
+    };
+    const uPal = isUniBoss
+      ? isRainbowMode
+        ? rainbowPal
+        : bossPhase
+      : variant === 'unicorn_crystal'
+        ? { coat: '#ecfeff', shade: '#a5f3fc', mane: '#38bdf8', maneAlt: '#a78bfa', horn: '#67e8f9', hoof: '#0284c7', eye: '#0369a1', outline: '#0c4a6e', aura: 'rgba(192,132,252,0.2)' }
+        : variant === 'unicorn_lunar'
+          ? { coat: '#f5f3ff', shade: '#ddd6fe', mane: '#a855f7', maneAlt: '#f472b6', horn: '#e879f9', hoof: '#6b21a8', eye: '#581c87', outline: '#3b0764', aura: 'rgba(192,132,252,0.2)' }
+          : { coat: '#fffbeb', shade: '#fde68a', mane: '#f59e0b', maneAlt: '#fb7185', horn: '#fde047', hoof: '#b45309', eye: '#92400e', outline: '#451a03', aura: 'rgba(251,191,36,0.24)' };
+
+    return (
+      <g transform={`scale(${flip * uScale}, ${uScale})`}>
+        {isRainbowMode && (
+          <defs>
+            <linearGradient id="uni-rainbow-coat" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#e0f2fe" />
+              <stop offset="28%" stopColor="#dcfce7" />
+              <stop offset="56%" stopColor="#ffe4e6" />
+              <stop offset="80%" stopColor="#f3e8ff" />
+              <stop offset="100%" stopColor="#fef9c3" />
+            </linearGradient>
+            <linearGradient id="uni-rainbow-mane" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#38bdf8" />
+              <stop offset="25%" stopColor="#4ade80" />
+              <stop offset="50%" stopColor="#f43f5e" />
+              <stop offset="75%" stopColor="#a855f7" />
+              <stop offset="100%" stopColor="#facc15" />
+            </linearGradient>
+            <linearGradient id="uni-rainbow-horn" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#a855f7" />
+              <stop offset="30%" stopColor="#38bdf8" />
+              <stop offset="55%" stopColor="#4ade80" />
+              <stop offset="80%" stopColor="#facc15" />
+              <stop offset="100%" stopColor="#fb7185" />
+            </linearGradient>
+          </defs>
+        )}
+        <g className="animate-dragon-breath">
+          {/* Radiant phase aura behind Unicorn Boss */}
+          {isUniBoss && (
+            <>
+              <ellipse
+                cx="-2"
+                cy="-30"
+                rx={isGoldMode ? 38 : isRainbowMode ? 35 : 32}
+                ry={isGoldMode ? 29 : isRainbowMode ? 27 : 24}
+                fill={uPal.aura}
+                stroke={isGoldMode ? '#fffbeb' : isRainbowMode ? 'url(#uni-rainbow-mane)' : bossPhase.horn}
+                strokeWidth={isGoldMode ? 2.6 : isRainbowMode ? 2.2 : 1.6}
+                strokeDasharray={isGoldMode ? '8 5' : '10 7'}
+                className="animate-portal-pulse"
+              />
+              {isGoldMode && (
+                <g opacity="0.92" className="animate-portal-pulse">
+                  <path
+                    d="M-2,-72 L0,-61 L11,-63 L2,-56 L7,-46 L-2,-52 L-11,-46 L-6,-56 L-15,-63 L-4,-61 Z"
+                    fill="#fde047"
+                    stroke="#78350f"
+                    strokeWidth="0.9"
+                    transform="translate(-14, -4) scale(0.75)"
+                  />
+                  <line x1="-22" y1="-64" x2="-34" y2="-76" stroke="#fef08a" strokeWidth="1.6" strokeLinecap="round" />
+                  <line x1="16" y1="-48" x2="28" y2="-60" stroke="#fde047" strokeWidth="1.5" strokeLinecap="round" />
+                  <line x1="22" y1="-28" x2="36" y2="-32" stroke="#fef08a" strokeWidth="1.4" strokeLinecap="round" />
+                </g>
+              )}
+              {isRainbowMode && (
+                <g opacity="0.9" className="animate-portal-pulse">
+                  <circle cx="-26" cy="-58" r="2.2" fill="#38bdf8" />
+                  <circle cx="-14" cy="-66" r="2.0" fill="#4ade80" />
+                  <circle cx="8" cy="-58" r="2.2" fill="#f43f5e" />
+                  <circle cx="24" cy="-42" r="2.1" fill="#a855f7" />
+                  <circle cx="30" cy="-22" r="2.0" fill="#facc15" />
+                </g>
+              )}
+            </>
+          )}
+
+          {/* Flowing cosmic tail */}
+          <path
+            d="M16,-24 C30,-30 38,-18 33,-2 C28,-10 22,-11 16,-16 Z"
+            fill={uPal.mane}
+            stroke={uPal.outline}
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+            className="animate-tail-sway"
+          />
+          <path
+            d="M18,-20 C27,-22 33,-12 28,2 C24,-5 20,-9 15,-13 Z"
+            fill={uPal.maneAlt}
+            opacity="0.88"
+            className="animate-tail-sway"
+          />
+
+          {/* Graceful slender unicorn legs & glowing hooves */}
+          <path d="M-12,-14 L-17,2 L-12,4 L-7,-12 Z" fill={uPal.coat} stroke={uPal.outline} strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M-17,2 L-12,4 L-12.5,6.5 L-17.5,5 Z" fill={isRainbowMode ? '#38bdf8' : uPal.hoof} stroke={uPal.outline} strokeWidth="1.2" />
+          <path d="M-5,-12 L-7,4 L-2,5 L1,-11 Z" fill={uPal.shade} stroke={uPal.outline} strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M-7,4 L-2,5 L-2.5,7.2 L-7.2,6.4 Z" fill={isRainbowMode ? '#4ade80' : uPal.hoof} stroke={uPal.outline} strokeWidth="1.2" />
+          <path d="M7,-13 L6,4 L11,4.5 L12,-12 Z" fill={uPal.shade} stroke={uPal.outline} strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M6,4 L11,4.5 L10.8,6.8 L6,6.3 Z" fill={isRainbowMode ? '#f43f5e' : uPal.hoof} stroke={uPal.outline} strokeWidth="1.2" />
+          <path d="M12,-15 L17,3 L22,2 L17,-14 Z" fill={uPal.coat} stroke={uPal.outline} strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M17,3 L22,2 L22.2,4.5 L17.2,5.3 Z" fill={isRainbowMode ? '#facc15' : uPal.hoof} stroke={uPal.outline} strokeWidth="1.2" />
+
+          {/* Muscular pearlescent torso */}
+          <ellipse cx="2" cy="-21" rx="18" ry="10.5" fill={uPal.coat} stroke={uPal.outline} strokeWidth="1.9" />
+          <path d="M-12,-17 Q2,-10 15,-16" fill="none" stroke={uPal.shade} strokeWidth="3.5" opacity="0.72" />
+
+          {/* Flowing sweeping neck & majestic mane */}
+          <path
+            d="M-14,-23 C-16,-35 -15,-45 -8,-49 L-2,-46 C-4,-37 -3,-27 1,-20 Z"
+            fill={uPal.coat}
+            stroke={uPal.outline}
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M-6,-49 C4,-52 10,-43 7,-32 C2,-35 -1,-33 -3,-27 C-6,-34 -5,-42 -6,-49 Z"
+            fill={uPal.mane}
+            stroke={uPal.outline}
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+            className="animate-cape-sway"
+          />
+          <path
+            d="M-4,-45 C2,-46 5,-38 2,-30"
+            fill="none"
+            stroke={uPal.maneAlt}
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            className="animate-cape-sway"
+          />
+
+          {/* Ornate neck collar for Unicorn Boss */}
+          {isUniBoss && (
+            <path
+              d="M-13,-28 Q-6,-22 0,-26 L-2,-21 Q-8,-17 -14,-23 Z"
+              fill={isGoldMode ? '#fffbeb' : isRainbowMode ? 'url(#uni-rainbow-mane)' : '#f59e0b'}
+              stroke={isGoldMode ? '#b45309' : '#312e81'}
+              strokeWidth="1.3"
+            />
+          )}
+
+          {/* Noble unicorn head & muzzle */}
+          <path
+            d="M-11,-52 L-25,-42 L-23,-37 L-9,-43 L-5,-50 Z"
+            fill={uPal.coat}
+            stroke={uPal.outline}
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+          {/* Ear */}
+          <polygon points="-9,-51 -5,-61 -3,-51" fill={uPal.coat} stroke={uPal.outline} strokeWidth="1.4" strokeLinejoin="round" />
+          {/* Glowing eye */}
+          <ellipse cx="-12.5" cy="-46.8" rx="1.7" ry="1.4" fill={isGoldMode ? '#fef08a' : uPal.eye} />
+          <circle cx="-13" cy="-47.1" r="0.55" fill="#ffffff" />
+
+          {/* Tall spiraling prismatic horn */}
+          <path
+            d="M-16,-50 L-29,-69 L-12,-53 Z"
+            fill={uPal.horn}
+            stroke={uPal.outline}
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          <path d="M-19,-55 L-15.5,-54 M-22.5,-60 L-19.5,-59 M-25.5,-64.5 L-23.5,-64" stroke="#ffffff" strokeWidth="1.3" opacity="0.9" />
+          {/* Glowing star at horn tip */}
+          <circle cx="-29" cy="-69" r={isGoldMode ? 5.2 : isRainbowMode ? 4.4 : isUniBoss ? 3.8 : 2.6} fill={isGoldMode ? '#fef08a' : '#ffffff'} opacity="0.96" className="animate-portal-pulse" />
+        </g>
+      </g>
+    );
+  }
+
   const isGriffin = variant.startsWith('griffin_');
 
   if (isGriffin) {

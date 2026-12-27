@@ -358,6 +358,82 @@ export const SpellGlyph: React.FC<{
       </svg>
     );
   }
+  if (spellId === 'corte_sombrio') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M4,23 L21,5 L24,7 L8,25 Z" fill="#e2e8f0" stroke={stroke} strokeWidth="1.7" strokeLinejoin="round" />
+        <path d="M6,18 Q14,12 22,8" stroke="#dc2626" strokeWidth="2.4" strokeLinecap="round" />
+        <path d="M21,17 C21,17 24,21 24,22.8 C24,24.4 22.7,25.5 21,25.5 C19.3,25.5 18,24.4 18,22.8 C18,21 21,17 21,17 Z" fill="#dc2626" stroke={stroke} strokeWidth="1.1" />
+      </svg>
+    );
+  }
+  if (spellId === 'shuriken_carmesi') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <polygon
+          points="14,2 17.5,10.5 26,14 17.5,17.5 14,26 10.5,17.5 2,14 10.5,10.5"
+          fill="#dc2626"
+          stroke={stroke}
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+        <circle cx="14" cy="14" r="3.2" fill="#fee2e2" stroke={stroke} strokeWidth="1.4" />
+      </svg>
+    );
+  }
+  if (spellId === 'danza_espadas') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="14" r="9.5" fill="none" stroke="#dc2626" strokeWidth="2.2" strokeDasharray="5 2.5" />
+        <path d="M6,22 L22,6" stroke="#e2e8f0" strokeWidth="3" strokeLinecap="round" />
+        <path d="M22,22 L6,6" stroke="#ef4444" strokeWidth="2.6" strokeLinecap="round" />
+        <circle cx="14" cy="14" r="2.8" fill="#fef08a" stroke={stroke} strokeWidth="1.2" />
+      </svg>
+    );
+  }
+  if (spellId === 'sombra_gemela') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <ellipse cx="10" cy="15" rx="6" ry="9" fill="#5b21b6" stroke="#1e1b4b" strokeWidth="1.7" opacity="0.82" />
+        <ellipse cx="18" cy="14" rx="6" ry="9" fill="#dc2626" stroke={stroke} strokeWidth="1.7" />
+        <circle cx="16.5" cy="12" r="1.4" fill="#fff" />
+        <circle cx="20.5" cy="12" r="1.4" fill="#fff" />
+      </svg>
+    );
+  }
+  if (spellId === 'clon_eco') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="11" cy="14" r="7" fill="none" stroke="#a78bfa" strokeWidth="2" opacity="0.7" />
+        <circle cx="17" cy="14" r="7" fill="#7c3aed" stroke="#1e1b4b" strokeWidth="1.7" />
+        <path d="M13,18 L21,10" stroke="#f8fafc" strokeWidth="2.2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'clon_permuta') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M5,10 Q14,3 22,10" stroke="#7c3aed" strokeWidth="2.6" strokeLinecap="round" fill="none" />
+        <polyline points="18,6 23,10 18,13" stroke="#7c3aed" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M23,18 Q14,25 6,18" stroke="#dc2626" strokeWidth="2.6" strokeLinecap="round" fill="none" />
+        <polyline points="10,22 5,18 10,15" stroke="#dc2626" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'bomba_humo') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path
+          d="M7,19 C4.5,19 3,17 3,14.8 C3,12.5 4.8,11 7,11 C7.6,7.8 10.2,6 13.4,6 C16.3,6 18.8,7.6 19.8,10.2 C22.8,10.2 25,12.4 25,15 C25,17.6 22.8,19 20,19 Z"
+          fill="#312e81"
+          stroke="#c4b5fd"
+          strokeWidth="1.7"
+          strokeLinejoin="round"
+        />
+        <ellipse cx="14" cy="14" rx="4.2" ry="3.2" fill="#0f172a" stroke="#a78bfa" strokeWidth="1.4" />
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
       <polygon points="14,3 23,14 14,25 5,14" fill={fill} stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
