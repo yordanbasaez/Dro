@@ -10,9 +10,12 @@ const defaultHero = (): HeroProgression => ({
   equipment: { ...EMPTY_EQUIPMENT },
 });
 
+export const DUO_REQUIRED_LEVEL = 14;
+
 export const DEFAULT_PROGRESSION: ProgressionState = {
   gold: 120,
   selectedHeroId: 'rax',
+  secondHeroId: null,
   heroes: {
     rax: defaultHero(),
     lira: defaultHero(),
@@ -31,6 +34,26 @@ export const DEFAULT_PROGRESSION: ProgressionState = {
 
 export function xpForNextLevel(level: number): number {
   return 80 + (level - 1) * 55;
+}
+
+export function goldCostForNextLevel(level: number): number {
+  return 60 + (level - 1) * 40;
+}
+
+export function isDuoActive(progression: ProgressionState): boolean {
+  const firstId = progression.selectedHeroId;
+  const secondId = progression.secondHeroId;
+  if (!secondId || secondId === firstId) return false;
+  const firstLvl = progression.heroes[firstId]?.level ?? 1;
+  const secondLvl = progression.heroes[secondId]?.level ?? 1;
+  return firstLvl >= DUO_REQUIRED_LEVEL && secondLvl >= DUO_REQUIRED_LEVEL;
+}
+
+export function getActivePartyHeroIds(progression: ProgressionState): string[] {
+  if (isDuoActive(progression) && progression.secondHeroId) {
+    return [progression.selectedHeroId, progression.secondHeroId];
+  }
+  return [progression.selectedHeroId];
 }
 
 function normalizeHeroProg(raw?: Partial<HeroProgression> | null): HeroProgression {
@@ -81,6 +104,12 @@ export function loadProgression(): ProgressionState {
         typeof rawSelected === 'string' && validIds.includes(rawSelected)
           ? rawSelected
           : DEFAULT_PROGRESSION.selectedHeroId,
+      secondHeroId:
+        typeof parsed.secondHeroId === 'string' &&
+        validIds.includes(parsed.secondHeroId) &&
+        parsed.secondHeroId !== rawSelected
+          ? parsed.secondHeroId
+          : null,
       heroes: {
         rax: normalizeHeroProg(parsed.heroes?.rax ?? parsed.heroes?.kael),
         lira: normalizeHeroProg(parsed.heroes?.lira),

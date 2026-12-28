@@ -410,12 +410,14 @@ export function computeSpellTargetTiles(
       }
 
       if (spell.targetMode === 'unit') {
-        if (occ && occ.id !== caster.id) valid.push(p);
+        if (occ && occ.id !== caster.id && !(occ.team !== caster.team && (occ.invisibleTurns ?? 0) > 0)) {
+          valid.push(p);
+        }
         continue;
       }
 
       if (spell.targetMode === 'enemy') {
-        if (occ && occ.team !== caster.team) {
+        if (occ && occ.team !== caster.team && (occ.invisibleTurns ?? 0) <= 0) {
           if (!spell.maxCastsPerTarget || (caster.hitsByTarget?.[occ.id] ?? 0) < spell.maxCastsPerTarget) {
             valid.push(p);
           }
@@ -425,7 +427,12 @@ export function computeSpellTargetTiles(
           // Allow casting into a portal when an enemy can be hit from the synchronized exit portal
           const redirected = resolvePortalTarget(caster.pos, p, portals, units, obstacles, spell.requiresLos);
           const exitTargetOcc = unitAt(redirected.targetPos, units);
-          if (redirected.usedPortal && exitTargetOcc && exitTargetOcc.team !== caster.team) {
+          if (
+            redirected.usedPortal &&
+            exitTargetOcc &&
+            exitTargetOcc.team !== caster.team &&
+            (exitTargetOcc.invisibleTurns ?? 0) <= 0
+          ) {
             valid.push(p);
           }
         }
@@ -671,6 +678,20 @@ export function computeDamage(params: {
   // Prismatic Unicorn Gold Mode: +100% damage for that turn
   if (attacker.unicornGoldMode) {
     dmg *= 2;
+  }
+
+  // Prismatic Unicorn Purple Phase (index 3): -15% incoming damage to Celestia
+  if (defender.dragonVariant === 'unicorn_boss' && defender.unicornPhaseIndex === 3) {
+    dmg *= 0.85;
+  }
+
+  // Real Thestral boss deals +33% damage for each hit the target took from Thestral illusions
+  if (
+    attacker.dragonVariant === 'thestral_boss' &&
+    !attacker.isThestralIllusion &&
+    (defender.thestralIllusionHits ?? 0) > 0
+  ) {
+    dmg *= 1 + (defender.thestralIllusionHits ?? 0) * 0.33;
   }
 
   // Vulnerable increases damage taken

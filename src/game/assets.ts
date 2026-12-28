@@ -42,6 +42,19 @@ export const GAME_ASSETS = {
   unicornBunnyPortrait: '/assets/aistudio/6d86540ec9a2af3f7af7732b960a5f95_de609dae.jpg',
   mysticElkPortrait: '/assets/aistudio/4531a35b6adb14c32125f7ce2b599923_4972b123.jpg',
   whiteTigerPortrait: '/assets/aistudio/2448f13442301252bb661936ab12a220_cde6b4ae.jpg',
+  shadowValleyMap: '/src/assets/images/shadow_valley_map_1798479439888.jpg',
+  shadowForestMap: '/src/assets/images/shadow_forest_map_1798479440477.jpg',
+  shadowCitadelMap: '/src/assets/images/shadow_citadel_map_1798479440024.jpg',
+  shadowArenaBackdrop: '/src/assets/images/shadow_arena_backdrop_1798479459205.jpg',
+  shadowSteedPortrait: '/src/assets/images/shadow_steed_portrait_1798479459172.jpg',
+  shadowBossPortrait: '/src/assets/images/shadow_boss_portrait_1798479458464.jpg',
+  heavenGatesMap: '/src/assets/images/heaven_gates_map_1798480086443.jpg',
+  heavenHallsMap: '/src/assets/images/heaven_halls_map_1798480087199.jpg',
+  heavenSanctumMap: '/src/assets/images/heaven_sanctum_map_1798480087887.jpg',
+  heavenArenaBackdrop: '/src/assets/images/heaven_arena_backdrop_1798480087208.jpg',
+  lightGoldDragonPortrait: '/src/assets/images/light_gold_dragon_portrait_1798480088377.jpg',
+  lightSeraphBossPortrait: '/src/assets/images/light_seraph_boss_portrait_1798480088879.jpg',
+  lightUnicornPortrait: '/assets/aistudio/a4436bcbfee15a7373390905090e3abb_9f8ed90c.jpg',
 } as const;
 
 export const ELEMENT_META: Record<
@@ -98,10 +111,11 @@ export const ELEMENT_ADVANTAGE_MULTIPLIER = 1.25;
 export const ELEMENT_RESIST_MULTIPLIER = 0.85;
 
 export interface UnicornBossPhase {
-  key: 'blue' | 'green' | 'red' | 'purple' | 'yellow' | 'gold';
+  key: 'blue' | 'green' | 'red' | 'purple' | 'blue_pa' | 'gold';
   label: string;
   element: ElementType;
   isGold?: boolean;
+  isPaDrain?: boolean;
   coat: string;
   shade: string;
   mane: string;
@@ -198,19 +212,20 @@ export const UNICORN_BOSS_PHASES: UnicornBossPhase[] = [
     badgeStroke: '#78350f',
   },
   {
-    key: 'yellow',
-    label: 'AMARILLO',
-    element: 'air',
-    coat: '#fefce8',
-    shade: '#fef08a',
-    mane: '#eab308',
-    maneAlt: '#fde047',
-    horn: '#facc15',
-    hoof: '#ca8a04',
-    eye: '#a16207',
-    outline: '#713f12',
-    aura: 'rgba(250,204,21,0.32)',
-    badgeFill: '#fef08a',
-    badgeStroke: '#713f12',
+    key: 'blue_pa',
+    label: 'AZUL · -2 PA',
+    element: 'water',
+    isPaDrain: true,
+    coat: '#dbeafe',
+    shade: '#60a5fa',
+    mane: '#1d4ed8',
+    maneAlt: '#3b82f6',
+    horn: '#93c5fd',
+    hoof: '#1e3a8a',
+    eye: '#1e40af',
+    outline: '#172554',
+    aura: 'rgba(59,130,246,0.38)',
+    badgeFill: '#bfdbfe',
+    badgeStroke: '#1e3a8a',
   },
 ];

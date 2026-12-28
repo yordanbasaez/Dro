@@ -24,7 +24,7 @@ import { WorldEncounter, WorldMapView, WorldZoneId } from './components/WorldMap
 import { ELEMENT_META, GAME_ASSETS, UNICORN_BOSS_PHASES } from './game/assets';
 import { BEAST_HOUND_DEF, DRAGON_BOSS_DROP_IDS, DRAGON_GEAR_DROP_IDS, DUNGEONS, getDungeonById, getHeroDef, getRelicById, GRID_COLS, GRID_ROWS, HEROES, RELICS, SHADOW_CLONE_DEF, SPARTAN_BONUS_LEAP_SPELL, sumEquipmentStats, TORIN_BEAST_FORM_SPELLS, TYMABOT_DEF } from './game/data';
 import { setSoundMuted, sfx } from './game/sound';
-import { loadProgression, saveProgression, xpForNextLevel } from './game/storage';
+import { DUO_REQUIRED_LEVEL, getActivePartyHeroIds, goldCostForNextLevel, isDuoActive, loadProgression, saveProgression, xpForNextLevel } from './game/storage';
 import {
   bombAt,
   buildMapObstacleOptions,
@@ -124,26 +124,35 @@ function applyPigVulnerable(statuses: StatusEffect[]): StatusEffect[] {
 }
 
 function buildHeroUnits(progression: ProgressionState, spawns: GridPos[]): Unit[] {
-  const def = getHeroDef(progression.selectedHeroId);
-  const p = progression.heroes[def.id];
-  const eqBonus = sumEquipmentStats(p?.equipment);
-  // Solo hero boost so 1-hero Waven-style runs are balanced and tactical
-  const rawHp = def.baseHp + ((p?.level ?? 1) - 1) * def.hpPerLevel + eqBonus.bonusHp;
-  const maxHp = Math.round(rawHp * 1.35);
-  const maxPa = def.basePa + 1 + eqBonus.bonusPa;
-  const maxPm = def.basePm + eqBonus.bonusPm;
-  const atk = def.baseAtk + ((p?.level ?? 1) - 1) * def.atkPerLevel + eqBonus.bonusAtk;
-  const shield = eqBonus.bonusShield + 25;
-  const spawn = spawns[1] ?? spawns[0] ?? { x: 1, y: 3 };
+  const partyIds = getActivePartyHeroIds(progression);
+  return partyIds.map((heroId, idx) => {
+    const def = getHeroDef(heroId);
+    const p = progression.heroes[def.id];
+    const eqBonus = sumEquipmentStats(p?.equipment);
+    // Solo hero boost kept consistent across both heroes when playing Duo (Level 14+ each)
+    const rawHp = def.baseHp + ((p?.level ?? 1) - 1) * def.hpPerLevel + eqBonus.bonusHp;
+    const maxHp = Math.round(rawHp * 1.35);
+    const maxPa = def.basePa + 1 + eqBonus.bonusPa;
+    const maxPm = def.basePm + eqBonus.bonusPm;
+    const atk = def.baseAtk + ((p?.level ?? 1) - 1) * def.atkPerLevel + eqBonus.bonusAtk;
+    const shield = eqBonus.bonusShield + 25;
+    const spawn =
+      partyIds.length === 1
+        ? spawns[1] ?? spawns[0] ?? { x: 1, y: 3 }
+        : spawns[idx] ?? { x: 1, y: 3 + idx };
 
-  return [
-    {
+    return {
       id: def.id,
       name: def.name,
       title: def.title,
       team: 'player',
       archetype: def.archetype,
-      element: def.archetype === 'rogue' || def.archetype === 'elemental_mage' || def.archetype === 'blood_dancer' ? 'fire' : def.archetype === 'portal_mage' || def.archetype === 'ninja_assassin' || def.archetype === 'reaction_mage' ? 'air' : 'earth',
+      element:
+        def.archetype === 'rogue' || def.archetype === 'elemental_mage' || def.archetype === 'blood_dancer'
+          ? 'fire'
+          : def.archetype === 'portal_mage' || def.archetype === 'ninja_assassin' || def.archetype === 'reaction_mage'
+            ? 'air'
+            : 'earth',
       pos: { ...spawn },
       facing: 'right',
       hp: maxHp,
@@ -162,8 +171,8 @@ function buildHeroUnits(progression: ProgressionState, spawns: GridPos[]): Unit[
       cooldowns: {},
       spellStacks: {},
       alive: true,
-    },
-  ];
+    };
+  });
 }
 
 const NORMAL_GRIFFIN_POOL: Array<{
@@ -192,7 +201,17 @@ function buildEnemyUnits(dungeon: DungeonDefinition, stageIdx: number): Unit[] {
   const stage = dungeon.stages[stageIdx];
   const baseEnemies: Unit[] = stage.enemies.map((e, idx) => {
     const isGriffin = e.variant.startsWith('griffin_');
-    const scaledHp = Math.round(e.hp * 2.8 * (isGriffin ? 1.3 : 1));
+    const level =
+      dungeon.id === 'mazmorra_unicornio_celestial'
+        ? 15
+        : dungeon.id === 'mazmorra_cielo_luz'
+          ? e.isBoss
+            ? 25
+            : 24
+          : dungeon.recommendedLevel + (e.isBoss ? 1 : 0);
+    const enemyLvMult =
+      level >= 16 && level <= 25 ? 3.5 : level >= 6 && level <= 15 ? 2.2 : 1;
+    const scaledHp = Math.round(e.hp * 2.8 * (isGriffin ? 1.3 : 1) * enemyLvMult);
     return {
       id: `enemy_${stageIdx}_${idx}_${e.variant}`,
       name: e.name,
@@ -210,8 +229,8 @@ function buildEnemyUnits(dungeon: DungeonDefinition, stageIdx: number): Unit[] {
       maxPa: 6,
       pm: e.pm,
       maxPm: e.pm,
-      atk: Math.round(e.atk * 0.85 * (isGriffin ? 1.1 : 1)),
-      level: dungeon.recommendedLevel + (e.isBoss ? 1 : 0),
+      atk: Math.round(e.atk * 0.85 * (isGriffin ? 1.1 : 1) * enemyLvMult),
+      level,
       portrait: e.portrait ?? (e.isBoss ? dungeon.bossPortrait : undefined),
       statuses: e.variant === 'griffin_gold_boss' ? [{ type: 'invulnerable', turns: 99, value: 1 }] : [],
       cooldowns: (e.variant === 'griffin_gold_boss' ? { gold_invuln: 3 } : {}) as Record<string, number>,
@@ -228,6 +247,14 @@ function buildEnemyUnits(dungeon: DungeonDefinition, stageIdx: number): Unit[] {
     const chosen = candidates[Math.floor(Math.random() * candidates.length)];
     const extraPos = EXTRA_GRIFFIN_SPAWNS[dungeon.id] ?? { x: 10, y: 4 };
     if (chosen) {
+      const extraLevel = dungeon.recommendedLevel;
+      const extraLvMult =
+        extraLevel >= 16 && extraLevel <= 25
+          ? 3.5
+          : extraLevel >= 6 && extraLevel <= 15
+            ? 2.2
+            : 1;
+      const extraHp = Math.round(chosen.hp * 2.8 * 1.3 * extraLvMult);
       baseEnemies.push({
         id: `enemy_${stageIdx}_2_${chosen.variant}`,
         name: chosen.name,
@@ -238,15 +265,15 @@ function buildEnemyUnits(dungeon: DungeonDefinition, stageIdx: number): Unit[] {
         element: chosen.element,
         pos: { ...extraPos },
         facing: 'left',
-        hp: Math.round(chosen.hp * 2.8 * 1.3),
-        maxHp: Math.round(chosen.hp * 2.8 * 1.3),
+        hp: extraHp,
+        maxHp: extraHp,
         shield: 0,
         pa: 6,
         maxPa: 6,
         pm: chosen.pm,
         maxPm: chosen.pm,
-        atk: Math.round(chosen.atk * 0.85 * 1.1),
-        level: dungeon.recommendedLevel,
+        atk: Math.round(chosen.atk * 0.85 * 1.1 * extraLvMult),
+        level: extraLevel,
         portrait: undefined,
         statuses: [],
         cooldowns: {},
@@ -338,7 +365,7 @@ export default function App() {
   const [worldRespawnAt, setWorldRespawnAt] = useState<Record<string, number>>({});
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [activeWorldEncounter, setActiveWorldEncounter] = useState<WorldEncounter | null>(null);
-  const [shopTier, setShopTier] = useState<'dragon' | 'griffin' | null>(null);
+  const [shopTier, setShopTier] = useState<'dragon' | 'griffin' | 'unicorn' | null>(null);
   const [inventoryOpen, setInventoryOpen] = useState<boolean>(false);
   const [previewHeroId, setPreviewHeroId] = useState<string | null>(null);
   const heroHoldTimerRef = useRef<number | null>(null);
@@ -460,8 +487,8 @@ export default function App() {
               maxCastsPerTarget: undefined,
               cloneCopyAction: true,
               appliesBleedMark: true,
-              shortTag: '50% · +1 gota',
-              description: `Copia ${copiedSpell.name} (última habilidad de ${owner?.name ?? 'Akane'}) al 50% de daño y añade +1 gota de sangrado.`,
+              shortTag: '50% · +2 gotas',
+              description: `Copia ${copiedSpell.name} (última habilidad de ${owner?.name ?? 'Akane'}) al 50% de daño y siempre añade +2 marcas de sangrado.`,
             },
             SHADOW_CLONE_DEF.spells[1],
           ],
@@ -487,36 +514,89 @@ export default function App() {
         spells: [...baseDef.spells, SPARTAN_BONUS_LEAP_SPELL],
       };
     }
-    if (activeUnit.archetype === 'ninja_assassin' && shurikenMark && shurikenMark.ownerId === activeUnit.id && shurikenMark.turnsLeft > 0) {
-      const targetAlive =
-        shurikenMark.kind === 'smoke' ||
-        units.some((u) => u.id === shurikenMark.targetUnitId && u.alive);
-      if (targetAlive) {
+    if (activeUnit.archetype === 'ninja_assassin') {
+      const akaneInSmoke = isTileInSmoke(activeUnit.pos, smokeZone, shurikenMark);
+      const ownSmokeActive = Boolean(
+        smokeZone && smokeZone.ownerId === activeUnit.id && smokeZone.turnsLeft > 0
+      );
+      const enemyInOwnSmoke = Boolean(
+        ownSmokeActive &&
+          smokeZone &&
+          units.some(
+            (u) => u.alive && u.team === 'enemy' && smokeZone.tiles.some((t) => t.x === u.pos.x && t.y === u.pos.y)
+          )
+      );
+      const canKatonSmoke = ownSmokeActive && !enemyInOwnSmoke;
+      const hasLiveMark = Boolean(
+        shurikenMark &&
+          shurikenMark.ownerId === activeUnit.id &&
+          shurikenMark.turnsLeft > 0 &&
+          (shurikenMark.kind === 'smoke' || units.some((u) => u.id === shurikenMark.targetUnitId && u.alive))
+      );
+      if (akaneInSmoke || canKatonSmoke || hasLiveMark) {
         return {
           ...baseDef,
-          spells: baseDef.spells.map((sp) =>
-            sp.id === 'danza_espadas'
-              ? {
-                  ...sp,
-                  name: shurikenMark.kind === 'enemy' ? 'Danza: Emboscar' : 'Danza: Al Humo',
-                  paCost: 0,
-                  minRange: 0,
-                  maxRange: 0,
-                  linear: false,
-                  requiresLos: false,
-                  targetMode: 'self' as const,
-                  shurikenFlipAction: false,
-                  shurikenRecastAction: true,
-                  baseDamage: shurikenMark.kind === 'enemy' ? 56 : undefined,
-                  appliesBleedMark: shurikenMark.kind === 'enemy',
-                  shortTag: shurikenMark.kind === 'enemy' ? `TP detrás · ${shurikenMark.turnsLeft}t` : `TP humo · ${shurikenMark.turnsLeft}t`,
-                  description:
-                    shurikenMark.kind === 'enemy'
-                      ? 'Pulsa para teletransportarte al instante detrás del enemigo marcado e infligir daño + 1 gota de sangre.'
-                      : 'Pulsa para teletransportarte al instante al cuadro de humo donde se clavó el shuriken.',
-                }
-              : sp
-          ),
+          spells: baseDef.spells.map((sp) => {
+            if (sp.id === 'corte_sombrio' && akaneInSmoke) {
+              return {
+                ...sp,
+                name: 'Dardo de Veneno',
+                element: 'earth' as const,
+                paCost: 2,
+                minRange: 3,
+                maxRange: 9,
+                requiresLos: true,
+                targetMode: 'enemy' as const,
+                aoe: 'single' as const,
+                baseDamage: undefined,
+                fixedDamage: 100,
+                appliesBleedMark: false,
+                applyStatus: { type: 'poison' as const, turns: 2, value: 50 },
+                shortTag: 'Alc 3–9 · Ven 50/t',
+                description:
+                  'Desde el humo lanza un dardo venenoso (alcance 3–9, con línea de visión) que inflige 100 de daño y envenena durante 2 turnos (50 de daño al final de cada turno, no acumulable).',
+              };
+            }
+            if (sp.id === 'danza_espadas' && hasLiveMark && shurikenMark) {
+              return {
+                ...sp,
+                name: shurikenMark.kind === 'enemy' ? 'Danza: Emboscar' : 'Danza: Al Kunai',
+                paCost: 0,
+                minRange: 0,
+                maxRange: 0,
+                linear: false,
+                requiresLos: false,
+                targetMode: 'self' as const,
+                shurikenFlipAction: false,
+                shurikenRecastAction: true,
+                baseDamage: shurikenMark.kind === 'enemy' ? 56 : undefined,
+                appliesBleedMark: shurikenMark.kind === 'enemy',
+                shortTag: shurikenMark.kind === 'enemy' ? `Kunai · ${shurikenMark.turnsLeft}t` : `TP kunai · ${shurikenMark.turnsLeft}t`,
+                description:
+                  shurikenMark.kind === 'enemy'
+                    ? 'Pulsa para teletransportarte al instante detrás del enemigo marcado con kunai e infligir daño + marca de sangrado.'
+                    : 'Pulsa para teletransportarte al instante al kunai grande clavado en el humo.',
+              };
+            }
+            if (sp.id === 'bomba_humo' && canKatonSmoke) {
+              return {
+                ...sp,
+                name: 'Katon: Gran Explosión',
+                element: 'fire' as const,
+                paCost: 2,
+                minRange: 0,
+                maxRange: 0,
+                requiresLos: false,
+                targetMode: 'self' as const,
+                smokeBombAction: false,
+                katonSmokeAction: true,
+                shortTag: '150 + Quem. · 5t CD',
+                description:
+                  'Sin enemigos dentro del humo, detona la nube con un Katon de fuego: 150 de daño y Quemadura (2t) a enemigos en el humo o alrededor. Luego deberás esperar 5 turnos para volver a usar Bomba de Humo.',
+              };
+            }
+            return sp;
+          }),
         };
       }
     }
@@ -573,7 +653,7 @@ export default function App() {
       }
     }
     return baseDef;
-  }, [activeUnit, units, shurikenMark]);
+  }, [activeUnit, units, shurikenMark, smokeZone]);
 
   const selectedSpell = useMemo(() => {
     if (!activeHeroDef || !selectedSpellId) return null;
@@ -637,7 +717,13 @@ export default function App() {
                               ? 520
                               : kind === 'reaction_acid' || kind === 'reaction_glacial' || kind === 'reaction_magma' || kind === 'reaction_storm' || kind === 'reaction_inferno' || kind === 'reaction_sandstorm'
                                 ? 880
-                                : kind === 'spartan_wall_slam'
+                                : kind === 'bleed_dagger_burst'
+                                  ? 1050
+                                  : kind === 'poison_dart'
+                                    ? 780
+                                    : kind === 'katon_explosion'
+                                      ? 1350
+                                      : kind === 'spartan_wall_slam'
                           ? 760
                           : kind === 'breath' || kind === 'rogue_giant_kick' || kind === 'elem_cyclone' || kind === 'griffin_fire_wings'
                             ? 720
@@ -686,7 +772,7 @@ export default function App() {
   const checkBattleOutcome = useCallback(
     (currentUnits: Unit[], currentDungeon: DungeonDefinition, currentStageIdx: number): 'ongoing' | 'stage_clear' | 'victory' | 'defeat' => {
       const playersAlive = currentUnits.some((u) => u.team === 'player' && !u.isSummon && u.alive);
-      const enemiesAlive = currentUnits.some((u) => u.team === 'enemy' && u.alive);
+      const enemiesAlive = currentUnits.some((u) => u.team === 'enemy' && !u.isThestralIllusion && u.alive);
       if (!playersAlive) return 'defeat';
       if (!enemiesAlive) {
         if ((!activeWorldEncounterRef.current || activeWorldEncounterRef.current.isDungeon) && currentStageIdx < currentDungeon.stages.length - 1) return 'stage_clear';
@@ -777,16 +863,20 @@ export default function App() {
       }
 
       const nextHeroes: ProgressionState['heroes'] = { ...prev.heroes };
-      const activeHero = getHeroDef(prev.selectedHeroId);
-      const cur = nextHeroes[activeHero.id];
-      let level = cur.level;
-      let xp = cur.xp + xpEarned;
-      while (xp >= xpForNextLevel(level)) {
-        xp -= xpForNextLevel(level);
-        level += 1;
-        levelUps.push(`${activeHero.name} (Niv. ${level})`);
+      const partyIds = getActivePartyHeroIds(prev);
+      for (const hId of partyIds) {
+        const activeHero = getHeroDef(hId);
+        const cur = nextHeroes[activeHero.id];
+        if (!cur) continue;
+        let level = cur.level;
+        let xp = cur.xp + xpEarned;
+        while (xp >= xpForNextLevel(level)) {
+          xp -= xpForNextLevel(level);
+          level += 1;
+          levelUps.push(`${activeHero.name} (Niv. ${level})`);
+        }
+        nextHeroes[activeHero.id] = { ...cur, level, xp };
       }
-      nextHeroes[activeHero.id] = { ...cur, level, xp };
 
       const nextProgression: ProgressionState = {
         ...prev,
@@ -913,7 +1003,7 @@ export default function App() {
         ? carryHeroes
             .filter((h) => !h.isSummon)
             .map((h, idx) => {
-            const reviveHp = h.alive ? Math.min(h.maxHp, h.hp + Math.round(h.maxHp * 0.42)) : Math.round(h.maxHp * 0.4);
+            const reviveHp = h.alive ? Math.min(h.maxHp, h.hp + Math.round(h.maxHp * 0.5)) : Math.round(h.maxHp * 0.5);
             return {
               ...h,
               pos: st.playerSpawns[idx] ? { ...st.playerSpawns[idx] } : { x: 1, y: 2 + idx },
@@ -1018,8 +1108,142 @@ export default function App() {
       const dragon = localUnits[dragonIdx];
       const aiObstacles = [...activeObstaclesRef.current, ...spartanWallsRef.current.map((w) => w.pos)];
 
+      // Dissolve orphaned Thestral illusions if the real Nocturnis is already defeated
+      if (dragon.isThestralIllusion && dragon.thestralOwnerId) {
+        const ownerAlive = localUnits.some((u) => u.id === dragon.thestralOwnerId && u.alive);
+        if (!ownerAlive) {
+          localUnits = localUnits.map((u) => (u.id === dragonId ? { ...u, alive: false, hp: 0 } : u));
+          setUnits(localUnits);
+          spawnVfx('portal_burst', 'air', dragon.pos, dragon.pos);
+          advanceTurnRef.current();
+          return;
+        }
+      }
+
+      // Custom Thestral Boss mechanics: Split into 4 horses (1 real + 3 illusions at 1 HP) at <= 50% HP,
+      // and activate Invisibility (2 turns, 5-turn cooldown)
+      if (dragon.dragonVariant === 'thestral_boss' && !dragon.isThestralIllusion) {
+        // 1. Split at half HP (once per battle)
+        if (!dragon.thestralSplitDone && dragon.hp <= Math.floor(dragon.maxHp * 0.5)) {
+          const nearFree: GridPos[] = [];
+          for (let y = 0; y < GRID_ROWS; y++) {
+            for (let x = 0; x < GRID_COLS; x++) {
+              const p = { x, y };
+              if (p.x === dragon.pos.x && p.y === dragon.pos.y) continue;
+              if (isObstacle(p, aiObstacles)) continue;
+              if (localUnits.some((u) => u.alive && u.pos.x === x && u.pos.y === y)) continue;
+              if (bombAt(p, bombsRef.current)) continue;
+              nearFree.push(p);
+            }
+          }
+          nearFree.sort((a, b) => manhattan(a, dragon.pos) - manhattan(b, dragon.pos));
+          const chosenSpots = nearFree.slice(0, Math.min(3, nearFree.length));
+          // Shuffle real Thestral's position with the spawned illusion positions so all 4 mix up!
+          const allSpots: GridPos[] = [{ ...dragon.pos }, ...chosenSpots];
+          for (let i = allSpots.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = allSpots[i];
+            allSpots[i] = allSpots[j];
+            allSpots[j] = tmp;
+          }
+
+          const realPos = allSpots[0];
+          const illusionSpots = allSpots.slice(1);
+          const originPos = { ...dragon.pos };
+
+          const newIllusions: Unit[] = illusionSpots.map((sp) => ({
+            id: `thestral_ill_${nextId('ill')}`,
+            name: dragon.name,
+            title: 'Ilusión Sombría',
+            team: 'enemy',
+            dragonVariant: 'thestral_boss',
+            isBoss: false,
+            isThestralIllusion: true,
+            thestralOwnerId: dragonId,
+            element: 'air',
+            pos: { ...sp },
+            facing: dragon.facing,
+            hp: 1,
+            maxHp: 1,
+            shield: 0,
+            pa: dragon.maxPa,
+            maxPa: dragon.maxPa,
+            pm: dragon.maxPm,
+            maxPm: dragon.maxPm,
+            atk: Math.max(20, Math.round(dragon.atk * 0.5)),
+            level: dragon.level,
+            portrait: dragon.portrait,
+            statuses: [],
+            cooldowns: {},
+            alive: true,
+          }));
+
+          localUnits = [
+            ...localUnits.map((u) =>
+              u.id === dragonId ? { ...u, pos: { ...realPos }, thestralSplitDone: true } : u
+            ),
+            ...newIllusions,
+          ];
+          setUnits(localUnits);
+          if (newIllusions.length > 0) {
+            const illIds = newIllusions.map((ill) => ill.id);
+            const curOrder = turnOrderRef.current;
+            const ownerIdx = curOrder.indexOf(dragonId);
+            const nextOrder =
+              ownerIdx >= 0
+                ? [...curOrder.slice(0, ownerIdx + 1), ...illIds, ...curOrder.slice(ownerIdx + 1)]
+                : [...curOrder, ...illIds];
+            turnOrderRef.current = nextOrder;
+            setTurnOrder(nextOrder);
+          }
+          sfx.portalOpen();
+          sfx.dragonRoar();
+          triggerHeavyShake();
+          for (const sp of allSpots) {
+            spawnVfx('portal_burst', 'air', originPos, sp);
+          }
+          spawnPopup(originPos, '¡DIVISIÓN ×4!', 'crit');
+          addLog(
+            `¡${dragon.name} llega a la mitad de su vida y se divide en 4 caballos! 3 son ilusiones de 1 PV (+33% daño del real por cada golpe).`,
+            'enemy',
+            'air'
+          );
+          await sleep(420);
+          if (battleTokenRef.current !== token) return;
+        }
+
+        // 2. Invisibility for 2 turns (5-turn cooldown)
+        const curThestral = localUnits.find((u) => u.id === dragonId && u.alive);
+        if (
+          curThestral &&
+          (curThestral.invisibleTurns ?? 0) <= 0 &&
+          (curThestral.cooldowns.thestral_invis ?? 0) <= 0
+        ) {
+          localUnits = localUnits.map((u) =>
+            u.id === dragonId
+              ? {
+                  ...u,
+                  invisibleTurns: 2,
+                  invisibleLastPos: { ...curThestral.pos },
+                  cooldowns: { ...u.cooldowns, thestral_invis: 5 },
+                }
+              : u
+          );
+          setUnits(localUnits);
+          sfx.portalOpen();
+          spawnVfx('portal_burst', 'air', curThestral.pos, curThestral.pos);
+          spawnPopup(curThestral.pos, '¡INVISIBLE (2T)!', 'status');
+          addLog(
+            `¡${curThestral.name} se desvanece en las sombras durante 2 turnos (CD 5 turnos)!`,
+            'enemy',
+            'air'
+          );
+          await sleep(320);
+          if (battleTokenRef.current !== token) return;
+        }
+      }
+
       // Custom Carrot-planting & Teleport + Pull + Heal + 33% 1-turn Beast transformation AI for Conejo Unicornio (unicorn_bunny)
-      let bunnyStayedOnCarrot = false;
       if (dragon.dragonVariant === 'unicorn_bunny') {
         const prevCarrots = carrotsRef.current;
         const freshFreeTiles: GridPos[] = [];
@@ -1131,7 +1355,6 @@ export default function App() {
               : u
           );
           setUnits(localUnits);
-          bunnyStayedOnCarrot = true;
           spawnVfx('heal', 'earth', chosenCarrot, chosenCarrot);
           spawnPopup(chosenCarrot, `ARRANCA +${healAmt} PV`, 'heal');
           addLog(`${curBunny.name} se teletransporta, arranca una zanahoria de la tierra y recupera +${healAmt} PV.`, 'enemy', 'earth');
@@ -1148,10 +1371,950 @@ export default function App() {
           await sleep(320);
           if (battleTokenRef.current !== token) return;
         }
+
+        // 1. Ranged attack (ALWAYS: both normal Conejo Unicornio and transformed Conejo Bestia)
+        const curBunnyAfterTp = localUnits.find((u) => u.id === dragonId && u.alive);
+        const isBeast = Boolean(curBunnyAfterTp?.bunnyBeastMode);
+        if (curBunnyAfterTp) {
+          const curSmokeR = smokeZoneRef.current;
+          const rangedCandidates = localUnits
+            .filter(
+              (u) =>
+                u.alive &&
+                u.team === 'player' &&
+                !u.isShadowClone &&
+                !isTileInSmoke(u.pos, curSmokeR, shurikenMarkRef.current) &&
+                manhattan(curBunnyAfterTp.pos, u.pos) <= 8
+            )
+            .sort((a, b) => manhattan(curBunnyAfterTp.pos, a.pos) - manhattan(curBunnyAfterTp.pos, b.pos));
+
+          const rangedTarget = rangedCandidates[0];
+          if (rangedTarget) {
+            const dist = manhattan(curBunnyAfterTp.pos, rangedTarget.pos);
+            const facingR: 'left' | 'right' =
+              rangedTarget.pos.x >= curBunnyAfterTp.pos.x ? 'right' : 'left';
+            localUnits = localUnits.map((u) => (u.id === dragonId ? { ...u, facing: facingR } : u));
+            setUnits(localUnits);
+            triggerAttackAnim(dragonId);
+            sfx.earth();
+            spawnVfx('breath', 'earth', curBunnyAfterTp.pos, rangedTarget.pos);
+            spawnVfx('elem_rock_pillar', 'earth', curBunnyAfterTp.pos, rangedTarget.pos);
+            await sleep(240);
+            if (battleTokenRef.current !== token) return;
+
+            const rangedDmg = computeDamage({
+              baseDamage: isBeast ? 24 : 22,
+              attacker: curBunnyAfterTp,
+              defender: rangedTarget,
+              element: 'earth',
+              distance: dist,
+            });
+            const rShieldAbsorb = Math.min(rangedTarget.shield, rangedDmg.amount);
+            const rNextHp = Math.max(0, rangedTarget.hp - (rangedDmg.amount - rShieldAbsorb));
+            const rNextShield = rangedTarget.shield - rShieldAbsorb;
+
+            localUnits = localUnits.map((u) =>
+              u.id === rangedTarget.id
+                ? { ...u, hp: rNextHp, shield: rNextShield, alive: rNextHp > 0 }
+                : u
+            );
+            setUnits(localUnits);
+            flashUnit(rangedTarget.id);
+            if (rangedDmg.isCrit || isBeast) triggerShake();
+
+            spawnPopup(rangedTarget.pos, isBeast ? '¡DISPARO BESTIA!' : '¡ZANAHORIAZO!', 'status');
+            spawnPopup(
+              rangedTarget.pos,
+              `-${rangedDmg.amount}${rangedDmg.isCrit ? '!' : ''}`,
+              rangedDmg.isCrit || isBeast ? 'crit' : 'damage'
+            );
+            addLog(
+              `${curBunnyAfterTp.name} lanza un ataque a distancia contra ${rangedTarget.name} (-${rangedDmg.amount}${rShieldAbsorb > 0 ? `, ${rShieldAbsorb} escudo` : ''}).`,
+              'enemy',
+              'earth'
+            );
+
+            await sleep(340);
+            if (battleTokenRef.current !== token) return;
+
+            const rangedOutcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+            if (rangedOutcome === 'defeat') {
+              sfx.defeat();
+              setPhase('defeat');
+              return;
+            }
+          }
+        }
+
+        // 2. When transformed (Conejo Bestia): move with +2 PM boost and perform 1 stronger melee attack
+        if (isBeast) {
+          const curBunnyMove = localUnits.find((u) => u.id === dragonId && u.alive);
+          const curSmokeM = smokeZoneRef.current;
+          const meleeHeroes = localUnits.filter(
+            (u) =>
+              u.alive &&
+              u.team === 'player' &&
+              !u.isShadowClone &&
+              !isTileInSmoke(u.pos, curSmokeM, shurikenMarkRef.current)
+          );
+
+          if (curBunnyMove && meleeHeroes.length > 0) {
+            const reachable = computeReachableTiles(
+              curBunnyMove,
+              localUnits,
+              aiObstacles,
+              portalsRef.current,
+              bombsRef.current
+            );
+
+            // Evaluate current position + all reachable tiles: prioritize reaching melee (dist === 1) with lowest path cost, else get as close as possible
+            let bestPath: GridPos[] = [curBunnyMove.pos];
+            let bestCanMelee = meleeHeroes.some((h) => manhattan(curBunnyMove.pos, h.pos) === 1);
+            let bestMinDist = Math.min(...meleeHeroes.map((h) => manhattan(curBunnyMove.pos, h.pos)));
+            let bestCost = 0;
+
+            for (const [key, entry] of reachable.entries()) {
+              const [sx, sy] = key.split(',').map(Number);
+              const tile = { x: sx, y: sy };
+              const minD = Math.min(...meleeHeroes.map((h) => manhattan(tile, h.pos)));
+              const canMelee = minD === 1;
+              const isBetter =
+                (canMelee && !bestCanMelee) ||
+                (canMelee && bestCanMelee && entry.cost < bestCost) ||
+                (!canMelee &&
+                  !bestCanMelee &&
+                  (minD < bestMinDist || (minD === bestMinDist && entry.cost < bestCost)));
+              if (isBetter) {
+                bestCanMelee = canMelee;
+                bestMinDist = minD;
+                bestCost = entry.cost;
+                bestPath = entry.path;
+              }
+            }
+
+            if (bestPath.length > 1) {
+              const activeOwnerAtkB = localUnits.find((u) => u.archetype === 'rogue' && u.alive)?.atk ?? 10;
+              const glyphsB = computeBombGlyphs(bombsRef.current, activeObstaclesRef.current, activeOwnerAtkB);
+              for (let i = 1; i < bestPath.length; i++) {
+                if (battleTokenRef.current !== token) return;
+                const nextStep = bestPath[i];
+                const prevX = localUnits.find((u) => u.id === dragonId)?.pos.x ?? nextStep.x;
+                localUnits = localUnits.map((u) =>
+                  u.id === dragonId
+                    ? {
+                        ...u,
+                        pos: { ...nextStep },
+                        pmSpentThisTurn: (u.pmSpentThisTurn ?? 0) + 1,
+                        facing: nextStep.x > prevX ? 'right' : nextStep.x < prevX ? 'left' : u.facing,
+                      }
+                    : u
+                );
+                setUnits(localUnits);
+                triggerHopAnim(dragonId);
+                sfx.step();
+                await sleep(175);
+
+                const gTile = glyphsB.tiles.get(posKey(nextStep));
+                if (gTile) {
+                  const curDragon = localUnits.find((u) => u.id === dragonId && u.alive);
+                  if (curDragon) {
+                    const shieldAbs = Math.min(curDragon.shield, gTile.damage);
+                    const nextHp = Math.max(0, curDragon.hp - (gTile.damage - shieldAbs));
+                    localUnits = localUnits.map((u) =>
+                      u.id === dragonId
+                        ? {
+                            ...u,
+                            hp: nextHp,
+                            shield: curDragon.shield - shieldAbs,
+                            alive: nextHp > 0,
+                            statuses: applyGlyphWeaken(u.statuses),
+                          }
+                        : u
+                    );
+                    setUnits(localUnits);
+                    flashUnit(dragonId);
+                    triggerShake();
+                    if (gTile.element === 'fire') sfx.fire();
+                    else sfx.air();
+                    spawnVfx(gTile.element === 'fire' ? 'explosion' : 'storm', gTile.element, nextStep, nextStep);
+                    spawnPopup(nextStep, `GLIFO -${gTile.damage} · -15%`, 'crit');
+                    addLog(
+                      `${curDragon.name} cruza un Glifo (${gTile.isDiagonal ? 'diagonal' : 'recto'}) (-${gTile.damage} y -15% daño).`,
+                      'player',
+                      gTile.element
+                    );
+                    await sleep(220);
+                    if (nextHp <= 0) {
+                      const gOutcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+                      if (gOutcome === 'stage_clear') {
+                        sfx.victory();
+                        setPhase('stage_clear');
+                        return;
+                      }
+                      if (gOutcome === 'victory') {
+                        applyVictoryRewards(dungeon);
+                        setPhase('victory');
+                        return;
+                      }
+                      advanceTurnRef.current();
+                      return;
+                    }
+                  }
+                }
+              }
+            }
+
+            // Stronger close-range melee attack if adjacent to a visible hero
+            const freshMeleeBunny = localUnits.find((u) => u.id === dragonId && u.alive);
+            if (freshMeleeBunny) {
+              const adjTarget = localUnits
+                .filter(
+                  (u) =>
+                    u.alive &&
+                    u.team === 'player' &&
+                    !u.isShadowClone &&
+                    !isTileInSmoke(u.pos, smokeZoneRef.current, shurikenMarkRef.current) &&
+                    manhattan(freshMeleeBunny.pos, u.pos) === 1
+                )
+                .sort((a, b) => a.hp - b.hp)[0];
+
+              if (adjTarget) {
+                const facingM: 'left' | 'right' =
+                  adjTarget.pos.x >= freshMeleeBunny.pos.x ? 'right' : 'left';
+                localUnits = localUnits.map((u) => (u.id === dragonId ? { ...u, facing: facingM } : u));
+                setUnits(localUnits);
+                triggerAttackAnim(dragonId);
+                sfx.dragonRoar();
+                triggerHeavyShake();
+                spawnVfx('beast_big_bite', 'earth', freshMeleeBunny.pos, adjTarget.pos);
+                await sleep(230);
+                if (battleTokenRef.current !== token) return;
+
+                const meleeDmg = computeDamage({
+                  baseDamage: 38,
+                  attacker: freshMeleeBunny,
+                  defender: adjTarget,
+                  element: 'earth',
+                  distance: 1,
+                });
+                const mShieldAbsorb = Math.min(adjTarget.shield, meleeDmg.amount);
+                const mNextHp = Math.max(0, adjTarget.hp - (meleeDmg.amount - mShieldAbsorb));
+                const mNextShield = adjTarget.shield - mShieldAbsorb;
+
+                localUnits = localUnits.map((u) =>
+                  u.id === adjTarget.id
+                    ? { ...u, hp: mNextHp, shield: mNextShield, alive: mNextHp > 0 }
+                    : u
+                );
+                setUnits(localUnits);
+                flashUnit(adjTarget.id);
+                spawnPopup(adjTarget.pos, '¡ZARPAZO BESTIA!', 'status');
+                spawnPopup(adjTarget.pos, `-${meleeDmg.amount}${meleeDmg.isCrit ? '!' : ''}`, 'crit');
+                addLog(
+                  `¡${freshMeleeBunny.name} embiste de cerca a ${adjTarget.name} con un golpe brutal (-${meleeDmg.amount}${mShieldAbsorb > 0 ? `, ${mShieldAbsorb} escudo` : ''})!`,
+                  'enemy',
+                  'earth'
+                );
+
+                await sleep(380);
+                if (battleTokenRef.current !== token) return;
+
+                const meleeOutcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+                if (meleeOutcome === 'defeat') {
+                  sfx.defeat();
+                  setPhase('defeat');
+                  return;
+                }
+              }
+            }
+          }
+        }
+
+        if (battleTokenRef.current !== token) return;
+        advanceTurnRef.current();
+        return;
       }
 
-      // Custom line-rolling ball attack for Sapo Lechuga (cabbage_frog)
-      if (dragon.dragonVariant === 'cabbage_frog') {
+      // Custom Charging Line-Rush AI for Alce Místico (mystic_elk)
+      // Starts charging a straight-line rush; each turn it doesn't trigger it, stacks +15% damage up to +105% max!
+      if (dragon.dragonVariant === 'mystic_elk') {
+        const curSmokeElk = smokeZoneRef.current;
+        const visibleHeroes = localUnits.filter(
+          (u) =>
+            u.alive &&
+            u.team === 'player' &&
+            !u.isShadowClone &&
+            !isTileInSmoke(u.pos, curSmokeElk, shurikenMarkRef.current)
+        );
+        const prevCharge = dragon.elkChargeBonus ?? 0;
+
+        const findLineChargeTarget = (origin: GridPos): {
+          hero: Unit;
+          path: GridPos[];
+          stopPos: GridPos;
+          dist: number;
+        } | null => {
+          const dirs: GridPos[] = [
+            { x: 1, y: 0 },
+            { x: -1, y: 0 },
+            { x: 0, y: 1 },
+            { x: 0, y: -1 },
+          ];
+          let best: { hero: Unit; path: GridPos[]; stopPos: GridPos; dist: number } | null = null;
+          for (const dir of dirs) {
+            const linePath: GridPos[] = [];
+            let cx = origin.x + dir.x;
+            let cy = origin.y + dir.y;
+            let step = 1;
+            while (inBounds({ x: cx, y: cy })) {
+              if (isObstacle({ x: cx, y: cy }, aiObstacles)) break;
+              const occ = localUnits.find(
+                (u) => u.alive && u.id !== dragonId && u.pos.x === cx && u.pos.y === cy
+              );
+              if (occ) {
+                if (
+                  occ.team === 'player' &&
+                  !occ.isShadowClone &&
+                  !isTileInSmoke(occ.pos, curSmokeElk, shurikenMarkRef.current)
+                ) {
+                  const stopPos = linePath.length > 0 ? linePath[linePath.length - 1] : { ...origin };
+                  if (!best || step < best.dist) {
+                    best = { hero: occ, path: linePath, stopPos, dist: step };
+                  }
+                }
+                break;
+              }
+              linePath.push({ x: cx, y: cy });
+              cx += dir.x;
+              cy += dir.y;
+              step++;
+            }
+          }
+          return best;
+        };
+
+        const lineHit = prevCharge > 0 ? findLineChargeTarget(dragon.pos) : null;
+
+        if (lineHit) {
+          // ACTIVATE THE CHARGED LINE RUSH!
+          const startPos = { ...dragon.pos };
+          const facingCharge: 'left' | 'right' =
+            lineHit.hero.pos.x > startPos.x ? 'right' : lineHit.hero.pos.x < startPos.x ? 'left' : dragon.facing;
+          localUnits = localUnits.map((u) => (u.id === dragonId ? { ...u, facing: facingCharge } : u));
+          setUnits(localUnits);
+          sfx.dragonRoar();
+          spawnPopup(startPos, `¡EMBESTIDA +${prevCharge}%!`, 'crit');
+          addLog(
+            `¡${dragon.name} desata su embestida en línea cargada (+${prevCharge}% de daño) contra ${lineHit.hero.name}!`,
+            'enemy',
+            'earth'
+          );
+
+          const activeOwnerAtkE = localUnits.find((u) => u.archetype === 'rogue' && u.alive)?.atk ?? 10;
+          const glyphsE = computeBombGlyphs(bombsRef.current, activeObstaclesRef.current, activeOwnerAtkE);
+
+          for (const stepTile of lineHit.path) {
+            if (battleTokenRef.current !== token) return;
+            localUnits = localUnits.map((u) =>
+              u.id === dragonId
+                ? {
+                    ...u,
+                    pos: { ...stepTile },
+                    pmSpentThisTurn: (u.pmSpentThisTurn ?? 0) + 1,
+                  }
+                : u
+            );
+            setUnits(localUnits);
+            triggerHopAnim(dragonId);
+            sfx.step();
+            await sleep(95);
+
+            const gTile = glyphsE.tiles.get(posKey(stepTile));
+            if (gTile) {
+              const curElk = localUnits.find((u) => u.id === dragonId && u.alive);
+              if (curElk) {
+                const shieldAbs = Math.min(curElk.shield, gTile.damage);
+                const nextHp = Math.max(0, curElk.hp - (gTile.damage - shieldAbs));
+                localUnits = localUnits.map((u) =>
+                  u.id === dragonId
+                    ? {
+                        ...u,
+                        hp: nextHp,
+                        shield: curElk.shield - shieldAbs,
+                        alive: nextHp > 0,
+                        statuses: applyGlyphWeaken(u.statuses),
+                        elkChargeBonus: nextHp <= 0 ? 0 : u.elkChargeBonus,
+                      }
+                    : u
+                );
+                setUnits(localUnits);
+                flashUnit(dragonId);
+                triggerShake();
+                if (gTile.element === 'fire') sfx.fire();
+                else sfx.air();
+                spawnVfx(gTile.element === 'fire' ? 'explosion' : 'storm', gTile.element, stepTile, stepTile);
+                spawnPopup(stepTile, `GLIFO -${gTile.damage} · -15%`, 'crit');
+                if (nextHp <= 0) {
+                  const gOut = checkBattleOutcome(localUnits, dungeon, stageIdx);
+                  if (gOut === 'stage_clear') {
+                    sfx.victory();
+                    setPhase('stage_clear');
+                    return;
+                  }
+                  if (gOut === 'victory') {
+                    applyVictoryRewards(dungeon);
+                    setPhase('victory');
+                    return;
+                  }
+                  advanceTurnRef.current();
+                  return;
+                }
+              }
+            }
+          }
+
+          // Impact! Deal boosted damage and reset elk charge to 0
+          const freshElk = localUnits.find((u) => u.id === dragonId && u.alive);
+          const freshTarget = localUnits.find((u) => u.id === lineHit.hero.id && u.alive);
+          if (freshElk && freshTarget) {
+            triggerAttackAnim(dragonId);
+            triggerHeavyShake();
+            sfx.earth();
+            spawnVfx('spartan_fire_charge', 'earth', startPos, freshTarget.pos);
+            spawnVfx('elem_rock_pillar', 'earth', freshElk.pos, freshTarget.pos);
+            await sleep(220);
+            if (battleTokenRef.current !== token) return;
+
+            const chargeMult = 1 + prevCharge / 100;
+            const rushDmg = computeDamage({
+              baseDamage: Math.round(30 * chargeMult),
+              attacker: freshElk,
+              defender: freshTarget,
+              element: 'earth',
+              distance: 1,
+            });
+            const shieldAbsorb = Math.min(freshTarget.shield, rushDmg.amount);
+            const nextHp = Math.max(0, freshTarget.hp - (rushDmg.amount - shieldAbsorb));
+            const nextShield = freshTarget.shield - shieldAbsorb;
+
+            localUnits = localUnits.map((u) => {
+              if (u.id === freshTarget.id) {
+                return { ...u, hp: nextHp, shield: nextShield, alive: nextHp > 0 };
+              }
+              if (u.id === dragonId) {
+                return { ...u, elkChargeBonus: 0 };
+              }
+              return u;
+            });
+            setUnits(localUnits);
+            flashUnit(freshTarget.id);
+            spawnPopup(freshTarget.pos, `EMBESTIDA +${prevCharge}%`, 'status');
+            spawnPopup(freshTarget.pos, `-${rushDmg.amount}${rushDmg.isCrit ? '!' : ''}`, 'crit');
+            addLog(
+              `¡${freshElk.name} arrolla a ${freshTarget.name} (-${rushDmg.amount}${shieldAbsorb > 0 ? `, ${shieldAbsorb} escudo` : ''}) y reinicia su carga!`,
+              'enemy',
+              'earth'
+            );
+
+            await sleep(380);
+            if (battleTokenRef.current !== token) return;
+
+            const out = checkBattleOutcome(localUnits, dungeon, stageIdx);
+            if (out === 'defeat') {
+              sfx.defeat();
+              setPhase('defeat');
+              return;
+            }
+          } else {
+            localUnits = localUnits.map((u) => (u.id === dragonId ? { ...u, elkChargeBonus: 0 } : u));
+            setUnits(localUnits);
+          }
+        } else {
+          // Charge NOT triggered: accumulate +15% up to 105% max!
+          const nextCharge = Math.min(105, prevCharge + 15);
+          localUnits = localUnits.map((u) =>
+            u.id === dragonId ? { ...u, elkChargeBonus: nextCharge } : u
+          );
+          setUnits(localUnits);
+          sfx.earth();
+          spawnVfx('heal', 'earth', dragon.pos, dragon.pos);
+          spawnPopup(
+            dragon.pos,
+            prevCharge === 0
+              ? 'CARGA EMBESTIDA +15%'
+              : nextCharge >= 105
+                ? '¡CARGA MÁX +105%!'
+                : `CARGA +15% (+${nextCharge}%)`,
+            nextCharge >= 75 ? 'crit' : 'status'
+          );
+          addLog(
+            prevCharge === 0
+              ? `${dragon.name} empieza a cargar una embestida en línea (+15% de daño).`
+              : nextCharge === prevCharge
+                ? `${dragon.name} mantiene su embestida al máximo (+105% de daño).`
+                : `${dragon.name} no activa la embestida y acumula más fuerza (+15% → +${nextCharge}% de daño).`,
+            'enemy',
+            'earth'
+          );
+          await sleep(320);
+          if (battleTokenRef.current !== token) return;
+
+          // Reposition to try lining up on the same row/column as a visible hero
+          const curElkMove = localUnits.find((u) => u.id === dragonId && u.alive);
+          if (curElkMove && visibleHeroes.length > 0) {
+            const reachable = computeReachableTiles(
+              curElkMove,
+              localUnits,
+              aiObstacles,
+              portalsRef.current,
+              bombsRef.current
+            );
+
+            const hasClearLineFrom = (p: GridPos): boolean => {
+              const dirs: GridPos[] = [
+                { x: 1, y: 0 },
+                { x: -1, y: 0 },
+                { x: 0, y: 1 },
+                { x: 0, y: -1 },
+              ];
+              for (const d of dirs) {
+                let cx = p.x + d.x;
+                let cy = p.y + d.y;
+                while (inBounds({ x: cx, y: cy })) {
+                  if (isObstacle({ x: cx, y: cy }, aiObstacles)) break;
+                  const occ = localUnits.find(
+                    (u) => u.alive && u.id !== dragonId && u.pos.x === cx && u.pos.y === cy
+                  );
+                  if (occ) {
+                    if (
+                      occ.team === 'player' &&
+                      !occ.isShadowClone &&
+                      !isTileInSmoke(occ.pos, curSmokeElk, shurikenMarkRef.current)
+                    ) {
+                      return true;
+                    }
+                    break;
+                  }
+                  cx += d.x;
+                  cy += d.y;
+                }
+              }
+              return false;
+            };
+
+            let bestPath: GridPos[] = [curElkMove.pos];
+            let bestAligned = hasClearLineFrom(curElkMove.pos);
+            let bestDist = Math.min(...visibleHeroes.map((h) => manhattan(curElkMove.pos, h.pos)));
+            let bestCost = 0;
+
+            for (const [key, entry] of reachable.entries()) {
+              const [sx, sy] = key.split(',').map(Number);
+              const tile = { x: sx, y: sy };
+              const aligned = hasClearLineFrom(tile);
+              const d = Math.min(...visibleHeroes.map((h) => manhattan(tile, h.pos)));
+              const isBetter =
+                (aligned && !bestAligned) ||
+                (aligned === bestAligned && (d < bestDist || (d === bestDist && entry.cost < bestCost)));
+              if (isBetter) {
+                bestAligned = aligned;
+                bestDist = d;
+                bestCost = entry.cost;
+                bestPath = entry.path;
+              }
+            }
+
+            if (bestPath.length > 1) {
+              const activeOwnerAtkE = localUnits.find((u) => u.archetype === 'rogue' && u.alive)?.atk ?? 10;
+              const glyphsE = computeBombGlyphs(bombsRef.current, activeObstaclesRef.current, activeOwnerAtkE);
+              for (let i = 1; i < bestPath.length; i++) {
+                if (battleTokenRef.current !== token) return;
+                const nextStep = bestPath[i];
+                const prevX = localUnits.find((u) => u.id === dragonId)?.pos.x ?? nextStep.x;
+                localUnits = localUnits.map((u) =>
+                  u.id === dragonId
+                    ? {
+                        ...u,
+                        pos: { ...nextStep },
+                        pmSpentThisTurn: (u.pmSpentThisTurn ?? 0) + 1,
+                        facing: nextStep.x > prevX ? 'right' : nextStep.x < prevX ? 'left' : u.facing,
+                      }
+                    : u
+                );
+                setUnits(localUnits);
+                triggerHopAnim(dragonId);
+                sfx.step();
+                await sleep(165);
+
+                const gTile = glyphsE.tiles.get(posKey(nextStep));
+                if (gTile) {
+                  const curDragon = localUnits.find((u) => u.id === dragonId && u.alive);
+                  if (curDragon) {
+                    const shieldAbs = Math.min(curDragon.shield, gTile.damage);
+                    const nextHp = Math.max(0, curDragon.hp - (gTile.damage - shieldAbs));
+                    localUnits = localUnits.map((u) =>
+                      u.id === dragonId
+                        ? {
+                            ...u,
+                            hp: nextHp,
+                            shield: curDragon.shield - shieldAbs,
+                            alive: nextHp > 0,
+                            statuses: applyGlyphWeaken(u.statuses),
+                          }
+                        : u
+                    );
+                    setUnits(localUnits);
+                    flashUnit(dragonId);
+                    triggerShake();
+                    if (gTile.element === 'fire') sfx.fire();
+                    else sfx.air();
+                    spawnVfx(gTile.element === 'fire' ? 'explosion' : 'storm', gTile.element, nextStep, nextStep);
+                    spawnPopup(nextStep, `GLIFO -${gTile.damage} · -15%`, 'crit');
+                    await sleep(220);
+                    if (nextHp <= 0) {
+                      const gOut = checkBattleOutcome(localUnits, dungeon, stageIdx);
+                      if (gOut === 'stage_clear') {
+                        sfx.victory();
+                        setPhase('stage_clear');
+                        return;
+                      }
+                      if (gOut === 'victory') {
+                        applyVictoryRewards(dungeon);
+                        setPhase('victory');
+                        return;
+                      }
+                      advanceTurnRef.current();
+                      return;
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        if (battleTokenRef.current !== token) return;
+        advanceTurnRef.current();
+        return;
+      }
+
+      // Custom Magical Horn Pull + Close-Range Claws & Fangs AI for Tigre Blanco de Ojos Azules (white_tiger)
+      if (dragon.dragonVariant === 'white_tiger') {
+        const curSmokeTiger = smokeZoneRef.current;
+        const getVisibleHeroes = () =>
+          localUnits.filter(
+            (u) =>
+              u.alive &&
+              u.team === 'player' &&
+              !u.isShadowClone &&
+              !isTileInSmoke(u.pos, curSmokeTiger, shurikenMarkRef.current)
+          );
+
+        // 1. Magical Horns Pull: pull a visible hero (distance 2..7) toward the tiger!
+        const pullCandidates = getVisibleHeroes()
+          .filter((h) => {
+            const d = manhattan(dragon.pos, h.pos);
+            return d >= 2 && d <= 7;
+          })
+          .sort((a, b) => manhattan(dragon.pos, a.pos) - manhattan(dragon.pos, b.pos));
+
+        if (pullCandidates.length > 0) {
+          const pullTarget = pullCandidates[0];
+          const adjTiles: GridPos[] = [
+            { x: dragon.pos.x + 1, y: dragon.pos.y },
+            { x: dragon.pos.x - 1, y: dragon.pos.y },
+            { x: dragon.pos.x, y: dragon.pos.y + 1 },
+            { x: dragon.pos.x, y: dragon.pos.y - 1 },
+          ].filter(
+            (p) =>
+              inBounds(p) &&
+              !isObstacle(p, aiObstacles) &&
+              !localUnits.some((u) => u.alive && u.pos.x === p.x && u.pos.y === p.y)
+          );
+
+          let destTile: GridPos | null = null;
+          if (adjTiles.length > 0) {
+            adjTiles.sort((a, b) => manhattan(a, pullTarget.pos) - manhattan(b, pullTarget.pos));
+            destTile = adjTiles[0];
+          } else {
+            // Fallback: pick any free tile closer to tiger than hero currently is
+            const curDist = manhattan(dragon.pos, pullTarget.pos);
+            let bestDist = curDist;
+            for (let y = 0; y < GRID_ROWS; y++) {
+              for (let x = 0; x < GRID_COLS; x++) {
+                const p = { x, y };
+                if (isObstacle(p, aiObstacles)) continue;
+                if (localUnits.some((u) => u.alive && u.pos.x === x && u.pos.y === y)) continue;
+                const dToTiger = manhattan(dragon.pos, p);
+                if (dToTiger < bestDist) {
+                  bestDist = dToTiger;
+                  destTile = p;
+                }
+              }
+            }
+          }
+
+          if (destTile) {
+            const originHeroPos = { ...pullTarget.pos };
+            const tigerFacing: 'left' | 'right' =
+              originHeroPos.x >= dragon.pos.x ? 'right' : 'left';
+            const heroFacing: 'left' | 'right' =
+              dragon.pos.x >= destTile.x ? 'right' : 'left';
+
+            localUnits = localUnits.map((u) => (u.id === dragonId ? { ...u, facing: tigerFacing } : u));
+            setUnits(localUnits);
+            triggerAttackAnim(dragonId);
+            sfx.portalOpen();
+            sfx.water();
+            spawnVfx('breath', 'water', dragon.pos, originHeroPos);
+            spawnVfx('portal_burst', 'water', originHeroPos, destTile);
+            await sleep(230);
+            if (battleTokenRef.current !== token) return;
+
+            localUnits = localUnits.map((u) =>
+              u.id === pullTarget.id
+                ? { ...u, pos: { ...destTile! }, facing: heroFacing }
+                : u
+            );
+            setUnits(localUnits);
+            triggerHopAnim(pullTarget.id);
+            flashUnit(pullTarget.id);
+            triggerShake();
+            spawnPopup(destTile, '¡CUERNOS MÁGICOS!', 'status');
+            spawnPopup(destTile, '¡ATRAÍDO!', 'status');
+            addLog(
+              `¡${dragon.name} hace brillar sus cuernos mágicos y atrae a ${pullTarget.name} hacia sus garras!`,
+              'enemy',
+              'water'
+            );
+            await sleep(320);
+            if (battleTokenRef.current !== token) return;
+          }
+        }
+
+        // 2. Move toward closest visible hero if not yet adjacent
+        const curTigerMove = localUnits.find((u) => u.id === dragonId && u.alive);
+        const visForMove = getVisibleHeroes();
+        if (
+          curTigerMove &&
+          visForMove.length > 0 &&
+          !visForMove.some((h) => manhattan(curTigerMove.pos, h.pos) === 1)
+        ) {
+          const reachable = computeReachableTiles(
+            curTigerMove,
+            localUnits,
+            aiObstacles,
+            portalsRef.current,
+            bombsRef.current
+          );
+          let bestPath: GridPos[] = [curTigerMove.pos];
+          let bestCanMelee = false;
+          let bestMinDist = Math.min(...visForMove.map((h) => manhattan(curTigerMove.pos, h.pos)));
+          let bestCost = 0;
+
+          for (const [key, entry] of reachable.entries()) {
+            const [sx, sy] = key.split(',').map(Number);
+            const tile = { x: sx, y: sy };
+            const minD = Math.min(...visForMove.map((h) => manhattan(tile, h.pos)));
+            const canMelee = minD === 1;
+            const isBetter =
+              (canMelee && !bestCanMelee) ||
+              (canMelee && bestCanMelee && entry.cost < bestCost) ||
+              (!canMelee &&
+                !bestCanMelee &&
+                (minD < bestMinDist || (minD === bestMinDist && entry.cost < bestCost)));
+            if (isBetter) {
+              bestCanMelee = canMelee;
+              bestMinDist = minD;
+              bestCost = entry.cost;
+              bestPath = entry.path;
+            }
+          }
+
+          if (bestPath.length > 1) {
+            const activeOwnerAtkT = localUnits.find((u) => u.archetype === 'rogue' && u.alive)?.atk ?? 10;
+            const glyphsT = computeBombGlyphs(bombsRef.current, activeObstaclesRef.current, activeOwnerAtkT);
+            for (let i = 1; i < bestPath.length; i++) {
+              if (battleTokenRef.current !== token) return;
+              const nextStep = bestPath[i];
+              const prevX = localUnits.find((u) => u.id === dragonId)?.pos.x ?? nextStep.x;
+              localUnits = localUnits.map((u) =>
+                u.id === dragonId
+                  ? {
+                      ...u,
+                      pos: { ...nextStep },
+                      pmSpentThisTurn: (u.pmSpentThisTurn ?? 0) + 1,
+                      facing: nextStep.x > prevX ? 'right' : nextStep.x < prevX ? 'left' : u.facing,
+                    }
+                  : u
+              );
+              setUnits(localUnits);
+              triggerHopAnim(dragonId);
+              sfx.step();
+              await sleep(165);
+
+              const gTile = glyphsT.tiles.get(posKey(nextStep));
+              if (gTile) {
+                const curDragon = localUnits.find((u) => u.id === dragonId && u.alive);
+                if (curDragon) {
+                  const shieldAbs = Math.min(curDragon.shield, gTile.damage);
+                  const nextHp = Math.max(0, curDragon.hp - (gTile.damage - shieldAbs));
+                  localUnits = localUnits.map((u) =>
+                    u.id === dragonId
+                      ? {
+                          ...u,
+                          hp: nextHp,
+                          shield: curDragon.shield - shieldAbs,
+                          alive: nextHp > 0,
+                          statuses: applyGlyphWeaken(u.statuses),
+                        }
+                      : u
+                  );
+                  setUnits(localUnits);
+                  flashUnit(dragonId);
+                  triggerShake();
+                  if (gTile.element === 'fire') sfx.fire();
+                  else sfx.air();
+                  spawnVfx(gTile.element === 'fire' ? 'explosion' : 'storm', gTile.element, nextStep, nextStep);
+                  spawnPopup(nextStep, `GLIFO -${gTile.damage} · -15%`, 'crit');
+                  await sleep(220);
+                  if (nextHp <= 0) {
+                    const gOut = checkBattleOutcome(localUnits, dungeon, stageIdx);
+                    if (gOut === 'stage_clear') {
+                      sfx.victory();
+                      setPhase('stage_clear');
+                      return;
+                    }
+                    if (gOut === 'victory') {
+                      applyVictoryRewards(dungeon);
+                      setPhase('victory');
+                      return;
+                    }
+                    advanceTurnRef.current();
+                    return;
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // 3. Close-range combo: Claws (Garras) + Fangs (Dientes/Colmillos)
+        const freshTiger = localUnits.find((u) => u.id === dragonId && u.alive);
+        if (freshTiger) {
+          const adjTarget = getVisibleHeroes()
+            .filter((h) => manhattan(freshTiger.pos, h.pos) === 1)
+            .sort((a, b) => a.hp - b.hp)[0];
+
+          if (adjTarget) {
+            const facingAtk: 'left' | 'right' =
+              adjTarget.pos.x >= freshTiger.pos.x ? 'right' : 'left';
+            localUnits = localUnits.map((u) => (u.id === dragonId ? { ...u, facing: facingAtk } : u));
+            setUnits(localUnits);
+
+            // Strike 1: Garras (Claws)
+            triggerAttackAnim(dragonId);
+            sfx.water();
+            spawnVfx('slash', 'water', freshTiger.pos, adjTarget.pos);
+            await sleep(180);
+            if (battleTokenRef.current !== token) return;
+
+            const clawDmg = computeDamage({
+              baseDamage: 20,
+              attacker: freshTiger,
+              defender: adjTarget,
+              element: 'water',
+              distance: 1,
+            });
+            const cShieldAbs = Math.min(adjTarget.shield, clawDmg.amount);
+            const cNextHp = Math.max(0, adjTarget.hp - (clawDmg.amount - cShieldAbs));
+            const cNextShield = adjTarget.shield - cShieldAbs;
+
+            localUnits = localUnits.map((u) =>
+              u.id === adjTarget.id
+                ? { ...u, hp: cNextHp, shield: cNextShield, alive: cNextHp > 0 }
+                : u
+            );
+            setUnits(localUnits);
+            flashUnit(adjTarget.id);
+            triggerShake();
+            spawnPopup(adjTarget.pos, '¡GARRAS!', 'status');
+            spawnPopup(
+              adjTarget.pos,
+              `-${clawDmg.amount}${clawDmg.isCrit ? '!' : ''}`,
+              clawDmg.isCrit ? 'crit' : 'damage'
+            );
+            addLog(
+              `${freshTiger.name} desgarra de cerca a ${adjTarget.name} con sus garras (-${clawDmg.amount}${cShieldAbs > 0 ? `, ${cShieldAbs} escudo` : ''}).`,
+              'enemy',
+              'water'
+            );
+
+            await sleep(260);
+            if (battleTokenRef.current !== token) return;
+
+            const clawOutcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+            if (clawOutcome === 'defeat') {
+              sfx.defeat();
+              setPhase('defeat');
+              return;
+            }
+
+            // Strike 2: Colmillos / Dientes (Fangs bite)
+            const freshTarget2 = localUnits.find((u) => u.id === adjTarget.id && u.alive);
+            if (freshTarget2) {
+              triggerAttackAnim(dragonId);
+              sfx.dragonRoar();
+              triggerHeavyShake();
+              spawnVfx('beast_big_bite', 'water', freshTiger.pos, freshTarget2.pos);
+              await sleep(220);
+              if (battleTokenRef.current !== token) return;
+
+              const biteDmg = computeDamage({
+                baseDamage: 26,
+                attacker: freshTiger,
+                defender: freshTarget2,
+                element: 'water',
+                distance: 1,
+              });
+              const bShieldAbs = Math.min(freshTarget2.shield, biteDmg.amount);
+              const bNextHp = Math.max(0, freshTarget2.hp - (biteDmg.amount - bShieldAbs));
+              const bNextShield = freshTarget2.shield - bShieldAbs;
+
+              localUnits = localUnits.map((u) =>
+                u.id === freshTarget2.id
+                  ? { ...u, hp: bNextHp, shield: bNextShield, alive: bNextHp > 0 }
+                  : u
+              );
+              setUnits(localUnits);
+              flashUnit(freshTarget2.id);
+              spawnPopup(freshTarget2.pos, '¡COLMILLOS!', 'status');
+              spawnPopup(freshTarget2.pos, `-${biteDmg.amount}${biteDmg.isCrit ? '!' : ''}`, 'crit');
+              addLog(
+                `¡${freshTiger.name} muerde con sus dientes a ${freshTarget2.name} (-${biteDmg.amount}${bShieldAbs > 0 ? `, ${bShieldAbs} escudo` : ''})!`,
+                'enemy',
+                'water'
+              );
+
+              await sleep(360);
+              if (battleTokenRef.current !== token) return;
+
+              const biteOutcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+              if (biteOutcome === 'defeat') {
+                sfx.defeat();
+                setPhase('defeat');
+                return;
+              }
+            }
+          }
+        }
+
+        if (battleTokenRef.current !== token) return;
+        advanceTurnRef.current();
+        return;
+      }
+
+      // Custom line-rolling ball attack for Sapo Lechuga (cabbage_frog) & Sapo Lechuga Luz (light_lettuce_toad)
+      if (dragon.dragonVariant === 'cabbage_frog' || dragon.dragonVariant === 'light_lettuce_toad') {
         const curSmokeFrog = smokeZoneRef.current;
         const visibleHeroes = localUnits.filter(
           (u) =>
@@ -2247,7 +3410,7 @@ export default function App() {
 
       const freshDragon = localUnits.find((u) => u.id === dragonId) ?? dragon;
       const action = chooseDragonAction(
-        bunnyStayedOnCarrot ? { ...freshDragon, pm: 0 } : freshDragon,
+        freshDragon,
         localUnits,
         aiObstacles,
         portalsRef.current,
@@ -2259,7 +3422,7 @@ export default function App() {
       // Step-by-step dragon movement (triggers Tymador straight & diagonal bomb glyphs!)
       const activeOwnerAtk = localUnits.find((u) => u.archetype === 'rogue' && u.alive)?.atk ?? 10;
       const glyphs = computeBombGlyphs(bombsRef.current, activeObstaclesRef.current, activeOwnerAtk);
-      if (!bunnyStayedOnCarrot && action.movePath.length > 1) {
+      if (action.movePath.length > 1) {
         for (let i = 1; i < action.movePath.length; i++) {
           if (battleTokenRef.current !== token) return;
           const nextStep = action.movePath[i];
@@ -2275,8 +3438,11 @@ export default function App() {
               : u
           );
           setUnits(localUnits);
-          triggerHopAnim(dragonId);
-          sfx.step();
+          const isSteppingInvis = (localUnits.find((u) => u.id === dragonId)?.invisibleTurns ?? 0) > 0;
+          if (!isSteppingInvis) {
+            triggerHopAnim(dragonId);
+            sfx.step();
+          }
           await sleep(175);
 
           // Check if the dragon stepped into a Bomb Glyph Wall tile!
@@ -2391,8 +3557,14 @@ export default function App() {
           else if (atkDragon.element === 'earth') sfx.earth();
           else sfx.air();
 
-          spawnVfx(isBreath || atkDragon.isBoss ? 'breath' : 'slash', atkDragon.element, atkDragon.pos, target.pos);
-          await sleep(isBreath || atkDragon.isBoss ? 250 : 165);
+          const isAtkInvis = (atkDragon.invisibleTurns ?? 0) > 0;
+          spawnVfx(
+            isAtkInvis ? 'slash' : isBreath || atkDragon.isBoss ? 'breath' : 'slash',
+            atkDragon.element,
+            isAtkInvis ? target.pos : atkDragon.pos,
+            target.pos
+          );
+          await sleep(isAtkInvis ? 165 : isBreath || atkDragon.isBoss ? 250 : 165);
 
           const dmgCalc = computeDamage({
             baseDamage: Math.round(
@@ -2411,7 +3583,7 @@ export default function App() {
           const nextHp = Math.max(0, target.hp - hpDamage);
           const nextShield = target.shield - shieldAbsorb;
           const cabbageDebuff =
-            atkDragon.dragonVariant === 'cabbage_frog' && nextHp > 0
+            (atkDragon.dragonVariant === 'cabbage_frog' || atkDragon.dragonVariant === 'light_lettuce_toad') && nextHp > 0
               ? applyCabbageWeaken(target.statuses)
               : null;
           const pigVuln = atkDragon.dragonVariant === 'unicorn_pig' && nextHp > 0;
@@ -2436,18 +3608,33 @@ export default function App() {
           flashUnit(target.id);
           if (dmgCalc.isCrit || atkDragon.isBoss || ignoresShield || pigVuln) triggerShake();
 
+          const uniPhase =
+            atkDragon.dragonVariant === 'unicorn_boss' && (atkDragon.unicornPhaseIndex ?? -1) >= 0
+              ? UNICORN_BOSS_PHASES[(atkDragon.unicornPhaseIndex ?? 0) % UNICORN_BOSS_PHASES.length]
+              : null;
+          const isRealThestralWithStacks =
+            atkDragon.dragonVariant === 'thestral_boss' &&
+            !atkDragon.isThestralIllusion &&
+            (target.thestralIllusionHits ?? 0) > 0;
+          const isThestralIllusionHit = Boolean(atkDragon.isThestralIllusion) && nextHp > 0;
+
+          if (ignoresShield && target.shield > 0) {
+            spawnPopup(target.pos, '¡IGNORA ESCUDO!', 'status');
+          } else if (ignoresShield) {
+            spawnPopup(target.pos, 'PERFORA', 'status');
+          } else if (cabbageDebuff) {
+            spawnPopup(target.pos, `-${cabbageDebuff.appliedVal}% DAÑO`, 'status');
+          } else if (pigVuln) {
+            spawnPopup(target.pos, '+10% DAÑO REC.', 'status');
+          } else if (atkDragon.unicornGoldMode) {
+            spawnPopup(target.pos, 'ORO ×2', 'status');
+          } else if (isRealThestralWithStacks) {
+            spawnPopup(target.pos, `SOMBRA +${(target.thestralIllusionHits ?? 0) * 33}%`, 'status');
+          }
           spawnPopup(
             target.pos,
-            ignoresShield && target.shield > 0
-              ? `¡IGNORA ESCUDO! -${dmgCalc.amount}`
-              : ignoresShield
-                ? `PERFORA -${dmgCalc.amount}`
-                : cabbageDebuff
-                  ? `-${dmgCalc.amount} · -${cabbageDebuff.appliedVal}% DAÑO`
-                  : pigVuln
-                    ? `-${dmgCalc.amount} · +10% DAÑO REC.`
-                    : `${atkDragon.unicornGoldMode ? 'ORO ×2 ' : ''}-${dmgCalc.amount}${dmgCalc.isCrit ? '!' : ''}`,
-            dmgCalc.isCrit || atkDragon.unicornGoldMode || ignoresShield || Boolean(cabbageDebuff) || pigVuln ? 'crit' : 'damage'
+            `-${dmgCalc.amount}${dmgCalc.isCrit ? '!' : ''}`,
+            dmgCalc.isCrit || atkDragon.unicornGoldMode || ignoresShield || Boolean(cabbageDebuff) || pigVuln || isRealThestralWithStacks ? 'crit' : 'damage'
           );
           addLog(
             ignoresShield && target.shield > 0
@@ -2463,8 +3650,83 @@ export default function App() {
             atkDragon.element
           );
 
-          // Red boss dragon has 25% chance to inflict Burn (15% of ability damage for 2 turns)
-          if (atkDragon.isBoss && atkDragon.element === 'fire' && nextHp > 0 && Math.random() < 0.25) {
+          // Thestral illusion hit: stacks +33% bonus damage taken from the real Thestral!
+          if (isThestralIllusionHit) {
+            const nextStacks = (target.thestralIllusionHits ?? 0) + 1;
+            localUnits = localUnits.map((u) =>
+              u.id === target.id ? { ...u, thestralIllusionHits: nextStacks } : u
+            );
+            setUnits(localUnits);
+            spawnPopup(target.pos, `ILUSIÓN +${nextStacks * 33}%`, 'status');
+            addLog(
+              `¡Una ilusión de Nocturnis marca a ${target.name}! El daño del Thestral real contra él sube a +${nextStacks * 33}%.`,
+              'enemy',
+              'air'
+            );
+          }
+
+          // Unicorn Boss Phase Effects:
+          // - Red: always applies Burn (2 turns)
+          // - Green: grants 50% of damage dealt as shield to Celestia
+          // - Blue (replaced yellow, isPaDrain): non-stacking -2 PA (1 turn)
+          if (uniPhase && uniPhase.key === 'red' && nextHp > 0) {
+            const burnVal = Math.max(15, Math.round(dmgCalc.amount * 0.2));
+            const curTarget = localUnits.find((u) => u.id === target.id);
+            if (curTarget) {
+              const otherStatuses = curTarget.statuses.filter((s) => s.type !== 'burn');
+              const prevBurn = curTarget.statuses.find((s) => s.type === 'burn');
+              const nextBurnVal = prevBurn ? Math.max(prevBurn.value, burnVal) : burnVal;
+              localUnits = localUnits.map((u) =>
+                u.id === target.id
+                  ? { ...u, statuses: [...otherStatuses, { type: 'burn', turns: 2, value: nextBurnVal }] }
+                  : u
+              );
+              setUnits(localUnits);
+              spawnPopup(target.pos, `QUEMADURA ${nextBurnVal}`, 'status');
+              addLog(
+                `¡${atkDragon.name} [ROJO] quema a ${target.name} (${nextBurnVal} daño/turno · 2 turnos)!`,
+                'enemy',
+                'fire'
+              );
+            }
+          } else if (uniPhase && uniPhase.key === 'green') {
+            const shieldGain = Math.max(1, Math.round(dmgCalc.amount * 0.5));
+            localUnits = localUnits.map((u) =>
+              u.id === atkDragon.id ? { ...u, shield: u.shield + shieldGain } : u
+            );
+            setUnits(localUnits);
+            spawnPopup(atkDragon.pos, `+${shieldGain} ESC.`, 'heal');
+            addLog(
+              `¡${atkDragon.name} [VERDE] absorbe la mitad del daño y gana +${shieldGain} de escudo!`,
+              'enemy',
+              'earth'
+            );
+          } else if (uniPhase && uniPhase.isPaDrain && nextHp > 0) {
+            const curTarget = localUnits.find((u) => u.id === target.id);
+            if (curTarget) {
+              // Non-stacking -2 PA penalty
+              const otherStatuses = curTarget.statuses.filter((s) => s.type !== 'pa_loss');
+              localUnits = localUnits.map((u) =>
+                u.id === target.id
+                  ? { ...u, statuses: [...otherStatuses, { type: 'pa_loss', turns: 1, value: 2 }] }
+                  : u
+              );
+              setUnits(localUnits);
+              spawnPopup(target.pos, '-2 PA (1T)', 'status');
+              addLog(
+                `¡${atkDragon.name} [AZUL] drena 2 PA a ${target.name} por 1 turno (no acumulable)!`,
+                'enemy',
+                'water'
+              );
+            }
+          } else if (
+            atkDragon.isBoss &&
+            atkDragon.dragonVariant !== 'unicorn_boss' &&
+            atkDragon.element === 'fire' &&
+            nextHp > 0 &&
+            Math.random() < 0.25
+          ) {
+            // Red boss dragon has 25% chance to inflict Burn (15% of ability damage for 2 turns)
             const burnVal = Math.max(1, Math.round(dmgCalc.amount * 0.15));
             const curTarget = localUnits.find((u) => u.id === target.id);
             if (curTarget) {
@@ -2532,7 +3794,7 @@ export default function App() {
             const shieldAbsorb = ignoresShield ? 0 : Math.min(victim.shield, dmgCalc.amount);
             const nextHp = Math.max(0, victim.hp - (dmgCalc.amount - shieldAbsorb));
             const cabbageDebuff =
-              atkDragon.dragonVariant === 'cabbage_frog' && nextHp > 0
+              (atkDragon.dragonVariant === 'cabbage_frog' || atkDragon.dragonVariant === 'light_lettuce_toad') && nextHp > 0
                 ? applyCabbageWeaken(victim.statuses)
                 : null;
             const pigVuln = atkDragon.dragonVariant === 'unicorn_pig' && nextHp > 0;
@@ -2606,7 +3868,7 @@ export default function App() {
     // Clear temporary end-of-turn Spartan bonus leap & trigger end-of-turn burns on enemy units
     const prevUnitId = order[turnCursorRef.current];
     const prevUnit = prevUnitId ? localUnits.find((u) => u.id === prevUnitId) : undefined;
-    const endTurnBurnTriggers: Array<{ pos: GridPos; name: string; dmg: number; pmUsed: number; isPmBurn: boolean }> = [];
+    const endTurnBurnTriggers: Array<{ pos: GridPos; name: string; dmg: number; pmUsed: number; isPmBurn: boolean; isPoison?: boolean }> = [];
     const curSmokeAtEnd = smokeZoneRef.current;
     const prevCloneInSmoke = Boolean(
       prevUnit && prevUnit.isShadowClone && prevUnit.alive && isTileInSmoke(prevUnit.pos, curSmokeAtEnd, shurikenMarkRef.current)
@@ -2635,6 +3897,7 @@ export default function App() {
           let totalEndBurn = 0;
           let pmBurnHit = 0;
           let normalBurnHit = 0;
+          let poisonHit = 0;
           const nextStatuses = u.statuses
             .map((st) => {
               if (st.type === 'pm_burn') {
@@ -2656,6 +3919,13 @@ export default function App() {
                 }
                 return { ...st, turns: st.turns - 1 };
               }
+              if (st.type === 'poison') {
+                if (!isInv) {
+                  totalEndBurn += st.value;
+                  poisonHit += st.value;
+                }
+                return { ...st, turns: st.turns - 1 };
+              }
               return st;
             })
             .filter((st) => st.turns > 0);
@@ -2666,6 +3936,9 @@ export default function App() {
           }
           if (normalBurnHit > 0) {
             endTurnBurnTriggers.push({ pos: u.pos, name: u.name, dmg: normalBurnHit, pmUsed: 0, isPmBurn: false });
+          }
+          if (poisonHit > 0) {
+            endTurnBurnTriggers.push({ pos: u.pos, name: u.name, dmg: poisonHit, pmUsed: 0, isPmBurn: false, isPoison: true });
           }
         }
         return updated;
@@ -2730,6 +4003,7 @@ export default function App() {
           griffinBuffPa += 1;
           griffinBuffPm += 1;
         }
+        if (st.type === 'poison' && nextUnit!.team === 'enemy') return st;
         if (st.type === 'invulnerable' || st.type === 'bleed_mark' || st.type === 'elem_mark') return st;
         return { ...st, turns: st.turns - 1 };
       })
@@ -2854,6 +4128,9 @@ export default function App() {
       nextStatusesStart = nextStatusesStart.filter((s) => s.type !== 'fury');
     }
 
+    const prevInvisibleTurns = nextUnit.invisibleTurns ?? 0;
+    const nextInvisibleTurns = Math.max(0, prevInvisibleTurns - 1);
+
     localUnits = localUnits.map((u) =>
       u.id === nextUnit!.id
         ? {
@@ -2867,6 +4144,8 @@ export default function App() {
             name: revertedFromBunnyBeast ? 'Conejo Unicornio' : u.name,
             title: revertedFromBunnyBeast ? 'Señor de Zanahorias' : u.title,
             bunnyBeastMode: revertedFromBunnyBeast ? false : u.bunnyBeastMode,
+            invisibleTurns: nextInvisibleTurns,
+            invisibleLastPos: nextInvisibleTurns > 0 ? u.invisibleLastPos : undefined,
             hp: newHp,
             shield: newShieldStart,
             alive: newHp > 0,
@@ -2890,6 +4169,11 @@ export default function App() {
         : u
     );
     setUnits(localUnits);
+
+    if (prevInvisibleTurns > 0 && nextInvisibleTurns === 0) {
+      spawnPopup(nextUnit.pos, 'VISIBLE DE NUEVO', 'status');
+      addLog(`${nextUnit.name} vuelve a hacerse visible.`, 'enemy', 'air');
+    }
 
     if (revertedFromBunnyBeast) {
       spawnPopup(nextUnit.pos, 'FIN MODO BESTIA', 'status');
@@ -2936,18 +4220,27 @@ export default function App() {
     }
 
     if (endTurnBurnTriggers.length > 0) {
-      sfx.fire();
       triggerShake();
       for (const bt of endTurnBurnTriggers) {
-        spawnVfx('explosion', 'fire', bt.pos, bt.pos);
-        spawnPopup(bt.pos, `-${bt.dmg} QUEM.`, 'damage');
-        addLog(
-          bt.isPmBurn
-            ? `${bt.name} sufre ${bt.dmg} de Quemadura de PM al terminar turno (${bt.pmUsed} PM usados).`
-            : `${bt.name} sufre ${bt.dmg} de Quemadura al terminar turno.`,
-          'player',
-          'fire'
-        );
+        if (bt.isPoison) {
+          sfx.water();
+          spawnVfx('poison_dart', 'earth', bt.pos, bt.pos);
+          spawnPopup(bt.pos, 'VENENO', 'status');
+          spawnPopup(bt.pos, `-${bt.dmg}`, 'damage');
+          addLog(`${bt.name} sufre ${bt.dmg} de Veneno al final de su turno.`, 'player', 'earth');
+        } else {
+          sfx.fire();
+          spawnVfx('explosion', 'fire', bt.pos, bt.pos);
+          spawnPopup(bt.pos, bt.isPmBurn ? 'QUEM. PM' : 'QUEMADURA', 'status');
+          spawnPopup(bt.pos, `-${bt.dmg}`, 'damage');
+          addLog(
+            bt.isPmBurn
+              ? `${bt.name} sufre ${bt.dmg} de Quemadura de PM al terminar turno (${bt.pmUsed} PM usados).`
+              : `${bt.name} sufre ${bt.dmg} de Quemadura al terminar turno.`,
+            'player',
+            'fire'
+          );
+        }
       }
     }
 
@@ -3148,6 +4441,8 @@ export default function App() {
       );
       const stylePtsAtCast = isStyledSpell ? Math.min(3, Math.max(0, caster.stylePoints ?? 0)) : 0;
       const styleToSpend = stylePtsAtCast === 3 ? 3 : stylePtsAtCast > 0 ? 1 : 0;
+      const reactionCombosAtCast = Math.max(0, caster.reactionCombos ?? 0);
+      const catalizadorMult = spell.detonateReactionAction ? 1 + reactionCombosAtCast * 0.2 : 1;
       const shouldTrackLastSpell =
         caster.archetype === 'ninja_assassin' &&
         !spell.summonCloneAction &&
@@ -3485,6 +4780,73 @@ export default function App() {
         return;
       }
 
+      // 1b-smoke-katon. Akane's Katon recast when NO enemy is inside the smoke cloud (150 dmg + burn, 5t cooldown)
+      if (spell.katonSmokeAction) {
+        const curSmoke = smokeZoneRef.current;
+        if (curSmoke && curSmoke.tiles.length > 0) {
+          const smokeTiles = [...curSmoke.tiles];
+          const smokeCenter = { ...curSmoke.center };
+          smokeZoneRef.current = null;
+          setSmokeZone(null);
+          localUnits = localUnits.map((u) =>
+            u.id === caster.id ? { ...u, cooldowns: { ...u.cooldowns, bomba_humo: 5 } } : u
+          );
+          setUnits(localUnits);
+          triggerAttackAnim(caster.id);
+          triggerHeavyShake();
+          sfx.dragonRoar();
+          sfx.fire();
+          spawnVfx('katon_explosion', 'fire', caster.pos, smokeCenter, smokeTiles);
+          await sleep(320);
+
+          const isNearSmoke = (pos: GridPos) =>
+            smokeTiles.some((t) => Math.max(Math.abs(t.x - pos.x), Math.abs(t.y - pos.y)) <= 1);
+          let hitCount = 0;
+          localUnits = localUnits.map((u) => {
+            if (!u.alive || u.team !== 'enemy' || !isNearSmoke(u.pos)) return u;
+            hitCount += 1;
+            const isInv = u.statuses.some((s) => s.type === 'invulnerable');
+            const nextSt = [
+              ...u.statuses.filter((s) => s.type !== 'invulnerable' && s.type !== 'burn'),
+              { type: 'burn' as const, turns: 2, value: 25 },
+            ];
+            if (isInv) {
+              spawnPopup(u.pos, 'INMUNIDAD ROTA', 'shield');
+              spawnPopup(u.pos, 'QUEMADURA 2t', 'status');
+              return { ...u, statuses: nextSt };
+            }
+            const shieldAbs = Math.min(u.shield, 150);
+            const nextHp = Math.max(0, u.hp - (150 - shieldAbs));
+            flashUnit(u.id);
+            spawnPopup(u.pos, '¡KATON! + QUEM.', 'status');
+            spawnPopup(u.pos, '-150', 'crit');
+            return { ...u, hp: nextHp, shield: u.shield - shieldAbs, alive: nextHp > 0, statuses: nextSt };
+          });
+          setUnits(localUnits);
+          addLog(
+            hitCount > 0
+              ? `¡${caster.name} detona el humo con KATON! Alcanza a ${hitCount} enemigo${hitCount > 1 ? 's' : ''} (150 de daño + Quemadura 2t). Bomba de Humo recarga 5 turnos.`
+              : `¡${caster.name} detona el humo con KATON! Ningún enemigo estaba cerca. Bomba de Humo recarga 5 turnos.`,
+            'player',
+            'fire'
+          );
+          await sleep(420);
+          const outcome = checkBattleOutcome(localUnits, dungeon, stageIdx);
+          if (outcome === 'stage_clear') {
+            sfx.victory();
+            setPhase('stage_clear');
+            return;
+          }
+          if (outcome === 'victory') {
+            applyVictoryRewards(dungeon);
+            setPhase('victory');
+            return;
+          }
+        }
+        setPhase('player_turn');
+        return;
+      }
+
       // 1b-smoke. Akane's Bomba de Humo (Akali W donut ring: inner 3x3 clear, outer 3 tiles in every direction)
       if (spell.smokeBombAction) {
         const smokeTiles = computeSmokeTiles(caster.pos);
@@ -3501,7 +4863,7 @@ export default function App() {
         spawnVfx('portal_burst', 'air', caster.pos, caster.pos);
         spawnPopup(caster.pos, '¡BOMBA DE HUMO! (2t)', 'portal');
         addLog(
-          `${caster.name} lanza Bomba de Humo (4 esquinas + anillo de 2 casillas · dura 2t; luego 3t de espera). Dentro eres invisible y tienes 50% de aplicar 2 gotas de sangre.`,
+          `${caster.name} lanza Bomba de Humo (dura 2t). Dentro Corte cambia a Dardo de Veneno y si no hay enemigos dentro puedes detonarla con Katon (150 + Quemadura, 5t CD).`,
           'player',
           'air'
         );
@@ -3566,7 +4928,7 @@ export default function App() {
                 let burst = 0;
                 if (nextBleed >= 3) {
                   nextSt = nextSt.filter((s) => s.type !== 'bleed_mark');
-                  burst = Math.max(1, Math.round(freshEnemy.maxHp * 0.1));
+                  burst = 70 + Math.round(freshEnemy.hp * 0.1);
                 } else {
                   nextSt = [...nextSt.filter((s) => s.type !== 'bleed_mark'), { type: 'bleed_mark', turns: 99, value: nextBleed }];
                 }
@@ -3579,7 +4941,11 @@ export default function App() {
                 setUnits(localUnits);
                 sfx.shield();
                 spawnPopup(freshEnemy.pos, 'INMUNIDAD ROTA', 'shield');
-                if (burst > 0) spawnPopup(freshEnemy.pos, `SANGRADO -${burst}!`, 'crit');
+                if (burst > 0) {
+                  spawnVfx('bleed_dagger_burst', 'fire', freshEnemy.pos, freshEnemy.pos);
+                  spawnPopup(freshEnemy.pos, 'SANGRADO', 'status');
+                  spawnPopup(freshEnemy.pos, `-${burst}!`, 'crit');
+                }
               } else {
                 const dmgCalc = computeDamage({
                   baseDamage: 56,
@@ -3598,7 +4964,7 @@ export default function App() {
                 let burst = 0;
                 if (nextBleed >= 3) {
                   if (bIdx >= 0) nextSt.splice(bIdx, 1);
-                  burst = Math.max(1, Math.round(freshEnemy.maxHp * 0.1));
+                  burst = 70 + Math.round(freshEnemy.hp * 0.1);
                   nextHp = Math.max(0, nextHp - burst);
                 } else if (bIdx >= 0) {
                   nextSt[bIdx] = { type: 'bleed_mark', turns: 99, value: nextBleed };
@@ -3613,12 +4979,14 @@ export default function App() {
                 setUnits(localUnits);
                 flashUnit(freshEnemy.id);
                 triggerShake();
-                spawnPopup(freshEnemy.pos, `¡EMBOSCADA! -${dmgCalc.amount}`, 'crit');
+                spawnPopup(freshEnemy.pos, '¡EMBOSCADA!', 'status');
+                spawnPopup(freshEnemy.pos, `-${dmgCalc.amount}`, 'crit');
                 if (burst > 0) {
                   sfx.fire();
-                  spawnVfx('explosion', 'fire', freshEnemy.pos, freshEnemy.pos);
-                  spawnPopup(freshEnemy.pos, `SANGRADO -${burst}!`, 'crit');
-                  addLog(`¡3 gotas en ${freshEnemy.name}! Estalla Sangrado (-${burst}, 10% Vida Máx.).`, 'player', 'fire');
+                  spawnVfx('bleed_dagger_burst', 'fire', freshEnemy.pos, freshEnemy.pos);
+                  spawnPopup(freshEnemy.pos, 'SANGRADO', 'status');
+                  spawnPopup(freshEnemy.pos, `-${burst}!`, 'crit');
+                  addLog(`¡3 marcas en ${freshEnemy.name}! Cuchillo sangrante (-${burst}, 70 + 10% vida actual).`, 'player', 'fire');
                 } else {
                   spawnPopup(freshEnemy.pos, `${addDrops === 2 ? 'DOBLE ' : ''}GOTA ${nextBleed}/3`, 'status');
                 }
@@ -3727,12 +5095,12 @@ export default function App() {
               const willFly = target.dragonVariant === 'griffin_gold_boss';
               let nextSt = target.statuses.filter((s) => s.type !== 'invulnerable');
               const prevBleed = nextSt.find((s) => s.type === 'bleed_mark')?.value ?? 0;
-              const addDrops = castStartInSmoke && Math.random() < 0.5 ? 2 : 1;
+              const addDrops = caster.isShadowClone || spell.cloneCopyAction ? 2 : castStartInSmoke && Math.random() < 0.5 ? 2 : 1;
               const nextBleed = prevBleed + addDrops;
               let burst = 0;
               if (nextBleed >= 3) {
                 nextSt = nextSt.filter((s) => s.type !== 'bleed_mark');
-                burst = Math.max(1, Math.round(target.maxHp * 0.1));
+                burst = 70 + Math.round(target.hp * 0.1);
               } else {
                 nextSt = [...nextSt.filter((s) => s.type !== 'bleed_mark'), { type: 'bleed_mark', turns: 99, value: nextBleed }];
               }
@@ -3746,7 +5114,11 @@ export default function App() {
               setUnits(localUnits);
               sfx.shield();
               spawnPopup(target.pos, 'INMUNIDAD ROTA', 'shield');
-              if (burst > 0) spawnPopup(target.pos, `SANGRADO -${burst}!`, 'crit');
+              if (burst > 0) {
+                spawnVfx('bleed_dagger_burst', 'fire', target.pos, target.pos);
+                spawnPopup(target.pos, 'SANGRADO', 'status');
+                spawnPopup(target.pos, `-${burst}!`, 'crit');
+              }
             } else {
               const dmgCalc = computeDamage({
                 baseDamage: spell.baseDamage ?? 48,
@@ -3761,12 +5133,12 @@ export default function App() {
               const nextSt = [...target.statuses];
               const bIdx = nextSt.findIndex((s) => s.type === 'bleed_mark');
               const prevBleed = bIdx >= 0 ? nextSt[bIdx].value : 0;
-              const addDrops = castStartInSmoke && Math.random() < 0.5 ? 2 : 1;
+              const addDrops = caster.isShadowClone || spell.cloneCopyAction ? 2 : castStartInSmoke && Math.random() < 0.5 ? 2 : 1;
               const nextBleed = prevBleed + addDrops;
               let burst = 0;
               if (nextBleed >= 3) {
                 if (bIdx >= 0) nextSt.splice(bIdx, 1);
-                burst = Math.max(1, Math.round(target.maxHp * 0.1));
+                burst = 70 + Math.round(target.hp * 0.1);
                 nextHp = Math.max(0, nextHp - burst);
               } else if (bIdx >= 0) {
                 nextSt[bIdx] = { type: 'bleed_mark', turns: 99, value: nextBleed };
@@ -3785,9 +5157,10 @@ export default function App() {
               spawnPopup(target.pos, `-${dmgCalc.amount}${dmgCalc.isCrit ? '!' : ''}`, dmgCalc.isCrit ? 'crit' : 'damage');
               if (burst > 0) {
                 sfx.fire();
-                spawnVfx('explosion', 'fire', target.pos, target.pos);
-                spawnPopup(target.pos, `SANGRADO -${burst}!`, 'crit');
-                addLog(`¡3 gotas en ${target.name}! Estalla Sangrado (-${burst}, 10% Vida Máx.).`, 'player', 'fire');
+                spawnVfx('bleed_dagger_burst', 'fire', target.pos, target.pos);
+                spawnPopup(target.pos, 'SANGRADO', 'status');
+                spawnPopup(target.pos, `-${burst}!`, 'crit');
+                addLog(`¡3 marcas en ${target.name}! Cuchillo sangrante (-${burst}, 70 + 10% vida actual).`, 'player', 'fire');
               } else {
                 spawnPopup(target.pos, `${addDrops === 2 ? 'DOBLE ' : ''}GOTA ${nextBleed}/3`, 'status');
               }
@@ -3807,8 +5180,8 @@ export default function App() {
             };
             shurikenMarkRef.current = newMark;
             setShurikenMark(newMark);
-            spawnPopup(hitEnemy.pos, 'MARCADO · 2t', 'portal');
-            addLog(`${caster.name} lanza shuriken a ${hitEnemy.name}, retrocede 2 y lo marca (pulsa Danza para saltar detrás).`, 'player', 'air');
+            spawnPopup(hitEnemy.pos, 'KUNAI · 2t', 'portal');
+            addLog(`${caster.name} clava un kunai en ${hitEnemy.name}, retrocede 2 y lo marca (pulsa Danza para saltar detrás).`, 'player', 'air');
           } else if (landedInSmoke) {
             const newMark: ShurikenMark = {
               kind: 'smoke',
@@ -3820,14 +5193,14 @@ export default function App() {
             };
             shurikenMarkRef.current = newMark;
             setShurikenMark(newMark);
-            spawnPopup(impactPos, 'SHURIKEN EN HUMO · 2t', 'portal');
-            addLog(`${caster.name} clava su shuriken en el humo (dura 2t, conserva el humo de esa casilla). Pulsa Danza para volver.`, 'player', 'air');
+            spawnPopup(impactPos, 'KUNAI EN HUMO · 2t', 'portal');
+            addLog(`${caster.name} clava un kunai grande en el humo (dura 2t, conserva esa casilla). Pulsa Danza para volver.`, 'player', 'air');
           } else {
             localUnits = localUnits.map((u) =>
               u.id === caster.id ? { ...u, cooldowns: { ...u.cooldowns, danza_espadas: 2 } } : u
             );
             setUnits(localUnits);
-            addLog(`${caster.name} lanza un shuriken y retrocede 2 casillas.`, 'player', 'air');
+            addLog(`${caster.name} lanza un kunai y retrocede 2 casillas.`, 'player', 'air');
           }
         }
 
@@ -4975,6 +6348,9 @@ export default function App() {
         if (spell.element === 'water') sfx.water();
         else sfx.air();
         spawnVfx('lightning', spell.element, caster.pos, finalPos, via);
+      } else if (spell.applyStatus?.type === 'poison') {
+        sfx.water();
+        spawnVfx('poison_dart', 'earth', caster.pos, finalPos);
       } else if (spell.id.includes('asalto') || spell.id.includes('espada')) {
         sfx.slash();
         spawnVfx('slash', spell.element, caster.pos, finalPos);
@@ -5177,12 +6553,12 @@ export default function App() {
                 }
                 if (spell.appliesBleedMark && u.team === 'enemy') {
                   const prevBleed = nextSt.find((s) => s.type === 'bleed_mark')?.value ?? 0;
-                  const addDrops = invulnInSmoke && Math.random() < 0.5 ? 2 : 1;
+                  const addDrops = freshCaster.isShadowClone || spell.cloneCopyAction ? 2 : invulnInSmoke && Math.random() < 0.5 ? 2 : 1;
                   if (addDrops === 2) invulnDoubleDrop = true;
                   const nextBleed = prevBleed + addDrops;
                   if (nextBleed >= 3) {
                     nextSt = nextSt.filter((s) => s.type !== 'bleed_mark');
-                    invulnBleedBurst = Math.max(1, Math.round(u.maxHp * 0.1));
+                    invulnBleedBurst = 70 + Math.round(u.hp * 0.1);
                   } else {
                     invulnBleedStacks = nextBleed;
                     nextSt = [...nextSt.filter((s) => s.type !== 'bleed_mark'), { type: 'bleed_mark', turns: 99, value: nextBleed }];
@@ -5221,9 +6597,10 @@ export default function App() {
               spell.element
             );
             if (invulnBleedBurst > 0) {
-              spawnVfx('explosion', 'fire', target.pos, target.pos);
-              spawnPopup(target.pos, `${invulnDoubleDrop ? '×2 GOTAS · ' : ''}SANGRADO -${invulnBleedBurst}!`, 'crit');
-              addLog(`¡3 gotas de sangre en ${target.name}! Estalla Sangrado (-${invulnBleedBurst}, 10% Vida Máx.).`, 'player', 'fire');
+              spawnVfx('bleed_dagger_burst', 'fire', target.pos, target.pos);
+              spawnPopup(target.pos, `${invulnDoubleDrop ? '×2 GOTAS · ' : ''}SANGRADO`, 'status');
+              spawnPopup(target.pos, `-${invulnBleedBurst}!`, 'crit');
+              addLog(`¡3 marcas de sangre en ${target.name}! Cuchillo sangrante (-${invulnBleedBurst}, 70 + 10% vida actual).`, 'player', 'fire');
             } else if (invulnBleedStacks > 0) {
               spawnPopup(target.pos, `${invulnDoubleDrop ? 'DOBLE ' : ''}GOTA ${invulnBleedStacks}/3`, 'status');
             }
@@ -5273,6 +6650,7 @@ export default function App() {
                     masteryMult *
                     auraMult *
                     cloneMult *
+                    catalizadorMult *
                     (stylePtsAtCast > 0 && spell.styleDmgPctPerPoint
                       ? 1 + stylePtsAtCast * spell.styleDmgPctPerPoint
                       : 1),
@@ -5304,13 +6682,20 @@ export default function App() {
                   'player',
                   'fire'
                 );
+              } else if (spell.applyStatus.type === 'poison') {
+                spawnPopup(target.pos, `VENENO ${spell.applyStatus.value}/t (${spell.applyStatus.turns}t)`, 'status');
+                addLog(
+                  `${target.name} queda envenenado (${spell.applyStatus.value} daño al final del turno · ${spell.applyStatus.turns}t, no acumulable).`,
+                  'player',
+                  'earth'
+                );
               } else if (spell.applyStatus.percentCurrentHp) {
                 spawnPopup(target.pos, `QUEMA ${Math.round(spell.applyStatus.percentCurrentHp * 100)}%`, 'status');
               }
             }
           }
 
-          // Akane's passive: Hoja Sangrante (+1 drop, or 50% chance for +2 drops inside smoke; at 3 drops, burst 10% of maxHp!)
+          // Akane's passive: Hoja Sangrante (+1 drop, shadow clone always +2, 50% +2 inside smoke; at 3 drops, bleeding knife burst: 70 + 10% current HP!)
           let bleedBurstDmg = 0;
           let bleedMarkCount = 0;
           let bleedDoubleDrop = false;
@@ -5318,12 +6703,12 @@ export default function App() {
             const existingIdx = nextStatuses.findIndex((s) => s.type === 'bleed_mark');
             const prevCount = existingIdx >= 0 ? nextStatuses[existingIdx].value : 0;
             const casterInSmoke = isTileInSmoke(freshCaster.pos, smokeZoneRef.current, shurikenMarkRef.current);
-            const addDrops = casterInSmoke && Math.random() < 0.5 ? 2 : 1;
+            const addDrops = freshCaster.isShadowClone || spell.cloneCopyAction ? 2 : casterInSmoke && Math.random() < 0.5 ? 2 : 1;
             if (addDrops === 2) bleedDoubleDrop = true;
             const nextCount = prevCount + addDrops;
             if (nextCount >= 3) {
               if (existingIdx >= 0) nextStatuses.splice(existingIdx, 1);
-              bleedBurstDmg = Math.max(1, Math.round(target.maxHp * 0.1));
+              bleedBurstDmg = 70 + Math.round(target.hp * 0.1);
               nextHp = Math.max(0, nextHp - bleedBurstDmg);
             } else {
               bleedMarkCount = nextCount;
@@ -5342,6 +6727,7 @@ export default function App() {
           let reactionSplashDmg = 0;
           let reactionSplashEl: Spell['element'] = spell.element;
           let primedElemLabel = '';
+          let triggeredElementalCombo = false;
 
           if (target.team === 'enemy' && (spell.appliesElementStatus || spell.detonateReactionAction)) {
             const elemIdx = nextStatuses.findIndex((s) => s.type === 'elem_mark');
@@ -5355,14 +6741,18 @@ export default function App() {
 
             if (spell.detonateReactionAction && prevEl) {
               nextStatuses.splice(elemIdx, 1);
-              reactionBonusDmg = 38;
-              reactionTitle = '¡CATALIZADOR!';
+              reactionBonusDmg = Math.round(38 * catalizadorMult);
+              reactionTitle =
+                reactionCombosAtCast > 0
+                  ? `¡CATALIZADOR +${reactionCombosAtCast * 20}%!`
+                  : '¡CATALIZADOR!';
               reactionVfx = 'elem_convergence';
               upsertStatus({ type: 'vulnerable', turns: 2, value: 20 });
               nextHp = Math.max(0, nextHp - reactionBonusDmg);
             } else if (spell.appliesElementStatus) {
               const newEl = spell.appliesElementStatus;
               if (prevEl && prevEl !== newEl) {
+                triggeredElementalCombo = true;
                 nextStatuses.splice(elemIdx, 1);
                 const pair = [prevEl, newEl].sort().join('+');
                 if (pair === 'fire+water') {
@@ -5423,15 +6813,17 @@ export default function App() {
             }
             if (u.id === freshCaster.id) {
               const nextLastEl = u.archetype === 'elemental_mage' ? spell.element : u.lastElementCast;
+              const nextCombos = triggeredElementalCombo ? (u.reactionCombos ?? 0) + 1 : u.reactionCombos;
               if (spell.maxCastsPerTarget && target.team === 'enemy') {
                 const prevHits = u.hitsByTarget ?? {};
                 return {
                   ...u,
                   lastElementCast: nextLastEl,
+                  reactionCombos: nextCombos,
                   hitsByTarget: { ...prevHits, [target.id]: (prevHits[target.id] ?? 0) + 1 },
                 };
               }
-              return { ...u, lastElementCast: nextLastEl };
+              return { ...u, lastElementCast: nextLastEl, reactionCombos: nextCombos };
             }
             return u;
           });
@@ -5451,9 +6843,12 @@ export default function App() {
             else if (reactionVfx === 'reaction_inferno') sfx.fire();
             else sfx.air();
             spawnVfx(reactionVfx, spell.element, target.pos, target.pos);
-            spawnPopup(target.pos, `${reactionTitle} -${reactionBonusDmg}`, 'crit');
+            spawnPopup(target.pos, reactionTitle, 'status');
+            spawnPopup(target.pos, `-${reactionBonusDmg}`, 'crit');
             addLog(
-              `¡Reacción elemental en ${target.name}: ${reactionTitle} (-${reactionBonusDmg} daño extra)!`,
+              spell.detonateReactionAction && reactionCombosAtCast > 0
+                ? `¡${reactionTitle} en ${target.name} (-${reactionBonusDmg} daño extra, +${reactionCombosAtCast * 20}% por ${reactionCombosAtCast} comb.)!`
+                : `¡Reacción elemental en ${target.name}: ${reactionTitle} (-${reactionBonusDmg} daño extra)!`,
               'player',
               spell.element
             );
@@ -5481,6 +6876,9 @@ export default function App() {
                 ? ' ▼'
                 : '';
           const timingBadge = timingOutcome && timingOutcome.bonusText ? ` ${timingOutcome.bonusText}` : '';
+          if (spell.detonateReactionAction && !reactionVfx && reactionCombosAtCast > 0) {
+            spawnPopup(target.pos, `CATALIZADOR +${reactionCombosAtCast * 20}%`, 'status');
+          }
           spawnPopup(
             target.pos,
             `-${calc.amount}${calc.isCrit ? '!' : ''}${timingBadge}${suffix}`,
@@ -5505,17 +6903,18 @@ export default function App() {
           if (bleedBurstDmg > 0) {
             triggerShake();
             sfx.fire();
-            spawnVfx('explosion', 'fire', target.pos, target.pos);
-            spawnPopup(target.pos, `${bleedDoubleDrop ? '×2 GOTAS · ' : ''}SANGRADO -${bleedBurstDmg}!`, 'crit');
+            spawnVfx('bleed_dagger_burst', 'fire', target.pos, target.pos);
+            spawnPopup(target.pos, `${bleedDoubleDrop ? '×2 GOTAS · ' : ''}SANGRADO`, 'status');
+            spawnPopup(target.pos, `-${bleedBurstDmg}!`, 'crit');
             addLog(
-              `¡3 gotas de sangre en ${target.name}${bleedDoubleDrop ? ' (Doble gota desde el humo)' : ''}! Estalla Sangrado (-${bleedBurstDmg}, 10% de su Vida Máxima).`,
+              `¡3 marcas de sangre en ${target.name}${bleedDoubleDrop ? ' (Doble marca)' : ''}! Cuchillo sangrante (-${bleedBurstDmg}, 70 + 10% de su Vida Actual).`,
               'player',
               'fire'
             );
           } else if (bleedMarkCount > 0) {
             spawnPopup(target.pos, `${bleedDoubleDrop ? 'DOBLE ' : ''}GOTA ${bleedMarkCount}/3`, 'status');
             if (bleedDoubleDrop) {
-              addLog(`¡Desde el humo, ${freshCaster.name} aplica 2 gotas de sangre a ${target.name}!`, 'player', 'air');
+              addLog(`¡${freshCaster.name} aplica 2 marcas de sangre a ${target.name}!`, 'player', 'air');
             }
           }
 
@@ -6135,6 +7534,77 @@ export default function App() {
     });
   };
 
+  const handleBuyLevelUp = (heroId: string) => {
+    const heroProg = progression.heroes[heroId];
+    if (!heroProg) return;
+    const cost = goldCostForNextLevel(heroProg.level);
+    if (progression.gold < cost) return;
+    sfx.levelUp();
+    setProgression((prev) => {
+      const cur = prev.heroes[heroId];
+      if (!cur) return prev;
+      const curCost = goldCostForNextLevel(cur.level);
+      if (prev.gold < curCost) return prev;
+      return {
+        ...prev,
+        gold: prev.gold - curCost,
+        heroes: {
+          ...prev.heroes,
+          [heroId]: {
+            ...cur,
+            level: cur.level + 1,
+            xp: 0,
+          },
+        },
+      };
+    });
+  };
+
+  const handleResetHeroLevel = (heroId: string) => {
+    sfx.click();
+    setProgression((prev) => {
+      const cur = prev.heroes[heroId];
+      if (!cur) return prev;
+      // Safely unequip items requiring level > 1 (items remain in ownedRelics)
+      const nextEquipment = { ...cur.equipment };
+      (['helmet', 'chest', 'boots', 'relic', 'rune'] as EquipmentSlot[]).forEach((slot) => {
+        const id = nextEquipment[slot];
+        if (!id) return;
+        const item = RELICS.find((r) => r.id === id);
+        if (item && (item.minLevel ?? 1) > 1) {
+          nextEquipment[slot] = null;
+        }
+      });
+      return {
+        ...prev,
+        heroes: {
+          ...prev.heroes,
+          [heroId]: {
+            ...cur,
+            level: 1,
+            xp: 0,
+            relicId: nextEquipment.rune ?? nextEquipment.relic ?? null,
+            equipment: nextEquipment,
+          },
+        },
+      };
+    });
+  };
+
+  const handleSelectSecondHero = (heroId: string | null) => {
+    sfx.click();
+    setProgression((prev) => {
+      if (!heroId) {
+        return { ...prev, secondHeroId: null };
+      }
+      if (heroId === prev.selectedHeroId) return prev;
+      const firstLvl = prev.heroes[prev.selectedHeroId]?.level ?? 1;
+      const secondLvl = prev.heroes[heroId]?.level ?? 1;
+      if (firstLvl < DUO_REQUIRED_LEVEL || secondLvl < DUO_REQUIRED_LEVEL) return prev;
+      return { ...prev, secondHeroId: heroId };
+    });
+  };
+
   const toggleMute = () => {
     setProgression((prev) => ({ ...prev, muted: !prev.muted }));
   };
@@ -6151,13 +7621,37 @@ export default function App() {
     dungeon.id === 'claro_bestias_niv12' ||
     dungeon.id === 'arboleda_alce_niv13' ||
     dungeon.id === 'pradera_tigre_niv14';
-  const isDragonBattle = !dungeon.id.includes('grifo') && !isUnicornBattle;
+  const isShadowBattle =
+    dungeon.id === 'valle_sombras_niv16' ||
+    dungeon.id === 'valle_sombras_niv17' ||
+    dungeon.id === 'bosque_eclipse_niv18' ||
+    dungeon.id === 'bosque_eclipse_niv19' ||
+    dungeon.id === 'mazmorra_sombras_eclipse';
+  const isHeavenBattle =
+    dungeon.id === 'puertas_cielo_luz_niv21' ||
+    dungeon.id === 'puertas_cielo_luz_niv22' ||
+    dungeon.id === 'pasillos_luz_niv23' ||
+    dungeon.id === 'pasillos_luz_niv24' ||
+    dungeon.id === 'mazmorra_cielo_luz';
+  const isDragonBattle = !dungeon.id.includes('grifo') && !isUnicornBattle && !isShadowBattle && !isHeavenBattle;
   const isGoldTempleBattle = dungeon.id === 'mazmorra_grifo_dorado';
   const isDragonWorldZone =
     worldZoneId === 'map_west' || worldZoneId === 'map_east' || worldZoneId === 'map_dungeon';
   const showVolcanoBackdrop =
     (screen === 'battle' && isDragonBattle) || (screen === 'world' && isDragonWorldZone);
   const showGoldTempleBackdrop = screen === 'battle' && isGoldTempleBattle;
+  const showHeavenBackdrop =
+    (screen === 'battle' && isHeavenBattle) ||
+    (screen === 'world' &&
+      (worldZoneId === 'map_heaven_gates' ||
+        worldZoneId === 'map_heaven_halls' ||
+        worldZoneId === 'map_heaven_sanctum'));
+  const showShadowBackdrop =
+    (screen === 'battle' && isShadowBattle) ||
+    (screen === 'world' &&
+      (worldZoneId === 'map_shadows_valley' ||
+        worldZoneId === 'map_shadows_forest' ||
+        worldZoneId === 'map_shadows_citadel'));
   const showUnicornBackdrop =
     (screen === 'battle' && isUnicornBattle) ||
     (screen === 'world' &&
@@ -6168,41 +7662,53 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen w-full flex flex-col overflow-hidden">
-      {/* Full-bleed sky / volcanic magma / golden temple / unicorn sanctuary backdrop */}
+      {/* Full-bleed sky / volcanic magma / golden temple / unicorn sanctuary / shadow eclipse / heavenly light backdrop */}
       <div className="fixed inset-0 -z-10">
         <img
           src={
-            showUnicornBackdrop
-              ? GAME_ASSETS.unicornArenaBackdrop
-              : showGoldTempleBackdrop
-                ? GAME_ASSETS.goldTempleBackdrop
-                : showVolcanoBackdrop
-                  ? GAME_ASSETS.volcanoArenaBackdrop
-                  : GAME_ASSETS.arenaBackdrop
+            showHeavenBackdrop
+              ? GAME_ASSETS.heavenArenaBackdrop
+              : showShadowBackdrop
+                ? GAME_ASSETS.shadowArenaBackdrop
+                : showUnicornBackdrop
+                  ? GAME_ASSETS.unicornArenaBackdrop
+                  : showGoldTempleBackdrop
+                    ? GAME_ASSETS.goldTempleBackdrop
+                    : showVolcanoBackdrop
+                      ? GAME_ASSETS.volcanoArenaBackdrop
+                      : GAME_ASSETS.arenaBackdrop
           }
           alt=""
           referrerPolicy="no-referrer"
           className={`w-full h-full object-cover transition-all duration-500 ${
-            showUnicornBackdrop
-              ? 'blur-[2.5px] scale-105 brightness-95'
-              : showVolcanoBackdrop
-                ? 'blur-[4px] scale-105 brightness-75'
-                : showGoldTempleBackdrop
+            showHeavenBackdrop
+              ? 'blur-[3px] scale-105 brightness-105'
+              : showShadowBackdrop
+                ? 'blur-[2px] scale-105 brightness-95'
+                : showUnicornBackdrop
                   ? 'blur-[2.5px] scale-105 brightness-95'
-                  : ''
+                  : showVolcanoBackdrop
+                    ? 'blur-[4px] scale-105 brightness-75'
+                    : showGoldTempleBackdrop
+                      ? 'blur-[2.5px] scale-105 brightness-95'
+                      : ''
           }`}
         />
         <div
           className={`absolute inset-0 transition-colors duration-500 ${
-            showUnicornBackdrop
-              ? 'bg-gradient-to-b from-[#e0e7ff]/28 via-[#c4b5fd]/14 to-[#312e81]/48'
-              : showGoldTempleBackdrop
-                ? 'bg-gradient-to-b from-[#fff3c4]/28 via-[#f59e0b]/12 to-[#78350f]/48'
-                : showVolcanoBackdrop
-                  ? 'bg-gradient-to-b from-[#2b0c06]/65 via-[#1c0804]/45 to-[#140503]/78'
-                  : screen === 'battle'
-                    ? 'bg-gradient-to-b from-[#0e2d42]/35 via-transparent to-[#0f2334]/55'
-                    : 'bg-gradient-to-b from-[#0d273a]/52 via-[#0f2d42]/32 to-[#0b1f2e]/68'
+            showHeavenBackdrop
+              ? 'bg-gradient-to-b from-[#fef9c3]/32 via-[#bae6fd]/16 to-[#92400e]/28'
+              : showShadowBackdrop
+                ? 'bg-gradient-to-b from-[#1e1b4b]/55 via-[#3b0764]/20 to-[#090714]/72'
+                : showUnicornBackdrop
+                  ? 'bg-gradient-to-b from-[#e0e7ff]/28 via-[#c4b5fd]/14 to-[#312e81]/48'
+                  : showGoldTempleBackdrop
+                    ? 'bg-gradient-to-b from-[#fff3c4]/28 via-[#f59e0b]/12 to-[#78350f]/48'
+                    : showVolcanoBackdrop
+                      ? 'bg-gradient-to-b from-[#2b0c06]/65 via-[#1c0804]/45 to-[#140503]/78'
+                      : screen === 'battle'
+                        ? 'bg-gradient-to-b from-[#0e2d42]/35 via-transparent to-[#0f2334]/55'
+                        : 'bg-gradient-to-b from-[#0d273a]/52 via-[#0f2d42]/32 to-[#0b1f2e]/68'
           }`}
         />
       </div>
@@ -6313,7 +7819,11 @@ export default function App() {
                         heroHoldTimerRef.current = window.setTimeout(() => {
                           heroHoldFiredRef.current = true;
                           sfx.selectSpell();
-                          setProgression((prev) => ({ ...prev, selectedHeroId: h.id }));
+                          setProgression((prev) => ({
+                            ...prev,
+                            selectedHeroId: h.id,
+                            secondHeroId: prev.secondHeroId === h.id ? null : prev.secondHeroId,
+                          }));
                           setPreviewHeroId(h.id);
                         }, 320);
                       }}
@@ -6326,7 +7836,11 @@ export default function App() {
                           return;
                         }
                         sfx.selectSpell();
-                        setProgression((prev) => ({ ...prev, selectedHeroId: h.id }));
+                        setProgression((prev) => ({
+                          ...prev,
+                          selectedHeroId: h.id,
+                          secondHeroId: prev.secondHeroId === h.id ? null : prev.secondHeroId,
+                        }));
                         setPreviewHeroId(h.id);
                       }}
                       className={`panel-parchment rounded-2xl p-2 sm:p-2.5 flex flex-col items-center gap-2 transition-transform cursor-pointer ${
@@ -6367,7 +7881,11 @@ export default function App() {
                 }}
                 className="btn-tactile px-8 py-3.5 rounded-2xl bg-[#c9382b] text-[#fffaf0] font-display text-xl font-bold border-3 border-[#3b1c0f] shadow-[0_5px_0_#3b1c0f] cursor-pointer"
               >
-                Entrar a Mundo 1 ({getHeroDef(progression.selectedHeroId).name})
+                Entrar a Mundo 1 (
+                {isDuoActive(progression) && progression.secondHeroId
+                  ? `${getHeroDef(progression.selectedHeroId).name} + ${getHeroDef(progression.secondHeroId).name}`
+                  : getHeroDef(progression.selectedHeroId).name}
+                )
               </button>
             </div>
           </div>
@@ -6703,7 +8221,14 @@ export default function App() {
                 statusEntries.push({
                   key: `bleed-${idx}`,
                   label: `Sangrado (${st.value}/3)`,
-                  detail: 'Al llegar a 3 gotas: 10% de la Vida Máxima',
+                  detail: 'Al llegar a 3 marcas: cuchillo sangrante (70 + 10% vida actual)',
+                  isBuff: false,
+                });
+              } else if (st.type === 'poison') {
+                statusEntries.push({
+                  key: `poison-${idx}`,
+                  label: 'Veneno',
+                  detail: `${st.value} daño al final de su turno · ${st.turns}t (no acumulable)`,
                   isBuff: false,
                 });
               }
@@ -7022,6 +8547,14 @@ export default function App() {
                           ★ {Math.min(3, Math.max(0, activeUnit.stylePoints ?? 0))}/3
                         </span>
                       )}
+                      {activeUnit.archetype === 'reaction_mage' && (activeUnit.reactionCombos ?? 0) > 0 && (
+                        <span
+                          className="inline-flex items-center gap-0.5 tabular-nums text-[#7e22ce]"
+                          title="Bono de daño del Catalizador Astral (+20% por combinación elemental)"
+                        >
+                          ✦ +{(activeUnit.reactionCombos ?? 0) * 20}% ({activeUnit.reactionCombos}c)
+                        </span>
+                      )}
                       {Boolean(activeUnit.pushDmg && activeUnit.pushDmg > 0) && (
                         <span className="inline-flex items-center gap-0.5 text-[#92400e]" title="Daño por empuje fijo">
                           Emp. +{activeUnit.pushDmg}
@@ -7124,7 +8657,7 @@ export default function App() {
                               disabled={cantAfford}
                               onClick={() => {
                                 sfx.selectSpell();
-                                if (sp.shurikenRecastAction) {
+                                if (sp.shurikenRecastAction || sp.katonSmokeAction) {
                                   void handleCastSpell(activeUnit, sp, activeUnit.pos);
                                   return;
                                 }
@@ -7167,6 +8700,16 @@ export default function App() {
                                     ★{Math.min(3, activeUnit.stylePoints ?? 0)}
                                   </div>
                                 )}
+                              {activeUnit.archetype === 'reaction_mage' &&
+                                sp.detonateReactionAction &&
+                                (activeUnit.reactionCombos ?? 0) > 0 && (
+                                  <div
+                                    className="absolute bottom-0.5 right-1 text-[9px] font-black leading-none tabular-nums"
+                                    style={{ color: isSelected ? '#fef08a' : '#7e22ce' }}
+                                  >
+                                    +{(activeUnit.reactionCombos ?? 0) * 20}%
+                                  </div>
+                                )}
                               <SpellGlyph spellId={sp.id} element={sp.element} className="spell-btn-glyph w-5 h-5 mt-1" />
                               <span className="text-[10.5px] font-bold truncate max-w-[96px] leading-tight mt-0.5">
                                 {sp.id === 'salto_falange'
@@ -7178,8 +8721,12 @@ export default function App() {
                                       : sp.id === 'clon_permuta'
                                         ? 'Permuta'
                                         : sp.id === 'bomba_humo'
-                                          ? 'Humo'
-                                          : sp.infiniteScalePct && (activeUnit.spellStacks?.[sp.id] ?? 0) > 0
+                                          ? sp.katonSmokeAction
+                                            ? 'Katon'
+                                            : 'Humo'
+                                          : sp.id === 'corte_sombrio' && sp.applyStatus?.type === 'poison'
+                                            ? 'Dardo'
+                                            : sp.infiniteScalePct && (activeUnit.spellStacks?.[sp.id] ?? 0) > 0
                                             ? `${sp.name} +${Math.round((activeUnit.spellStacks?.[sp.id] ?? 0) * sp.infiniteScalePct * 100)}%`
                                             : sp.name.split(' ')[0] === 'Bala'
                                               ? sp.name.replace('Bala ', '')
@@ -7236,12 +8783,12 @@ export default function App() {
                 <p className="text-sm text-[#4a3628]">
                   {stageIdx + 1 === dungeon.stages.length - 1 ? (
                     <>
-                      Tus héroes recuperan aliento (+42% PV). ¡Prepárate para la oleada final contra{' '}
+                      Tus héroes recuperan aliento (+50% PV y reviven a mitad de vida). ¡Prepárate para la oleada final contra{' '}
                       <strong>{dungeon.bossName}</strong> y sus escoltas!
                     </>
                   ) : (
                     <>
-                      Tus héroes recuperan aliento (+42% PV) y se preparan para la oleada{' '}
+                      Tus héroes recuperan aliento (+50% PV y reviven a mitad de vida) y se preparan para la oleada{' '}
                       <strong>
                         {stageIdx + 2} de {dungeon.stages.length}
                       </strong>
@@ -7372,6 +8919,9 @@ export default function App() {
         <InventoryModal
           progression={progression}
           onEquipItem={handleEquipItem}
+          onBuyLevelUp={handleBuyLevelUp}
+          onResetLevel={handleResetHeroLevel}
+          onSelectSecondHero={handleSelectSecondHero}
           onClose={() => setInventoryOpen(false)}
         />
       )}
@@ -7381,6 +8931,8 @@ export default function App() {
           progression={progression}
           defaultTier={shopTier}
           onBuyItem={handleBuyRelic}
+          onBuyLevelUp={handleBuyLevelUp}
+          onResetLevel={handleResetHeroLevel}
           onClose={() => setShopTier(null)}
         />
       )}
@@ -7390,7 +8942,11 @@ export default function App() {
           hero={getHeroDef(previewHeroId)}
           onPlay={() => {
             sfx.selectSpell();
-            setProgression((prev) => ({ ...prev, selectedHeroId: previewHeroId }));
+            setProgression((prev) => ({
+              ...prev,
+              selectedHeroId: previewHeroId,
+              secondHeroId: prev.secondHeroId === previewHeroId ? null : prev.secondHeroId,
+            }));
             setPreviewHeroId(null);
             setActiveWorldEncounter(null);
             setScreen('world');

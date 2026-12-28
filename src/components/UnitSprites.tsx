@@ -2284,6 +2284,544 @@ export const DragonSprite: React.FC<{
     );
   }
 
+  if (variant === 'shadow_steed') {
+    const sScale = 1.24;
+    return (
+      <g transform={`scale(${flip * sScale}, ${sScale})`}>
+        <g className="animate-dragon-breath">
+          <ellipse cx="2" cy="-26" rx="30" ry="20" fill="rgba(88,28,135,0.22)" stroke="#7c3aed" strokeWidth="1.1" strokeDasharray="5 5" className="animate-portal-pulse" />
+          {/* Tattered spectral back wing */}
+          <g className="animate-wing-flap">
+            <path d="M-2,-28 C0,-43 5,-58 10,-65 C15,-57 21,-51 27,-48 C20,-43 15,-37 11,-31 C7,-33 3,-30 -2,-28 Z" fill="#1e1b2e" stroke="#09090b" strokeWidth="1.3" strokeLinejoin="round" />
+            <path d="M10,-65 L12,-42 M10,-65 L19,-48" stroke="#7c3aed" strokeWidth="1" opacity="0.7" />
+          </g>
+          {/* Wispy violet-black tail */}
+          <g className="animate-tail-sway">
+            <path d="M16,-24 C25,-31 34,-23 35,-9 C33,-3 30,2 28,6 C27,-4 24,-12 20,-16 C18,-12 16,-7 15,-2 Z" fill="#18122b" stroke="#09090b" strokeWidth="1.2" strokeLinejoin="round" />
+            <path d="M19,-22 C27,-24 32,-17 32,-6" fill="none" stroke="#a855f7" strokeWidth="1" opacity="0.7" />
+          </g>
+          {/* Slender skeletal legs */}
+          <path d="M11,-17 L16,-8 L12,3 L14,5 L19,-8 L14,-17 Z" fill="#18122b" stroke="#09090b" strokeWidth="1.2" />
+          <path d="M16,-16 L21,-6 L16,0 L18.5,2 L24,-6 L19,-17 Z" fill="#231942" stroke="#09090b" strokeWidth="1.2" />
+          <path d="M-10,-18 L-17,-13 L-14,-4 L-16,-2 L-12,-2.5 L-15,-12 L-8,-17 Z" fill="#18122b" stroke="#09090b" strokeWidth="1.2" />
+          <path d="M-6,-17 L-9,-8 L-10,3.5 L-7.5,3.5 L-6.5,-8 L-3,-16 Z" fill="#231942" stroke="#09090b" strokeWidth="1.2" />
+          {/* Gaunt shadow body with glowing violet ribs */}
+          <path d="M-13,-24 C-10,-31 1,-31 8,-28 C14,-26 18,-26 20,-22 C18,-16 14,-15 9,-16 C5,-18 2,-12 -4,-13 C-9,-14 -13,-18 -13,-24 Z" fill="#1e1b2e" stroke="#09090b" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M-7,-26 C-9,-21 -8,-17 -5,-15 M-3.5,-27 C-5,-21 -4,-17 -1,-14.5 M0,-27 C-1.5,-21 -0.5,-17 2.5,-15 M3.5,-26 C2,-21 3,-17 6,-15.5" fill="none" stroke="#67e8f9" strokeWidth="1.15" opacity="0.78" strokeLinecap="round" />
+          {/* Neck & front wing */}
+          <path d="M-12,-23 C-15,-32 -16,-39 -12,-44 L-6,-41 C-8,-35 -6,-28 -3,-22 Z" fill="#18122b" stroke="#09090b" strokeWidth="1.4" />
+          <g className="animate-wing-flap">
+            <path d="M-5,-27 C-4,-42 1,-56 7,-69 C11,-63 18,-58 24,-57 C20,-51 16,-46 13,-42 C17,-42 20,-41 22,-38 C16,-37 11,-34 8,-29 C3,-30 -1,-28 -5,-27 Z" fill="#2b2147" stroke="#09090b" strokeWidth="1.5" strokeLinejoin="round" />
+            <path d="M-2,-28 C-1,-41 3,-55 7,-68 M7,-68 L10,-39 M7,-68 L16,-49 M7,-68 L23,-57" fill="none" stroke="#9333ea" strokeWidth="1.1" opacity="0.78" strokeLinecap="round" />
+          </g>
+          {/* Smoky mane */}
+          <g className="animate-cape-sway">
+            <path d="M-11,-44 C-17,-40 -19,-32 -16,-23 L-13,-28 L-11,-21 L-8,-29 L-6,-24 C-4,-32 -4,-39 -8,-44 Z" fill="#3b0764" stroke="#09090b" strokeWidth="1" opacity="0.92" />
+          </g>
+          {/* Skull-like head & cyan eye */}
+          <path d="M-10,-46 L-26,-35 L-25,-30.5 L-21,-32 L-19,-30 L-11,-36 L-6,-42 Z" fill="#1e1b2e" stroke="#09090b" strokeWidth="1.4" strokeLinejoin="round" />
+          <polygon points="-10,-45 -7,-54 -5.5,-44" fill="#18122b" stroke="#09090b" strokeWidth="1.2" />
+          <circle cx="-13.5" cy="-40.5" r="2" fill="#09090b" />
+          <circle cx="-13.7" cy="-40.5" r="1.4" fill="#67e8f9" className="animate-portal-pulse" />
+          <circle cx="-21" cy="-50" r="1.2" fill="#c084fc" opacity="0.75" className="animate-portal-pulse" />
+          <circle cx="22" cy="-44" r="1.3" fill="#67e8f9" opacity="0.65" className="animate-portal-pulse" />
+        </g>
+      </g>
+    );
+  }
+
+  if (variant === 'shadow_hound') {
+    const hScale = 1.2;
+    return (
+      <g transform={`scale(${flip * hScale}, ${hScale})`}>
+        <g className="animate-dragon-breath">
+          <ellipse cx="2" cy="-18" rx="28" ry="15" fill="rgba(59,7,100,0.25)" stroke="#a855f7" strokeWidth="1.1" strokeDasharray="5 4" className="animate-portal-pulse" />
+          {/* Wispy spiked shadow tail */}
+          <g className="animate-tail-sway">
+            <path d="M16,-19 C26,-29 33,-24 34,-15 C30,-18 27,-13 24,-10 C22,-14 19,-14 16,-16 Z" fill="#1e1b2e" stroke="#09090b" strokeWidth="1.2" strokeLinejoin="round" />
+            <path d="M18,-18 C25,-25 30,-22 31,-16" fill="none" stroke="#c084fc" strokeWidth="1" opacity="0.75" />
+          </g>
+          {/* Legs */}
+          <path d="M10,-14 L15,-6 L12,3 L15,3 L18,-6 L13,-14 Z" fill="#18122b" stroke="#09090b" strokeWidth="1.2" />
+          <path d="M15,-14 L21,-5 L18,4 L21,4 L24,-5 L18,-14 Z" fill="#2e1065" stroke="#09090b" strokeWidth="1.2" />
+          <path d="M-12,-14 L-16,-5 L-17,3.5 L-14,3.5 L-13,-5 L-9,-14 Z" fill="#18122b" stroke="#09090b" strokeWidth="1.2" />
+          <path d="M-7,-14 L-10,-5 L-11,4.5 L-8,4.5 L-7,-5 L-4,-14 Z" fill="#2e1065" stroke="#09090b" strokeWidth="1.2" />
+          {/* Lean skeletal wolf body + jagged shadow spine */}
+          <path d="M-14,-21 C-10,-28 2,-28 11,-24 C16,-22 19,-21 19,-16 C16,-11 11,-11 6,-13 C1,-15 -5,-11 -11,-13 C-15,-15 -16,-18 -14,-21 Z" fill="#1e1b2e" stroke="#09090b" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M-10,-26 L-7,-32 L-3,-27 L1,-33 L5,-26 L10,-30 L13,-24" fill="#3b0764" stroke="#09090b" strokeWidth="1" strokeLinejoin="round" />
+          {/* Exposed glowing ribs */}
+          <path d="M-7,-23 C-9,-19 -8,-15 -5,-14 M-3,-24 C-5,-19 -4,-15 -1,-13.5 M1,-23 C-1,-19 0,-15 3,-14 M5,-22 C3,-19 4,-16 7,-15" fill="none" stroke="#a855f7" strokeWidth="1.2" strokeLinecap="round" opacity="0.85" />
+          {/* Snarling wolf skull head */}
+          <path d="M-12,-24 L-21,-30 L-31,-23 L-29,-18 L-23,-19 L-20,-15 L-12,-17 Z" fill="#18122b" stroke="#09090b" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M-28,-19.5 L-26.5,-21 L-25,-19.2 L-23.5,-21 L-22,-19" fill="none" stroke="#e2e8f0" strokeWidth="1" strokeLinejoin="round" />
+          <polygon points="-14,-27 -11,-36 -8,-25" fill="#1e1b2e" stroke="#09090b" strokeWidth="1.2" />
+          <polygon points="-18,-27 -16,-34 -13,-26" fill="#2e1065" stroke="#09090b" strokeWidth="1.1" />
+          <circle cx="-19" cy="-24" r="2.2" fill="#09090b" />
+          <circle cx="-19.2" cy="-24" r="1.45" fill="#38bdf8" className="animate-portal-pulse" />
+        </g>
+      </g>
+    );
+  }
+
+  if (variant === 'shadow_raven') {
+    const rScale = 1.24;
+    return (
+      <g transform={`scale(${flip * rScale}, ${rScale}) translate(0, -10)`}>
+        <g className="animate-griffin-hover">
+          <ellipse cx="0" cy="-22" rx="28" ry="18" fill="rgba(15,23,42,0.28)" stroke="#67e8f9" strokeWidth="1" strokeDasharray="5 5" className="animate-portal-pulse" />
+          {/* Rear tattered raven wing */}
+          <g className="animate-wing-flap">
+            <path d="M-2,-24 C6,-38 18,-48 30,-44 C25,-37 22,-31 20,-26 C24,-25 26,-23 27,-20 C19,-18 11,-18 4,-20 Z" fill="#18122b" stroke="#09090b" strokeWidth="1.3" strokeLinejoin="round" />
+          </g>
+          {/* Ragged shadow tail feathers */}
+          <g className="animate-tail-sway">
+            <path d="M10,-16 L28,-8 L22,-5 L30,0 L16,-4 L20,2 L8,-10 Z" fill="#1e1b2e" stroke="#09090b" strokeWidth="1.2" strokeLinejoin="round" />
+          </g>
+          {/* Small bony talons */}
+          <path d="M-2,-10 L-5,-1 L-9,0 M-5,-1 L-3,2 M4,-11 L2,-2 L-2,-1" stroke="#09090b" strokeWidth="1.4" strokeLinecap="round" fill="none" />
+          {/* Obsidian raven torso */}
+          <ellipse cx="0" cy="-20" rx="13" ry="10" transform="rotate(-18 0 -20)" fill="#1e1b2e" stroke="#09090b" strokeWidth="1.5" />
+          <path d="M-6,-22 C-2,-20 2,-20 6,-22 M-4,-17 C0,-15 4,-16 7,-18" stroke="#c084fc" strokeWidth="1.1" fill="none" opacity="0.72" strokeLinecap="round" />
+          {/* Front giant tattered shadow wing */}
+          <g className="animate-wing-flap">
+            <path d="M-5,-22 C-12,-42 -2,-60 12,-66 C10,-56 14,-49 20,-45 C14,-42 10,-37 8,-31 C13,-31 16,-29 17,-25 C10,-24 3,-22 -5,-22 Z" fill="#2e1065" stroke="#09090b" strokeWidth="1.5" strokeLinejoin="round" />
+            <path d="M-2,-26 C-4,-42 2,-55 12,-65 M12,-65 L6,-34 M12,-65 L14,-46" fill="none" stroke="#67e8f9" strokeWidth="1.1" opacity="0.75" strokeLinecap="round" />
+          </g>
+          {/* Gothic skull beak head */}
+          <path d="M-8,-28 C-14,-35 -12,-43 -4,-42 C2,-41 4,-35 1,-29 Z" fill="#18122b" stroke="#09090b" strokeWidth="1.4" />
+          <path d="M-12,-36 L-28,-31 L-24,-28 L-10,-30 Z" fill="#0f172a" stroke="#09090b" strokeWidth="1.3" strokeLinejoin="round" />
+          <circle cx="-7" cy="-35.5" r="2.2" fill="#09090b" />
+          <circle cx="-7.2" cy="-35.5" r="1.45" fill="#e879f9" className="animate-portal-pulse" />
+          <circle cx="-18" cy="-48" r="1.4" fill="#67e8f9" opacity="0.8" className="animate-portal-pulse" />
+          <circle cx="24" cy="-34" r="1.3" fill="#c084fc" opacity="0.75" className="animate-portal-pulse" />
+        </g>
+      </g>
+    );
+  }
+
+  if (variant === 'shadow_drake') {
+    const dScale = 1.28;
+    return (
+      <g transform={`scale(${flip * dScale}, ${dScale})`}>
+        <g className="animate-dragon-breath">
+          {/* Dark eclipse aura ring */}
+          <ellipse
+            cx="0"
+            cy="-2"
+            rx="28"
+            ry="10"
+            fill="rgba(30,10,55,0.42)"
+            stroke="#c084fc"
+            strokeWidth="1.2"
+            strokeDasharray="6 4"
+            className="animate-portal-pulse"
+          />
+          {/* Rear tattered shadow wing */}
+          <g className="animate-wing-flap">
+            <path
+              d="M2,-28 C12,-48 26,-56 36,-48 C30,-40 26,-33 23,-26 C28,-24 30,-20 27,-16 C18,-18 10,-22 2,-28 Z"
+              fill="#180d29"
+              stroke="#09090b"
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+            />
+          </g>
+          {/* Spiked shadow tail */}
+          <g className="animate-tail-sway">
+            <path
+              d="M12,-14 C24,-10 34,-14 40,-24 L36,-14 L42,-8 L30,-8 C22,-4 15,-5 10,-10 Z"
+              fill="#1e1b2e"
+              stroke="#09090b"
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+            />
+          </g>
+          {/* Clawed legs */}
+          <path d="M-8,-10 L-11,1 L-16,3 M-11,1 L-8,4 M8,-10 L6,1 L2,3 M6,1 L9,4" stroke="#09090b" strokeWidth="2.8" strokeLinecap="round" fill="none" />
+          <path d="M-8,-10 L-11,1 M8,-10 L6,1" stroke="#3b0764" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+          {/* Armored obsidian dragon torso */}
+          <path
+            d="M-16,-14 C-18,-26 -6,-34 10,-28 C20,-24 22,-12 14,-8 C4,-4 -10,-6 -16,-14 Z"
+            fill="#1e1230"
+            stroke="#09090b"
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          {/* Glowing violet underbelly ribs */}
+          <path
+            d="M-12,-14 C-6,-10 4,-10 10,-14 M-9,-18 C-4,-15 4,-15 9,-18 M-6,-22 C-2,-20 4,-20 8,-22"
+            stroke="#a855f7"
+            strokeWidth="1.3"
+            fill="none"
+            strokeLinecap="round"
+            opacity="0.82"
+          />
+          {/* Front jagged skeletal shadow wing */}
+          <g className="animate-wing-flap">
+            <path
+              d="M-2,-26 C-8,-46 6,-62 22,-60 C16,-50 18,-42 25,-36 C17,-34 12,-29 10,-22 C16,-21 19,-18 17,-14 C9,-16 3,-20 -2,-26 Z"
+              fill="#2e1065"
+              stroke="#09090b"
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M0,-28 C2,-42 10,-53 20,-58 M20,-58 L10,-29 M20,-58 L18,-40"
+              fill="none"
+              stroke="#67e8f9"
+              strokeWidth="1.2"
+              opacity="0.78"
+              strokeLinecap="round"
+            />
+          </g>
+          {/* Neck & horned shadow dragon head */}
+          <path
+            d="M-10,-24 C-16,-32 -18,-40 -14,-44 C-10,-46 -6,-40 -4,-30 Z"
+            fill="#1e1230"
+            stroke="#09090b"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M-12,-42 L-30,-38 L-28,-32 L-16,-31 L-10,-36 Z"
+            fill="#180d29"
+            stroke="#09090b"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          {/* Twin swept-back horns */}
+          <path d="M-14,-42 L-4,-54 L-9,-40 M-18,-41 L-12,-52 L-14,-40" fill="#4c1d95" stroke="#09090b" strokeWidth="1.2" strokeLinejoin="round" />
+          {/* Glowing cyan-violet eye & fangs */}
+          <circle cx="-18" cy="-38" r="2.2" fill="#09090b" />
+          <circle cx="-18.3" cy="-38" r="1.4" fill="#67e8f9" className="animate-portal-pulse" />
+          <path d="M-27,-32 L-25,-29 L-23,-32 M-22,-31.5 L-20,-28.5 L-18,-31" fill="#e9d5ff" />
+          {/* Floating shadow embers */}
+          <circle cx="-26" cy="-46" r="1.6" fill="#c084fc" className="animate-portal-pulse" />
+          <circle cx="28" cy="-38" r="1.5" fill="#67e8f9" className="animate-portal-pulse" />
+          <circle cx="2" cy="-54" r="1.3" fill="#e879f9" opacity="0.85" className="animate-portal-pulse" />
+        </g>
+      </g>
+    );
+  }
+
+  if (variant === 'shadow_boss') {
+    const bScale = 1.56;
+    return (
+      <g transform={`scale(${flip * bScale}, ${bScale})`}>
+        <g className="animate-dragon-breath">
+          {/* Solar Eclipse halo behind Umbrion */}
+          <g transform="translate(2, -48)" className="animate-portal-pulse">
+            <circle cx="0" cy="0" r="26" fill="rgba(168,85,247,0.22)" stroke="#67e8f9" strokeWidth="1.8" strokeDasharray="8 5" />
+            <circle cx="0" cy="0" r="19" fill="#0b0817" stroke="#c084fc" strokeWidth="2.2" />
+          </g>
+          {/* Massive back wing */}
+          <g className="animate-wing-flap">
+            <path d="M-3,-28 C-2,-50 6,-70 15,-82 C21,-70 30,-62 38,-59 C29,-52 22,-44 16,-35 C10,-38 4,-33 -3,-28 Z" fill="#18122b" stroke="#09090b" strokeWidth="1.5" strokeLinejoin="round" />
+            <path d="M15,-82 L15,-48 M15,-82 L26,-58 M15,-82 L36,-59" stroke="#a855f7" strokeWidth="1.2" opacity="0.75" />
+          </g>
+          {/* Blazing violet flame tail */}
+          <g className="animate-tail-sway">
+            <path d="M18,-25 C31,-37 43,-28 45,-10 C42,-2 38,4 34,9 C32,-4 29,-13 24,-18 C21,-13 19,-7 17,-1 Z" fill="#581c87" stroke="#09090b" strokeWidth="1.3" strokeLinejoin="round" />
+            <path d="M22,-24 C32,-29 38,-20 38,-5" fill="none" stroke="#e879f9" strokeWidth="1.3" opacity="0.88" />
+          </g>
+          {/* Armored skeletal legs with violet flame hooves */}
+          <path d="M12,-18 L18,-9 L13,2 L15,4 L20,-9 L15,-18 Z" fill="#18122b" stroke="#09090b" strokeWidth="1.3" />
+          <path d="M17,-17 L24,-6 L17,0 L19.5,2 L26,-6.5 L20,-18 Z" fill="#2e1065" stroke="#09090b" strokeWidth="1.3" />
+          <path d="M-11,-19 L-19,-14 L-15,-4 L-17.5,-2 L-13,-2.5 L-17,-13 L-9,-18 Z" fill="#18122b" stroke="#09090b" strokeWidth="1.3" />
+          <path d="M-7,-18 L-10,-8 L-11,3.5 L-8.5,3.5 L-7.5,-8 L-4,-17 Z" fill="#2e1065" stroke="#09090b" strokeWidth="1.3" />
+          <circle cx="-9.5" cy="4.5" r="2.2" fill="#e879f9" opacity="0.7" className="animate-portal-pulse" />
+          <circle cx="19" cy="3" r="2" fill="#67e8f9" opacity="0.65" className="animate-portal-pulse" />
+          {/* Sovereign armored rib torso */}
+          <path d="M-14,-25 C-11,-33 1,-33 10,-29 C16,-27 21,-28 23,-23 C21,-17 16,-14 11,-16 C6,-18 2,-11 -5,-13 C-11,-14 -14,-19 -14,-25 Z" fill="#1e1b2e" stroke="#09090b" strokeWidth="1.7" strokeLinejoin="round" />
+          <path d="M-8,-27 C-10,-22 -9,-17 -6,-15 M-4,-28 C-6,-22 -5,-17 -2,-14.5 M0,-28 C-2,-22 -1,-17 2,-15 M4,-27 C2,-22 3,-18 6,-16 M8,-26 C6,-22 7,-19 9.5,-17.5" fill="none" stroke="#c084fc" strokeWidth="1.45" strokeLinecap="round" />
+          {/* Grand front wing */}
+          <g className="animate-wing-flap">
+            <path d="M-6,-28 C-6,-48 1,-67 10,-85 C16,-76 25,-70 33,-68 C28,-60 23,-54 19,-48 C24,-49 27,-47 29,-43 C21,-42 15,-38 11,-31 C5,-33 0,-31 -6,-28 Z" fill="#2e1065" stroke="#09090b" strokeWidth="1.7" strokeLinejoin="round" />
+            <path d="M-3,-30 C-2,-47 4,-65 10,-84 M10,-84 L13,-44 M10,-84 L21,-57 M10,-84 L31,-68" fill="none" stroke="#67e8f9" strokeWidth="1.3" strokeLinecap="round" opacity="0.82" />
+          </g>
+          {/* Neck + blazing violet flame mane */}
+          <path d="M-13,-24 C-16,-34 -17,-42 -13,-48 L-6,-44 C-9,-37 -7,-29 -4,-22 Z" fill="#18122b" stroke="#09090b" strokeWidth="1.6" />
+          <g className="animate-cape-sway">
+            <path d="M-12,-48 C-20,-43 -23,-33 -19,-22 L-16,-29 L-14,-20 L-11,-28 L-8,-20 L-6,-32 L-4,-25 C-2,-34 -3,-42 -8,-48 Z" fill="#9333ea" stroke="#2e1065" strokeWidth="1.2" opacity="0.92" />
+          </g>
+          {/* Crowned skull head with twin curved obsidian horns */}
+          <path d="M-11,-50 L-30,-37 L-29,-31.5 L-24,-33 L-21,-31 L-12,-38 L-6,-45 Z" fill="#1e1b2e" stroke="#09090b" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M-27,-33 L-25.5,-35 L-24,-33 L-22.5,-35.2 L-21,-33" fill="none" stroke="#e2e8f0" strokeWidth="1" />
+          {/* Twin curved shadow crown horns */}
+          <path d="M-12,-48 C-14,-59 -22,-64 -26,-62 C-21,-59 -17,-54 -15,-46 Z" fill="#09090b" stroke="#c084fc" strokeWidth="1.2" strokeLinejoin="round" />
+          <path d="M-8,-49 C-6,-62 2,-68 6,-65 C1,-61 -3,-55 -5,-47 Z" fill="#09090b" stroke="#67e8f9" strokeWidth="1.2" strokeLinejoin="round" />
+          {/* Small obsidian crown jewel */}
+          <polygon points="-11,-50 -9,-55 -7,-50 -9,-48" fill="#e879f9" stroke="#09090b" strokeWidth="0.9" />
+          {/* Blazing cyan-violet eye */}
+          <circle cx="-15" cy="-43.5" r="2.6" fill="#09090b" />
+          <circle cx="-15.2" cy="-43.5" r="1.8" fill="#67e8f9" className="animate-portal-pulse" />
+          <circle cx="-15.6" cy="-44" r="0.6" fill="#ffffff" />
+          {/* Floating eclipse sparks */}
+          <circle cx="-27" cy="-55" r="1.5" fill="#e879f9" opacity="0.85" className="animate-portal-pulse" />
+          <circle cx="28" cy="-50" r="1.6" fill="#67e8f9" opacity="0.8" className="animate-portal-pulse" />
+          <circle cx="-30" cy="-22" r="1.3" fill="#c084fc" opacity="0.75" className="animate-portal-pulse" />
+        </g>
+      </g>
+    );
+  }
+
+  if (variant === 'light_gold_dragon') {
+    const gScale = 1.24;
+    return (
+      <g transform={`scale(${flip * gScale}, ${gScale})`}>
+        <g className="animate-dragon-breath">
+          {/* Radiant golden solar halo behind dragon */}
+          <g transform="translate(0, -34)" className="animate-portal-pulse">
+            <circle cx="0" cy="0" r="24" fill="rgba(253,224,71,0.22)" stroke="#fde047" strokeWidth="1.6" strokeDasharray="7 5" />
+          </g>
+          {/* Back crystalline gold wing */}
+          <g className="animate-wing-flap-back">
+            <path d="M2,-25 C12,-58 34,-68 46,-40 C36,-38 24,-26 12,-20 Z" fill="#f59e0b" stroke="#78350f" strokeWidth="1.8" strokeLinejoin="round" />
+            <path d="M8,-26 L40,-48 M12,-24 L40,-37" stroke="#fef9c3" strokeWidth="1.6" strokeLinecap="round" opacity="0.92" />
+          </g>
+          {/* Luminous ivory & gold tail */}
+          <path d="M12,-10 C28,-8 36,4 44,-10 C40,6 28,14 10,4 Z" fill="#fffbeb" stroke="#78350f" strokeWidth="1.8" strokeLinejoin="round" className="animate-tail-sway" />
+          <path d="M39,-7 L46,-14 L42,-4 Z" fill="#fbbf24" stroke="#78350f" strokeWidth="1.2" className="animate-tail-sway" />
+          {/* Back leg */}
+          <path d="M6,-8 L12,6 L2,8 L0,-5 Z" fill="#fde68a" stroke="#78350f" strokeWidth="1.7" strokeLinejoin="round" />
+          {/* Sleek pearl-ivory body with gold chest plates */}
+          <path d="M-11,-30 C2,-35 20,-24 17,-4 C14,8 -6,10 -12,-4 C-16,-14 -16,-26 -11,-30 Z" fill="#fffbeb" stroke="#78350f" strokeWidth="2.1" strokeLinejoin="round" />
+          <path d="M-11,-21 C-2,-21 4,-12 2,2 C-4,6 -12,1 -13,-10 Z" fill="#fbbf24" stroke="#78350f" strokeWidth="1.5" />
+          <path d="M-11,-14 L2,-12 M-11,-8 L2,-6 M-9,-2 L1,-1" stroke="#fef9c3" strokeWidth="1.2" opacity="0.85" />
+          {/* Front clawed foot */}
+          <path d="M-9,-3 L-16,8 L-6,10 L-2,2 Z" fill="#fffbeb" stroke="#78350f" strokeWidth="1.8" strokeLinejoin="round" />
+          {/* Grand front golden feathered/crystal wing */}
+          <g className="animate-wing-flap">
+            <path d="M-2,-26 C4,-56 26,-68 38,-46 C28,-44 24,-34 18,-28 C23,-26 26,-23 26,-19 C16,-22 8,-19 -2,-20 Z" fill="#fde047" stroke="#78350f" strokeWidth="1.9" strokeLinejoin="round" />
+            <path d="M2,-27 L32,-48 M4,-24 L26,-35 M2,-22 L19,-26" stroke="#ffffff" strokeWidth="1.5" strokeLinecap="round" opacity="0.9" />
+          </g>
+          {/* Regal neck & head */}
+          <path d="M-10,-28 C-14,-39 -15,-47 -10,-52 L-3,-47 C-6,-39 -5,-31 -2,-24 Z" fill="#fffbeb" stroke="#78350f" strokeWidth="1.9" />
+          <path d="M-8,-52 L-29,-40 L-27,-34 L-19,-34 L-10,-39 L-4,-47 Z" fill="#fffbeb" stroke="#78350f" strokeWidth="1.9" strokeLinejoin="round" />
+          {/* Crown-like golden horns */}
+          <path d="M-10,-51 C-10,-62 -3,-68 1,-64 C-2,-59 -4,-54 -5,-48 Z" fill="#fbbf24" stroke="#78350f" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M-14,-50 C-18,-60 -24,-63 -26,-59 C-21,-56 -18,-52 -16,-46 Z" fill="#fde047" stroke="#78350f" strokeWidth="1.3" strokeLinejoin="round" />
+          {/* Glowing amber-white eye */}
+          <ellipse cx="-14" cy="-44" rx="2.6" ry="2.2" fill="#f59e0b" stroke="#78350f" strokeWidth="0.9" />
+          <circle cx="-14.6" cy="-44.4" r="0.9" fill="#ffffff" />
+          {/* Floating golden sparkles */}
+          <circle cx="-26" cy="-52" r="1.6" fill="#fef08a" className="animate-portal-pulse" />
+          <circle cx="24" cy="-54" r="1.5" fill="#ffffff" className="animate-portal-pulse" />
+          <circle cx="-28" cy="-24" r="1.3" fill="#fbbf24" className="animate-portal-pulse" />
+        </g>
+      </g>
+    );
+  }
+
+  if (variant === 'light_unicorn') {
+    const uScale = 1.24;
+    return (
+      <g transform={`scale(${flip * uScale}, ${uScale})`}>
+        <g className="animate-dragon-breath">
+          {/* Golden stardust glow matching user's winged gold unicorn artwork */}
+          <circle cx="-28" cy="-48" r="1.8" fill="#fef08a" className="animate-portal-pulse" />
+          <circle cx="26" cy="-56" r="1.7" fill="#fde047" className="animate-portal-pulse" />
+          <circle cx="32" cy="-24" r="1.4" fill="#fffbeb" className="animate-portal-pulse" />
+          <circle cx="-22" cy="-16" r="1.3" fill="#fbbf24" className="animate-portal-pulse" />
+          {/* Flowing silver-ivory & gold flame tail */}
+          <g className="animate-tail-sway">
+            <path d="M16,-25 C31,-30 41,-21 42,-6 C38,4 32,8 27,12 C28,-1 27,-12 20,-18 Z" fill="#fffbeb" stroke="#92400e" strokeWidth="1.4" strokeLinejoin="round" />
+            <path d="M21,-22 C31,-23 36,-15 35,-3 C32,2 29,4 26,6" fill="none" stroke="#fbbf24" strokeWidth="1.5" strokeLinecap="round" opacity="0.9" />
+          </g>
+          {/* Back golden feathered wing */}
+          <g className="animate-wing-flap-back">
+            <path d="M0,-28 C4,-54 18,-74 34,-82 C31,-66 28,-54 24,-45 C29,-47 34,-46 37,-42 C27,-39 18,-33 10,-26 Z" fill="#d97706" stroke="#78350f" strokeWidth="1.5" strokeLinejoin="round" />
+            <path d="M10,-32 L30,-74 M14,-30 L32,-58 M16,-28 L33,-44" stroke="#fef08a" strokeWidth="1.4" opacity="0.9" />
+          </g>
+          {/* Graceful white legs with feathered fetlocks & gold hooves */}
+          <path d="M11,-17 L16,-8 L12,3 L16,4 L20,-8 L15,-18 Z" fill="#fffbeb" stroke="#78350f" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M16,-16 L22,-6 L17,1 L21,2 L25,-6 L19,-17 Z" fill="#fef3c7" stroke="#78350f" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M-11,-19 L-19,-13 L-14,-2 L-10,-3 L-15,-13 L-8,-18 Z" fill="#fffbeb" stroke="#78350f" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M-6,-18 L-9,-8 L-10,3 L-6,3 L-5,-8 L-3,-17 Z" fill="#fef3c7" stroke="#78350f" strokeWidth="1.4" strokeLinejoin="round" />
+          {/* Golden hooves */}
+          <path d="M-14,-2 L-10,-3 L-9.5,0 L-14.5,0.5 Z" fill="#f59e0b" stroke="#78350f" strokeWidth="0.9" />
+          <path d="M-10,3 L-6,3 L-5.5,5.5 L-10.5,5.5 Z" fill="#f59e0b" stroke="#78350f" strokeWidth="0.9" />
+          <path d="M12,3 L16,4 L16.2,6 L11.5,5.5 Z" fill="#f59e0b" stroke="#78350f" strokeWidth="0.9" />
+          <path d="M17,1 L21,2 L21.2,4 L16.5,3.5 Z" fill="#f59e0b" stroke="#78350f" strokeWidth="0.9" />
+          {/* Pearlescent white horse torso with ornate golden filigree armor */}
+          <path d="M-14,-25 C-11,-34 2,-34 11,-30 C18,-27 21,-22 18,-16 C12,-10 -5,-11 -13,-18 C-16,-21 -16,-23 -14,-25 Z" fill="#ffffff" stroke="#78350f" strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M-11,-27 C-5,-23 0,-21 7,-24 M-8,-22 C-2,-17 5,-18 11,-21" fill="none" stroke="#f59e0b" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M-12,-28 L-6,-18 L-10,-15 L-15,-22 Z" fill="#fbbf24" stroke="#78350f" strokeWidth="1.1" strokeLinejoin="round" opacity="0.92" />
+          {/* Sweeping grand front golden feathered wing */}
+          <g className="animate-wing-flap">
+            <path d="M-5,-26 C-2,-52 12,-76 28,-88 C29,-74 26,-62 21,-52 C28,-54 35,-53 40,-48 C30,-44 23,-40 16,-35 C21,-35 26,-33 28,-29 C17,-29 6,-26 -5,-26 Z" fill="#fbbf24" stroke="#78350f" strokeWidth="1.8" strokeLinejoin="round" />
+            <path d="M0,-28 C4,-49 14,-70 28,-88 M10,-32 L26,-66 M12,-29 L34,-48 M9,-27 L25,-31" fill="none" stroke="#fffbeb" strokeWidth="1.6" strokeLinecap="round" opacity="0.95" />
+          </g>
+          {/* Arched neck & windswept luminous white-gold mane */}
+          <path d="M-12,-24 C-16,-35 -16,-44 -12,-50 L-4,-45 C-7,-37 -6,-29 -3,-22 Z" fill="#ffffff" stroke="#78350f" strokeWidth="1.7" />
+          <g className="animate-cape-sway">
+            <path d="M-12,-50 C-6,-56 1,-54 5,-44 C0,-43 -2,-36 1,-29 C-5,-31 -7,-27 -6,-23 C-10,-28 -11,-38 -12,-50 Z" fill="#fef9c3" stroke="#b45309" strokeWidth="1.2" strokeLinejoin="round" />
+          </g>
+          {/* Noble white unicorn head */}
+          <path d="M-11,-50 L-28,-38 L-27,-33 L-20,-33 L-11,-39 L-5,-46 Z" fill="#ffffff" stroke="#78350f" strokeWidth="1.7" strokeLinejoin="round" />
+          {/* Golden eyebrow filigree & warm golden eye */}
+          <path d="M-17,-45 L-11,-46" stroke="#f59e0b" strokeWidth="1.4" strokeLinecap="round" />
+          <circle cx="-14.5" cy="-43" r="1.9" fill="#d97706" />
+          <circle cx="-15" cy="-43.4" r="0.7" fill="#ffffff" />
+          {/* Spiral golden horn pointing majestically forward */}
+          <path d="M-13,-48 L-34,-64 L-16,-44 Z" fill="#fde047" stroke="#78350f" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M-17,-49 L-19,-46 M-22,-53 L-24,-50 M-27,-57 L-28.5,-54.5" stroke="#b45309" strokeWidth="1.2" />
+          {/* Bright stardust glint at horn tip */}
+          <circle cx="-34" cy="-64" r="2.2" fill="#ffffff" className="animate-portal-pulse" />
+        </g>
+      </g>
+    );
+  }
+
+  if (variant === 'light_elemental_dragon') {
+    const eScale = 1.2;
+    return (
+      <g transform={`scale(${flip * eScale}, ${eScale})`}>
+        <g className="animate-dragon-breath">
+          {/* Orbiting elemental prisms (fire, water, earth, air) fused with gold */}
+          <g className="animate-portal-pulse">
+            <polygon points="-24,-40 -21,-35 -24,-30 -27,-35" fill="#f97316" stroke="#fef08a" strokeWidth="1.2" />
+            <polygon points="22,-48 25,-43 22,-38 19,-43" fill="#38bdf8" stroke="#fef08a" strokeWidth="1.2" />
+            <polygon points="-26,-16 -23,-11 -26,-6 -29,-11" fill="#84cc16" stroke="#fef08a" strokeWidth="1.2" />
+            <polygon points="26,-18 29,-13 26,-8 23,-13" fill="#2dd4bf" stroke="#fef08a" strokeWidth="1.2" />
+          </g>
+          {/* Back gilded elemental wing */}
+          <g className="animate-wing-flap-back">
+            <path d="M2,-24 C16,-52 34,-50 36,-28 C26,-26 18,-18 10,-16 Z" fill="#b45309" stroke="#451a03" strokeWidth="2" strokeLinejoin="round" />
+            <path d="M8,-24 L29,-37" stroke="#67e8f9" strokeWidth="1.9" strokeLinecap="round" opacity="0.9" />
+          </g>
+          {/* Tail */}
+          <path d="M12,-8 C28,-6 35,4 42,-8 C38,4 28,12 10,4 Z" fill="#f59e0b" stroke="#451a03" strokeWidth="2" strokeLinejoin="round" className="animate-tail-sway" />
+          {/* Back leg */}
+          <path d="M6,-8 L12,6 L2,8 L0,-5 Z" fill="#d97706" stroke="#451a03" strokeWidth="1.8" strokeLinejoin="round" />
+          {/* Chunky armored gold elemental dragon body */}
+          <path d="M-10,-28 C2,-32 18,-22 16,-4 C14,8 -6,10 -12,-4 C-16,-14 -16,-24 -10,-28 Z" fill="#fbbf24" stroke="#451a03" strokeWidth="2.1" strokeLinejoin="round" />
+          <path d="M-11,-20 C-2,-20 4,-12 2,2 C-4,6 -12,1 -13,-10 Z" fill="#fef9c3" stroke="#78350f" strokeWidth="1.6" />
+          {/* Front clawed foot */}
+          <path d="M-9,-3 L-16,8 L-6,10 L-2,2 Z" fill="#f59e0b" stroke="#451a03" strokeWidth="1.8" strokeLinejoin="round" />
+          {/* Front radiant prism-gold wing */}
+          <g className="animate-wing-flap">
+            <path d="M-2,-24 C6,-50 24,-54 30,-32 C22,-30 14,-20 6,-16 Z" fill="#fde047" stroke="#78350f" strokeWidth="2" strokeLinejoin="round" />
+            <path d="M4,-24 L23,-38" stroke="#f97316" strokeWidth="1.8" strokeLinecap="round" opacity="0.9" />
+            <path d="M6,-20 L21,-28" stroke="#38bdf8" strokeWidth="1.5" strokeLinecap="round" opacity="0.9" />
+          </g>
+          {/* Head & golden crown horns */}
+          <path d="M-10,-26 C-16,-36 -14,-48 -4,-50 C4,-50 10,-42 8,-32 C2,-26 -6,-24 -10,-26 Z" fill="#fbbf24" stroke="#451a03" strokeWidth="2.1" strokeLinejoin="round" />
+          <path d="M-12,-42 L-23,-36 L-21,-30 L-10,-32 Z" fill="#fde047" stroke="#451a03" strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M-6,-49 L-2,-60 L2,-49 Z" fill="#fffbeb" stroke="#78350f" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M2,-48 L9,-58 L7,-45 Z" fill="#fffbeb" stroke="#78350f" strokeWidth="1.4" strokeLinejoin="round" />
+          {/* Luminous cyan-gold eye */}
+          <circle cx="-8" cy="-40" r="2.7" fill="#0f172a" />
+          <circle cx="-8.5" cy="-40" r="1.7" fill="#fef08a" />
+          <circle cx="-9" cy="-40.5" r="0.6" fill="#ffffff" />
+        </g>
+      </g>
+    );
+  }
+
+  if (variant === 'light_lettuce_toad') {
+    const fScale = 1.08;
+    if (isRolling) {
+      return (
+        <g transform={`scale(${flip * fScale}, ${fScale})`}>
+          <ellipse cx="14" cy="2" rx="14" ry="4" fill="rgba(253,224,71,0.52)" />
+          <g transform="translate(0, -21)">
+            <g className="animate-cabbage-roll">
+              <circle cx="0" cy="0" r="20.5" fill="#fef08a" stroke="#92400e" strokeWidth="2.1" />
+              <path d="M-19,-3 C-10,-16 8,-18 19,-6 C10,-2 -4,-2 -19,-3 Z" fill="#dcfce7" stroke="#854d0e" strokeWidth="1.5" strokeLinejoin="round" />
+              <path d="M-14,14 C-18,0 -6,-14 10,-14 C10,-2 2,10 -14,14 Z" fill="#fde047" stroke="#854d0e" strokeWidth="1.4" strokeLinejoin="round" />
+              <path d="M17,9 C6,19 -10,16 -16,5 C-5,0 7,1 17,9 Z" fill="#bbf7d0" stroke="#854d0e" strokeWidth="1.4" strokeLinejoin="round" />
+              <path d="M-14,-8 C-4,-14 8,-11 13,-2 M-11,10 C-2,14 9,10 14,2" fill="none" stroke="#ffffff" strokeWidth="1.9" strokeLinecap="round" opacity="0.92" />
+              <circle cx="-7" cy="-5" r="4.2" fill="#fffbeb" stroke="#854d0e" strokeWidth="1.3" />
+              <ellipse cx="-8" cy="-5" rx="2.3" ry="1.6" fill="#d97706" />
+              <circle cx="-6.6" cy="-6" r="0.8" fill="#ffffff" />
+            </g>
+            <path d="M18,-14 A22,22 0 0,1 22,10" fill="none" stroke="#fef9c3" strokeWidth="2.6" strokeLinecap="round" opacity="0.95" />
+            <path d="M15,16 A24,24 0 0,1 -6,21" fill="none" stroke="#fbbf24" strokeWidth="2" strokeLinecap="round" opacity="0.85" />
+          </g>
+        </g>
+      );
+    }
+    return (
+      <g transform={`scale(${flip * fScale}, ${fScale})`}>
+        <g className="animate-dragon-breath">
+          {/* Glowing golden halo floating above Sapo Lechuga Luz */}
+          <ellipse cx="0" cy="-46" rx="13" ry="3.8" fill="none" stroke="#fde047" strokeWidth="2.3" className="animate-portal-pulse" />
+          {/* Radiant golden-cream & soft mint lettuce toad body */}
+          <ellipse cx="2" cy="-21" rx="22" ry="18.5" fill="#fef08a" stroke="#854d0e" strokeWidth="1.9" />
+          <path d="M-14,-28 C-6,-42 15,-41 24,-24 C27,-16 26,-9 21,-5 C15,-12 10,-22 -2,-27 C-7,-28 -11,-27 -14,-28 Z" fill="#bbf7d0" stroke="#854d0e" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M-2,-34 C6,-32 14,-25 20,-15 M2,-29 C10,-25 16,-19 21,-10 M-8,-31 C0,-33 10,-32 18,-27" fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round" opacity="0.9" />
+          <path d="M-18,-22 C-22,-13 -20,-3 -9,2 C2,5 12,1 15,-9 C9,-19 -4,-23 -18,-22 Z" fill="#dcfce7" stroke="#854d0e" strokeWidth="1.7" strokeLinejoin="round" />
+          <path d="M-15,-21 C-16,-11 -12,-3 -3,1 M-9,-21 C-8,-12 -4,-4 3,-1 M-3,-19 C1,-12 4,-6 9,-4" fill="none" stroke="#fbbf24" strokeWidth="1.6" strokeLinecap="round" opacity="0.88" />
+          <path d="M-19,-22 C-13,-24 -7,-23 -2,-20" fill="none" stroke="#854d0e" strokeWidth="1.9" strokeLinecap="round" />
+          <path d="M-16,-24 C-15,-31 -12,-36 -7,-38 C-3,-36 -4,-30 -6,-23 Z" fill="#fffbeb" stroke="#a16207" strokeWidth="1.2" strokeLinejoin="round" />
+          {/* Luminous bulging eyes */}
+          <ellipse cx="-16" cy="-31" rx="5.2" ry="5.6" fill="#fffbeb" stroke="#854d0e" strokeWidth="1.5" />
+          <ellipse cx="-17.2" cy="-31.2" rx="3" ry="2.2" fill="#f59e0b" transform="rotate(-12 -17 -31)" />
+          <circle cx="-18" cy="-32.5" r="1.2" fill="#ffffff" />
+          <ellipse cx="-6.5" cy="-30.5" rx="6.6" ry="6.8" fill="#ffffff" stroke="#854d0e" strokeWidth="1.7" />
+          <ellipse cx="-7.5" cy="-30.2" rx="4.2" ry="2.7" fill="#d97706" transform="rotate(-10 -7.5 -30.2)" />
+          <circle cx="-5.5" cy="-32" r="1.5" fill="#ffffff" />
+          {/* Back & front golden webbed legs */}
+          <path d="M11,-15 C14,-23 22,-20 23,-9 C23,-4 21,0 16,2 L12,3 L14,5 L21,5 C23,4 22,1 19,-1" fill="#fde047" stroke="#854d0e" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M11,2 L8,4.2 L12,5.5 L16,5.5 L19,4.2" fill="#fbbf24" stroke="#854d0e" strokeWidth="1.3" strokeLinejoin="round" />
+          <path d="M-5,-12 L-8,2 L-11,4.8 L-6,6 L-2.5,5.2 L-1,1 L1,-11 Z" fill="#fef08a" stroke="#854d0e" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M-11,4.5 L-13,5.6 M-8.5,5.8 L-9.5,7.2 M-5.2,6.2 L-5.2,7.5" stroke="#f59e0b" strokeWidth="2.1" strokeLinecap="round" />
+          <circle cx="-22" cy="-38" r="1.5" fill="#fef08a" className="animate-portal-pulse" />
+          <circle cx="24" cy="-34" r="1.4" fill="#ffffff" className="animate-portal-pulse" />
+        </g>
+      </g>
+    );
+  }
+
+  if (variant === 'light_seraph_boss') {
+    const sScale = 1.56;
+    return (
+      <g transform={`scale(${flip * sScale}, ${sScale})`}>
+        <g className="animate-dragon-breath">
+          {/* Radiant golden solar halo behind Aurelion */}
+          <g transform="translate(0, -48)" className="animate-portal-pulse">
+            <circle cx="0" cy="0" r="28" fill="rgba(253,224,71,0.22)" stroke="#fef08a" strokeWidth="2" strokeDasharray="9 5" />
+            <circle cx="0" cy="0" r="17" fill="rgba(255,251,235,0.45)" stroke="#fbbf24" strokeWidth="1.8" />
+          </g>
+          {/* Upper & lower back golden seraph wings */}
+          <g className="animate-wing-flap-back">
+            <path d="M4,-32 C18,-56 36,-70 46,-74 C41,-56 33,-42 20,-30 Z" fill="#f59e0b" stroke="#78350f" strokeWidth="1.6" strokeLinejoin="round" />
+            <path d="M6,-24 C22,-38 38,-44 48,-40 C38,-28 24,-22 12,-18 Z" fill="#fde047" stroke="#78350f" strokeWidth="1.5" strokeLinejoin="round" />
+          </g>
+          {/* Upper & lower front golden seraph wings */}
+          <g className="animate-wing-flap">
+            <path d="M-4,-34 C-18,-58 -36,-72 -46,-74 C-40,-56 -32,-42 -18,-30 Z" fill="#fbbf24" stroke="#78350f" strokeWidth="1.7" strokeLinejoin="round" />
+            <path d="M-6,-24 C-22,-38 -36,-42 -44,-36 C-34,-26 -22,-20 -10,-16 Z" fill="#fef9c3" stroke="#78350f" strokeWidth="1.5" strokeLinejoin="round" />
+          </g>
+          {/* Flowing ivory & gold sovereign robe */}
+          <path d="M-11,-32 L11,-32 L16,4 Q0,9 -16,4 Z" fill="#fffbeb" stroke="#78350f" strokeWidth="1.9" strokeLinejoin="round" />
+          <path d="M-4,-30 L4,-30 L6,4 L-6,4 Z" fill="#fbbf24" stroke="#92400e" strokeWidth="1.2" />
+          {/* Ornate white-and-gold chestplate & pauldrons */}
+          <path d="M-15,-34 C-10,-40 10,-40 15,-34 L12,-22 L0,-16 L-12,-22 Z" fill="#ffffff" stroke="#78350f" strokeWidth="1.8" strokeLinejoin="round" />
+          <circle cx="-13" cy="-32" r="5" fill="#fde047" stroke="#78350f" strokeWidth="1.4" />
+          <circle cx="13" cy="-32" r="5" fill="#fde047" stroke="#78350f" strokeWidth="1.4" />
+          <polygon points="0,-31 3,-25 0,-19 -3,-25" fill="#fef08a" stroke="#b45309" strokeWidth="1" />
+          {/* Radiant golden greatsword */}
+          <line x1="-18" y1="-26" x2="-24" y2="6" stroke="#b45309" strokeWidth="3.2" strokeLinecap="round" />
+          <path d="M-18,-26 L-24,-58 L-15,-48 L-12,-24 Z" fill="#fef9c3" stroke="#b45309" strokeWidth="1.5" strokeLinejoin="round" />
+          <rect x="-25" y="-27" width="14" height="3.6" rx="1.2" fill="#f59e0b" stroke="#78350f" strokeWidth="1.1" />
+          {/* Noble face & glowing golden eyes */}
+          <circle cx="0" cy="-45" r="7.5" fill="#fde7d3" stroke="#78350f" strokeWidth="1.6" />
+          <ellipse cx="-2.6" cy="-45" rx="1.5" ry="1.1" fill="#f59e0b" />
+          <ellipse cx="2.6" cy="-45" rx="1.5" ry="1.1" fill="#f59e0b" />
+          <circle cx="-2.6" cy="-45.2" r="0.6" fill="#ffffff" />
+          <circle cx="2.6" cy="-45.2" r="0.6" fill="#ffffff" />
+          {/* Flowing golden hair & radiant solar crown */}
+          <path d="M-9,-46 C-11,-55 0,-58 9,-46 C8,-40 6,-39 6,-44 L-6,-44 C-6,-39 -8,-40 -9,-46 Z" fill="#fbbf24" stroke="#78350f" strokeWidth="1.3" />
+          <path d="M-8,-50 L-10,-57 L-4,-53 L0,-61 L4,-53 L10,-57 L8,-50 Z" fill="#fde047" stroke="#78350f" strokeWidth="1.3" strokeLinejoin="round" />
+          {/* Floating solar halo ring above crown */}
+          <ellipse cx="0" cy="-65" rx="11" ry="3.2" fill="none" stroke="#fef08a" strokeWidth="2.1" className="animate-portal-pulse" />
+        </g>
+      </g>
+    );
+  }
+
   if (variant === 'thestral_boss') {
     const tScale = 1.48;
     return (

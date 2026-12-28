@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Backpack, RotateCcw, ShoppingBag, Swords } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Backpack, Lock, RotateCcw, ShoppingBag, Swords } from 'lucide-react';
 import { ELEMENT_META, GAME_ASSETS } from '../game/assets';
 import { getHeroDef } from '../game/data';
 import { sfx } from '../game/sound';
+import { DUO_REQUIRED_LEVEL, isDuoActive } from '../game/storage';
 import { DragonVariant, ElementType, ProgressionState } from '../game/types';
 import { DragonSprite, HeroSprite } from './UnitSprites';
 
@@ -16,7 +17,13 @@ export type WorldZoneId =
   | 'map_unicorns_crystal'
   | 'map_unicorns_lunar'
   | 'map_unicorns_solar'
-  | 'map_unicorns_dungeon';
+  | 'map_unicorns_dungeon'
+  | 'map_shadows_valley'
+  | 'map_shadows_forest'
+  | 'map_shadows_citadel'
+  | 'map_heaven_gates'
+  | 'map_heaven_halls'
+  | 'map_heaven_sanctum';
 
 export interface WorldEncounter {
   id: string;
@@ -53,7 +60,7 @@ interface WorldZoneMeta {
 export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
   map_west: {
     id: 'map_west',
-    indexLabel: 'Zona 1/10',
+    indexLabel: 'Zona 1/16',
     name: 'Pradera del Alba',
     subtitle: 'Dragones Niv. 1–2',
     image: GAME_ASSETS.dragonWorldWest,
@@ -66,7 +73,7 @@ export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
   },
   map_east: {
     id: 'map_east',
-    indexLabel: 'Zona 2/10',
+    indexLabel: 'Zona 2/16',
     name: 'Ruinas de la Tempestad',
     subtitle: 'Dragones Niv. 3–4',
     image: GAME_ASSETS.dragonWorldEast,
@@ -84,7 +91,7 @@ export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
   },
   map_dungeon: {
     id: 'map_dungeon',
-    indexLabel: 'Zona 3/10',
+    indexLabel: 'Zona 3/16',
     name: 'Cima del Archidragón',
     subtitle: 'Mazmorra · Niv. 5+',
     image: GAME_ASSETS.dragonWorldDungeon,
@@ -102,7 +109,7 @@ export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
   },
   map_griffins_west: {
     id: 'map_griffins_west',
-    indexLabel: 'Zona 4/10',
+    indexLabel: 'Zona 4/16',
     name: 'Valle de los Grifos',
     subtitle: 'Grifos · 5 PM',
     image: GAME_ASSETS.griffinsValleyMap,
@@ -120,7 +127,7 @@ export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
   },
   map_griffins_east: {
     id: 'map_griffins_east',
-    indexLabel: 'Zona 5/10',
+    indexLabel: 'Zona 5/16',
     name: 'Santuario Celeste',
     subtitle: 'Grifos · 5 PM',
     image: GAME_ASSETS.griffinsSkyMap,
@@ -138,7 +145,7 @@ export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
   },
   map_griffins_dungeon: {
     id: 'map_griffins_dungeon',
-    indexLabel: 'Zona 6/10',
+    indexLabel: 'Zona 6/16',
     name: 'Templo del Grifo Dorado',
     subtitle: 'Mazmorra · Jefe Dorado',
     image: GAME_ASSETS.griffinsGoldDungeonMap,
@@ -156,7 +163,7 @@ export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
   },
   map_unicorns_crystal: {
     id: 'map_unicorns_crystal',
-    indexLabel: 'Zona 7/10',
+    indexLabel: 'Zona 7/16',
     name: 'Claro de Cristal',
     subtitle: 'Unicornios · Niv. 11–12',
     image: GAME_ASSETS.unicornCrystalMap,
@@ -174,7 +181,7 @@ export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
   },
   map_unicorns_lunar: {
     id: 'map_unicorns_lunar',
-    indexLabel: 'Zona 8/10',
+    indexLabel: 'Zona 8/16',
     name: 'Sendero Lunar',
     subtitle: 'Alce Místico · Niv. 13',
     image: GAME_ASSETS.unicornLunarMap,
@@ -192,7 +199,7 @@ export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
   },
   map_unicorns_solar: {
     id: 'map_unicorns_solar',
-    indexLabel: 'Zona 9/10',
+    indexLabel: 'Zona 9/16',
     name: 'Pradera Solar',
     subtitle: 'Tigre Blanco · Niv. 14',
     image: GAME_ASSETS.unicornSolarMap,
@@ -210,7 +217,7 @@ export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
   },
   map_unicorns_dungeon: {
     id: 'map_unicorns_dungeon',
-    indexLabel: 'Zona 10/10',
+    indexLabel: 'Zona 10/16',
     name: 'Trono Celestial',
     subtitle: 'Mazmorra · 2 Jefes (Niv. 15)',
     image: GAME_ASSETS.unicornRealmMap,
@@ -219,7 +226,115 @@ export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
       label: 'Pradera Solar',
       entryPos: { x: 1210, y: 505 },
     },
+    upZone: {
+      id: 'map_shadows_valley',
+      label: 'Valle de las Sombras (Niv. 16–17)',
+      entryPos: { x: 800, y: 650 },
+    },
     bounds: { minX: 280, maxX: 1320, minY: 205, maxY: 745, cx: 800, cy: 480, rx: 520, ry: 280 },
+  },
+  map_shadows_valley: {
+    id: 'map_shadows_valley',
+    indexLabel: 'Zona 11/16',
+    name: 'Valle de las Sombras',
+    subtitle: 'Sombras · Niv. 16–17',
+    image: GAME_ASSETS.shadowValleyMap,
+    downZone: {
+      id: 'map_unicorns_dungeon',
+      label: 'Trono Celestial',
+      entryPos: { x: 800, y: 360 },
+    },
+    upZone: {
+      id: 'map_shadows_forest',
+      label: 'Bosque del Eclipse (Niv. 18–19)',
+      entryPos: { x: 800, y: 650 },
+    },
+    bounds: { minX: 280, maxX: 1320, minY: 225, maxY: 740, cx: 800, cy: 495, rx: 500, ry: 265 },
+  },
+  map_shadows_forest: {
+    id: 'map_shadows_forest',
+    indexLabel: 'Zona 12/16',
+    name: 'Bosque del Eclipse',
+    subtitle: 'Espectros · Niv. 18–19',
+    image: GAME_ASSETS.shadowForestMap,
+    downZone: {
+      id: 'map_shadows_valley',
+      label: 'Valle de las Sombras',
+      entryPos: { x: 800, y: 360 },
+    },
+    upZone: {
+      id: 'map_shadows_citadel',
+      label: 'Ciudadela del Eclipse (Niv. 20)',
+      entryPos: { x: 800, y: 650 },
+    },
+    bounds: { minX: 290, maxX: 1310, minY: 215, maxY: 740, cx: 800, cy: 485, rx: 490, ry: 270 },
+  },
+  map_shadows_citadel: {
+    id: 'map_shadows_citadel',
+    indexLabel: 'Zona 13/16',
+    name: 'Ciudadela del Eclipse',
+    subtitle: 'Mazmorra · Umbrion (Niv. 20)',
+    image: GAME_ASSETS.shadowCitadelMap,
+    downZone: {
+      id: 'map_shadows_forest',
+      label: 'Bosque del Eclipse',
+      entryPos: { x: 800, y: 360 },
+    },
+    upZone: {
+      id: 'map_heaven_gates',
+      label: 'Puertas del Cielo (Niv. 21–22)',
+      entryPos: { x: 800, y: 650 },
+    },
+    bounds: { minX: 300, maxX: 1300, minY: 235, maxY: 725, cx: 800, cy: 485, rx: 485, ry: 255 },
+  },
+  map_heaven_gates: {
+    id: 'map_heaven_gates',
+    indexLabel: 'Zona 14/16',
+    name: 'Puertas del Cielo',
+    subtitle: 'Luz · Niv. 21–22',
+    image: GAME_ASSETS.heavenGatesMap,
+    downZone: {
+      id: 'map_shadows_citadel',
+      label: 'Ciudadela del Eclipse',
+      entryPos: { x: 800, y: 360 },
+    },
+    upZone: {
+      id: 'map_heaven_halls',
+      label: 'Pasillos de Luz (Niv. 23–24)',
+      entryPos: { x: 800, y: 650 },
+    },
+    bounds: { minX: 290, maxX: 1310, minY: 215, maxY: 735, cx: 800, cy: 480, rx: 500, ry: 265 },
+  },
+  map_heaven_halls: {
+    id: 'map_heaven_halls',
+    indexLabel: 'Zona 15/16',
+    name: 'Pasillos de Luz',
+    subtitle: 'Luz · Niv. 23–24',
+    image: GAME_ASSETS.heavenHallsMap,
+    downZone: {
+      id: 'map_heaven_gates',
+      label: 'Puertas del Cielo',
+      entryPos: { x: 800, y: 360 },
+    },
+    upZone: {
+      id: 'map_heaven_sanctum',
+      label: 'Santuario Celestial (Niv. 25)',
+      entryPos: { x: 800, y: 650 },
+    },
+    bounds: { minX: 290, maxX: 1310, minY: 215, maxY: 735, cx: 800, cy: 480, rx: 500, ry: 265 },
+  },
+  map_heaven_sanctum: {
+    id: 'map_heaven_sanctum',
+    indexLabel: 'Zona 16/16',
+    name: 'Santuario Celestial',
+    subtitle: 'Mazmorra · Aurelion (Niv. 25)',
+    image: GAME_ASSETS.heavenSanctumMap,
+    downZone: {
+      id: 'map_heaven_halls',
+      label: 'Pasillos de Luz',
+      entryPos: { x: 800, y: 360 },
+    },
+    bounds: { minX: 290, maxX: 1310, minY: 225, maxY: 725, cx: 800, cy: 485, rx: 490, ry: 260 },
   },
 };
 
@@ -436,7 +551,7 @@ export const WORLD1_ENCOUNTERS: WorldEncounter[] = [
     y: 540,
     dungeonId: 'pradera_tigre_niv14',
     stageIdx: 0,
-    packLabel: 'Tigre Blanco · Niv. 14',
+    packLabel: 'Tigre + Cerdo + Conejo · Niv. 14',
   },
   {
     id: 'w3_unicorn_solar_b',
@@ -449,7 +564,7 @@ export const WORLD1_ENCOUNTERS: WorldEncounter[] = [
     y: 425,
     dungeonId: 'pradera_tigre_niv14',
     stageIdx: 0,
-    packLabel: 'Tigre Blanco · Niv. 14',
+    packLabel: 'Tigre + Cerdo + Conejo · Niv. 14',
   },
   // Zona 10: Mazmorra · Trono Celestial (2 Jefes: Unicornio Prismático y Thestral)
   {
@@ -467,6 +582,162 @@ export const WORLD1_ENCOUNTERS: WorldEncounter[] = [
     dungeonId: 'mazmorra_unicornio_celestial',
     stageIdx: 0,
     packLabel: '3 Oleadas · 2 Jefes',
+  },
+  // Zona 11: Valle de las Sombras (Niv. 16–17)
+  {
+    id: 'w4_shadow_valley_a',
+    zoneId: 'map_shadows_valley',
+    name: 'Cuarteto Umbrío',
+    element: 'air',
+    variant: 'shadow_steed',
+    secondaryVariant: 'shadow_drake',
+    secondaryElement: 'fire',
+    level: 16,
+    x: 615,
+    y: 485,
+    dungeonId: 'valle_sombras_niv16',
+    stageIdx: 0,
+    packLabel: 'Corcel + Mastín + Cuervo + Dragón · Niv. 16',
+  },
+  {
+    id: 'w4_shadow_valley_b',
+    zoneId: 'map_shadows_valley',
+    name: 'Mastín y Cuervo',
+    element: 'earth',
+    variant: 'shadow_hound',
+    secondaryVariant: 'shadow_raven',
+    secondaryElement: 'air',
+    level: 17,
+    x: 1005,
+    y: 410,
+    dungeonId: 'valle_sombras_niv17',
+    stageIdx: 0,
+    packLabel: 'Mastín + Corcel + Cuervo + Dragón · Niv. 17',
+  },
+  // Zona 12: Bosque del Eclipse (Niv. 18–19)
+  {
+    id: 'w4_shadow_forest_a',
+    zoneId: 'map_shadows_forest',
+    name: 'Bandada Espectral',
+    element: 'air',
+    variant: 'shadow_raven',
+    secondaryVariant: 'shadow_steed',
+    secondaryElement: 'water',
+    level: 18,
+    x: 625,
+    y: 495,
+    dungeonId: 'bosque_eclipse_niv18',
+    stageIdx: 0,
+    packLabel: 'Cuervo + Corcel + Mastín + Dragón · Niv. 18',
+  },
+  {
+    id: 'w4_shadow_forest_b',
+    zoneId: 'map_shadows_forest',
+    name: 'Guardia Umbría',
+    element: 'water',
+    variant: 'shadow_steed',
+    secondaryVariant: 'shadow_hound',
+    secondaryElement: 'earth',
+    level: 19,
+    x: 995,
+    y: 415,
+    dungeonId: 'bosque_eclipse_niv19',
+    stageIdx: 0,
+    packLabel: 'Corcel + Mastín + Cuervo + Dragón · Niv. 19',
+  },
+  // Zona 13: Ciudadela del Eclipse (Mazmorra · Jefe Umbrion Niv. 20)
+  {
+    id: 'w4_shadow_dungeon',
+    zoneId: 'map_shadows_citadel',
+    name: 'Mazmorra · Ciudadela del Eclipse',
+    element: 'air',
+    variant: 'shadow_boss',
+    isBoss: true,
+    isDungeon: true,
+    requiredLevel: 15,
+    level: 20,
+    x: 930,
+    y: 425,
+    dungeonId: 'mazmorra_sombras_eclipse',
+    stageIdx: 0,
+    packLabel: '3 Oleadas · Jefe Umbrion',
+  },
+  // Zona 14: Puertas del Cielo (2 mobs · Niv. 21–22)
+  {
+    id: 'w5_heaven_gates_a',
+    zoneId: 'map_heaven_gates',
+    name: 'Dragón de Luz Dorado',
+    element: 'fire',
+    variant: 'light_gold_dragon',
+    level: 21,
+    x: 615,
+    y: 495,
+    dungeonId: 'puertas_cielo_luz_niv21',
+    stageIdx: 0,
+    packLabel: 'Dragón Luz + Unicornio + Elemental + Sapo Luz · Niv. 21',
+  },
+  {
+    id: 'w5_heaven_gates_b',
+    zoneId: 'map_heaven_gates',
+    name: 'Sapo Luz y Unicornio',
+    element: 'earth',
+    variant: 'light_lettuce_toad',
+    secondaryVariant: 'light_unicorn',
+    secondaryElement: 'air',
+    level: 22,
+    x: 1005,
+    y: 415,
+    dungeonId: 'puertas_cielo_luz_niv22',
+    stageIdx: 0,
+    packLabel: 'Sapo Luz + Unicornio + Elemental + Dragón Luz · Niv. 22',
+  },
+  // Zona 15: Pasillos de Luz (Niv. 23–24)
+  {
+    id: 'w5_heaven_halls_a',
+    zoneId: 'map_heaven_halls',
+    name: 'Coro Dorado',
+    element: 'fire',
+    variant: 'light_gold_dragon',
+    secondaryVariant: 'light_unicorn',
+    secondaryElement: 'air',
+    level: 23,
+    x: 625,
+    y: 495,
+    dungeonId: 'pasillos_luz_niv23',
+    stageIdx: 0,
+    packLabel: 'Dragón Luz + Unicornio + Elemental + Sapo Luz · Niv. 23',
+  },
+  {
+    id: 'w5_heaven_halls_b',
+    zoneId: 'map_heaven_halls',
+    name: 'Escolta Celestial',
+    element: 'water',
+    variant: 'light_elemental_dragon',
+    secondaryVariant: 'light_gold_dragon',
+    secondaryElement: 'fire',
+    level: 24,
+    x: 995,
+    y: 420,
+    dungeonId: 'pasillos_luz_niv24',
+    stageIdx: 0,
+    packLabel: 'Elemental + Dragón Luz + Unicornio + Sapo Luz · Niv. 24',
+  },
+  // Zona 16: Santuario Celestial (Mazmorra · Jefe Aurelion Niv. 25)
+  {
+    id: 'w5_heaven_dungeon',
+    zoneId: 'map_heaven_sanctum',
+    name: 'Mazmorra · Santuario Celestial',
+    element: 'fire',
+    variant: 'light_seraph_boss',
+    isBoss: true,
+    isDungeon: true,
+    requiredLevel: 20,
+    level: 25,
+    x: 935,
+    y: 430,
+    dungeonId: 'mazmorra_cielo_luz',
+    stageIdx: 0,
+    packLabel: '3 Oleadas · Jefe Aurelion (Niv. 25)',
   },
 ];
 
@@ -486,7 +757,7 @@ interface WorldMapViewProps {
   nowMs?: number;
   onResetEncounters: () => void;
   onStartEncounter: (encounter: WorldEncounter) => void;
-  onOpenShop: (defaultTier: 'dragon' | 'griffin') => void;
+  onOpenShop: (defaultTier: 'dragon' | 'griffin' | 'unicorn') => void;
   onOpenInventory: () => void;
 }
 
@@ -673,13 +944,17 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
 
   const rawShopPos = useMemo(
     () =>
-      zone.id === 'map_unicorns_dungeon'
-        ? { x: 430, y: 560, tier: 'griffin' as const, label: 'TIENDA · Santuario' }
-        : zone.id === 'map_griffins_dungeon'
-          ? { x: 330, y: 545, tier: 'griffin' as const, label: 'TIENDA · Grifos 6–10' }
-          : zone.id === 'map_dungeon'
-            ? { x: 350, y: 730, tier: 'dragon' as const, label: 'TIENDA · Dragones 1–5' }
-            : null,
+      zone.id === 'map_heaven_sanctum'
+        ? { x: 430, y: 545, tier: 'unicorn' as const, label: 'TIENDA · Luz Celestial' }
+        : zone.id === 'map_shadows_citadel'
+          ? { x: 430, y: 545, tier: 'unicorn' as const, label: 'TIENDA · Eclipse' }
+          : zone.id === 'map_unicorns_dungeon'
+            ? { x: 430, y: 560, tier: 'unicorn' as const, label: 'TIENDA · Unicornios 11–15' }
+            : zone.id === 'map_griffins_dungeon'
+              ? { x: 330, y: 545, tier: 'griffin' as const, label: 'TIENDA · Grifos 6–10' }
+              : zone.id === 'map_dungeon'
+                ? { x: 350, y: 730, tier: 'dragon' as const, label: 'TIENDA · Dragones 1–5' }
+                : null,
     [zone.id]
   );
 
@@ -1026,25 +1301,33 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   const isVolcanicZone =
     zone.id === 'map_west' || zone.id === 'map_east' || zone.id === 'map_dungeon';
   const isTransitionZone = zone.id === 'map_griffins_west';
+  const isHeavenZone =
+    zone.id === 'map_heaven_gates' ||
+    zone.id === 'map_heaven_halls' ||
+    zone.id === 'map_heaven_sanctum';
 
   return (
     <div
       className={`relative w-full h-[calc(100vh-2.75rem)] flex items-center justify-center p-2 sm:p-3 overflow-hidden select-none ${
-        isVolcanicZone
-          ? 'bg-[#1a0805]/75'
-          : isTransitionZone
-            ? 'bg-gradient-to-r from-[#3b120b]/80 via-[#6b3410]/70 to-[#123349]/75'
-            : 'bg-[#123349]/65'
+        isHeavenZone
+          ? 'bg-gradient-to-b from-[#fef9c3]/45 via-[#e0f2fe]/35 to-[#fde68a]/35'
+          : isVolcanicZone
+            ? 'bg-[#1a0805]/75'
+            : isTransitionZone
+              ? 'bg-gradient-to-r from-[#3b120b]/80 via-[#6b3410]/70 to-[#123349]/75'
+              : 'bg-[#123349]/65'
       }`}
     >
       <div
         ref={frameRef}
         className={`relative w-full max-w-[1060px] h-full max-h-[610px] rounded-2xl overflow-hidden border-[3px] shadow-[0_12px_32px_rgba(0,0,0,0.58)] ${
-          isVolcanicZone
-            ? 'border-[#5c2312] bg-[#1c0905]'
-            : isTransitionZone
-              ? 'border-[#5c361e] bg-[#2a1d14]'
-              : 'border-[#2c1d13] bg-[#1e5f87]'
+          isHeavenZone
+            ? 'border-[#f59e0b] bg-[#fef9c3]'
+            : isVolcanicZone
+              ? 'border-[#5c2312] bg-[#1c0905]'
+              : isTransitionZone
+                ? 'border-[#5c361e] bg-[#2a1d14]'
+                : 'border-[#2c1d13] bg-[#1e5f87]'
         }`}
       >
       {/* Framed compact interactive open-world canvas */}
@@ -1299,7 +1582,11 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                           ? 'MAZMORRA · Grifo Dorado'
                           : enc.variant === 'unicorn_boss'
                             ? 'MAZMORRA · Unicornio y Thestral'
-                            : 'MAZMORRA · Jefe Aetherion'
+                            : zone.id === 'map_heaven_sanctum' || enc.variant === 'light_seraph_boss'
+                              ? 'MAZMORRA · Aurelion de la Luz'
+                              : enc.variant === 'shadow_boss'
+                                ? 'MAZMORRA · Umbrion del Eclipse'
+                                : 'MAZMORRA · Jefe Aetherion'
                     : isHov
                       ? `Pelear · ${enc.name} (Niv. ${enc.level})`
                       : `${enc.name} · Niv. ${enc.level}`}
@@ -1479,6 +1766,70 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
         <span>Inventario</span>
       </button>
 
+      {/* Bottom-right animated Duo character button */}
+      {(() => {
+        const duoOn = isDuoActive(progression) && Boolean(progression.secondHeroId);
+        const secondDef = duoOn && progression.secondHeroId ? getHeroDef(progression.secondHeroId) : null;
+        return (
+          <button
+            type="button"
+            onClick={() => {
+              sfx.click();
+              onOpenInventory();
+            }}
+            className={`btn-tactile absolute bottom-2.5 right-2.5 z-30 rounded-2xl border-2 shadow-[0_4px_14px_rgba(0,0,0,0.5)] cursor-pointer overflow-visible flex items-end justify-center transition-colors ${
+              duoOn
+                ? 'w-[104px] h-[74px] bg-[#14532d]/90 hover:bg-[#166534]/95 border-[#4ade80]'
+                : 'w-[68px] h-[70px] bg-[#2a1d14]/90 hover:bg-[#3b291c]/95 border-[#f59e0b]/70'
+            }`}
+            title={
+              duoOn && secondDef
+                ? `Equipo Dúo: ${heroDef.name} + ${secondDef.name}`
+                : `Desbloquea el Equipo Dúo en Nivel ${DUO_REQUIRED_LEVEL}`
+            }
+            aria-label={
+              duoOn && secondDef
+                ? `Abrir equipo dúo: ${heroDef.name} y ${secondDef.name}`
+                : `Abrir equipo dúo (requiere nivel ${DUO_REQUIRED_LEVEL})`
+            }
+          >
+            {duoOn && secondDef ? (
+              <svg
+                viewBox="-60 -74 120 88"
+                className="w-full h-full overflow-visible pointer-events-none"
+                aria-hidden="true"
+              >
+                <ellipse cx="-24" cy="4" rx="18" ry="6.5" fill="rgba(5, 25, 14, 0.55)" />
+                <ellipse cx="24" cy="4" rx="18" ry="6.5" fill="rgba(5, 25, 14, 0.55)" />
+                <g transform="translate(-24, 1) scale(0.84)">
+                  <HeroSprite archetype={heroDef.archetype} facing="right" isActive />
+                </g>
+                <g transform="translate(24, 1) scale(0.84)">
+                  <HeroSprite archetype={secondDef.archetype} facing="left" isActive />
+                </g>
+              </svg>
+            ) : (
+              <>
+                <svg
+                  viewBox="-36 -74 72 88"
+                  className="w-full h-full overflow-visible pointer-events-none"
+                  aria-hidden="true"
+                >
+                  <ellipse cx="0" cy="4" rx="18" ry="6.5" fill="rgba(12, 8, 5, 0.55)" />
+                  <g transform="translate(0, 1) scale(0.86)">
+                    <HeroSprite archetype={heroDef.archetype} facing="right" isActive />
+                  </g>
+                </svg>
+                <span className="pointer-events-none absolute -top-2 -left-2 px-1.5 py-0.5 rounded-lg bg-[#241608] border border-[#f59e0b] text-[#fde047] text-[9px] font-extrabold inline-flex items-center gap-0.5 shadow">
+                  <Lock className="w-2.5 h-2.5" />
+                  N.{DUO_REQUIRED_LEVEL}
+                </span>
+              </>
+            )}
+          </button>
+        );
+      })()}
+
       {/* Subtle bottom hint (hidden when Down arrow occupies bottom-center) */}
       {!zone.downZone && (
         <div
@@ -1503,8 +1854,20 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                         : zone.id === 'map_unicorns_solar'
                           ? 'Unicornios Solares (Niv. 14) · Usa → para la Mazmorra de los 2 Jefes'
                           : zone.id === 'map_unicorns_dungeon'
-                            ? 'Toca la Tienda o la Mazmorra · Unicornio Prismático y Thestral'
-                            : 'Toca la Tienda o la Mazmorra de Aetherion'}
+                            ? 'Toca la Tienda, la Mazmorra o usa ↑ para entrar al Valle de las Sombras'
+                            : zone.id === 'map_shadows_valley'
+                              ? 'Valle de las Sombras (Niv. 16–17) · Usa ↑ para Bosque del Eclipse'
+                              : zone.id === 'map_shadows_forest'
+                                ? 'Bosque del Eclipse (Niv. 18–19) · Usa ↑ para la Ciudadela del Eclipse'
+                                : zone.id === 'map_shadows_citadel'
+                                  ? 'Toca la Tienda, la Mazmorra o usa ↑ para subir a las Puertas del Cielo'
+                                  : zone.id === 'map_heaven_gates'
+                                    ? 'Puertas del Cielo (Niv. 21–22) · Usa ↑ para los Pasillos de Luz'
+                                    : zone.id === 'map_heaven_halls'
+                                      ? 'Pasillos de Luz (Niv. 23–24) · Usa ↑ para el Santuario Celestial'
+                                      : zone.id === 'map_heaven_sanctum'
+                                        ? 'Toca la Tienda o la Mazmorra · Aurelion, Soberano de la Luz (Niv. 25)'
+                                        : 'Toca la Tienda o la Mazmorra de Aetherion'}
           </div>
         </div>
       )}

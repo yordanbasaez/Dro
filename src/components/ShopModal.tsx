@@ -1,16 +1,19 @@
 import React, { useState } from 'react';
-import { Check, Coins, ShoppingBag, X } from 'lucide-react';
+import { ArrowUpCircle, Check, Coins, RotateCcw, ShoppingBag, X } from 'lucide-react';
 import { RELICS } from '../game/data';
+import { goldCostForNextLevel } from '../game/storage';
 import { ProgressionState, Relic } from '../game/types';
 import { ElementIcon } from './UnitSprites';
 
 type ShopFilter = 'all' | 'helmet' | 'chest' | 'boots' | 'runes_relics';
-type ShopTier = 'griffin' | 'dragon';
+type ShopTier = 'unicorn' | 'griffin' | 'dragon';
 
 interface ShopModalProps {
   progression: ProgressionState;
   defaultTier: ShopTier;
   onBuyItem: (itemId: string) => void;
+  onBuyLevelUp: (heroId: string) => void;
+  onResetLevel: (heroId: string) => void;
   onClose: () => void;
 }
 
@@ -32,17 +35,27 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   progression,
   defaultTier,
   onBuyItem,
+  onBuyLevelUp,
+  onResetLevel,
   onClose,
 }) => {
   const [tier, setTier] = useState<ShopTier>(defaultTier);
   const [filter, setFilter] = useState<ShopFilter>('all');
+  const [confirmReset, setConfirmReset] = useState<boolean>(false);
 
   const selectedHero = progression.heroes[progression.selectedHeroId];
   const heroLevel = selectedHero?.level ?? 1;
+  const levelUpCost = goldCostForNextLevel(heroLevel);
+  const canAffordLevel = progression.gold >= levelUpCost;
 
   const shopItems = RELICS.filter((item) => {
     if (item.dropOnly) return false;
-    const itemTier: ShopTier = item.theme === 'griffin' ? 'griffin' : 'dragon';
+    const itemTier: ShopTier =
+      item.theme === 'unicorn'
+        ? 'unicorn'
+        : item.theme === 'griffin'
+          ? 'griffin'
+          : 'dragon';
     return itemTier === tier && matchesFilter(item, filter);
   });
 
@@ -66,7 +79,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 Tienda de la Mazmorra
               </h3>
               <p className="text-[11px] text-[#fde68a]">
-                Tu héroe: Niv. {heroLevel} · Dragón 1–5 · Grifo 6–10 · Runas y Reliquias Niv. 10
+                Tu héroe: Niv. {heroLevel} · Dragón 1–5 · Grifo 6–10 · Unicornio 11–15 (Reliquias/Runas Niv. 10 · Poder 16)
               </p>
             </div>
           </div>
@@ -86,9 +99,73 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           </div>
         </div>
 
+        {/* Level up with Gold & Reset bar */}
+        <div className="px-4 py-2 bg-[#f5e9ce] border-b border-[#3c2b1f]/15 flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[11px] font-bold text-[#3c2b1f] tabular-nums">
+            Entrenamiento del héroe · <span className="font-extrabold text-[#92400e]">Niv. {heroLevel}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={!canAffordLevel}
+              onClick={() => {
+                setConfirmReset(false);
+                onBuyLevelUp(progression.selectedHeroId);
+              }}
+              className="btn-tactile px-2.5 py-1 rounded-lg bg-[#d97706] hover:bg-[#b45309] disabled:bg-[#9b9187] text-white text-[11px] font-extrabold inline-flex items-center gap-1 tabular-nums cursor-pointer disabled:cursor-not-allowed"
+            >
+              <ArrowUpCircle className="w-3.5 h-3.5" />
+              Subir Niv. {heroLevel + 1} · {levelUpCost} oro
+            </button>
+            {heroLevel > 1 && (
+              confirmReset ? (
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onResetLevel(progression.selectedHeroId);
+                      setConfirmReset(false);
+                    }}
+                    className="btn-tactile px-2 py-1 rounded-lg bg-[#b91c1c] text-white text-[10.5px] font-extrabold cursor-pointer"
+                  >
+                    ¿Resetear a Niv. 1?
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReset(false)}
+                    className="px-2 py-1 rounded-lg bg-[#3c2b1f]/15 text-[#3c2b1f] text-[10.5px] font-bold cursor-pointer"
+                  >
+                    No
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(true)}
+                  className="btn-tactile px-2.5 py-1 rounded-lg bg-[#fee2e2] hover:bg-[#fecaca] text-[#991b1b] border border-[#b91c1c]/35 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Resetear Niv. 1
+                </button>
+              )
+            )}
+          </div>
+        </div>
+
         {/* Tier toggle */}
         <div className="px-4 pt-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setTier('unicorn')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer ${
+                tier === 'unicorn'
+                  ? 'bg-gradient-to-r from-[#4f46e5] via-[#9333ea] to-[#db2777] text-[#fef08a] border-[#312e81] shadow-[0_2px_0_#1e1b4b]'
+                  : 'bg-[#fffaf0] text-[#4a3527] border-[#3c2b1f]/30 hover:bg-[#fdf2f8]'
+              }`}
+            >
+              Unicornios · Niv. 11–15
+            </button>
             <button
               type="button"
               onClick={() => setTier('griffin')}
@@ -145,25 +222,33 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             if (item.bonusPushDmg) stats.push(`+${item.bonusPushDmg} Emp.`);
 
             const minLv = item.minLevel ?? 1;
-            const maxLv = item.maxLevel ?? (item.theme === 'griffin' ? 10 : 5);
+            const maxLv =
+              item.maxLevel ??
+              (item.theme === 'unicorn' ? 15 : item.theme === 'griffin' ? 10 : 5);
             const isLockedLevel = heroLevel < minLv;
+            const isUnicornPower16 =
+              item.theme === 'unicorn' && (item.slot === 'relic' || item.slot === 'rune');
 
             return (
               <div
                 key={item.id}
                 className={`p-3 rounded-xl border-2 flex flex-col justify-between gap-2 ${
-                  item.theme === 'griffin'
-                    ? 'bg-[#faf5ff]/95 border-[#6b21a8]/35'
-                    : 'bg-[#fffaf0]/95 border-[#3c2b1f]/25'
+                  item.theme === 'unicorn'
+                    ? 'bg-gradient-to-br from-[#fdf4ff] via-[#eef2ff] to-[#fef9c3]/50 border-[#9333ea]/40'
+                    : item.theme === 'griffin'
+                      ? 'bg-[#faf5ff]/95 border-[#6b21a8]/35'
+                      : 'bg-[#fffaf0]/95 border-[#3c2b1f]/25'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <div
                       className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
-                        item.theme === 'griffin'
-                          ? 'bg-[#f3e8ff] border-[#7e22ce]/35'
-                          : 'bg-[#fef3c7] border-[#b45309]/30'
+                        item.theme === 'unicorn'
+                          ? 'bg-[#fae8ff] border-[#a855f7]/45'
+                          : item.theme === 'griffin'
+                            ? 'bg-[#f3e8ff] border-[#7e22ce]/35'
+                            : 'bg-[#fef3c7] border-[#b45309]/30'
                       }`}
                     >
                       <ElementIcon element={item.element} className="w-5 h-5" />
@@ -172,15 +257,21 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       <div className="font-bold text-xs text-[#261a12] leading-tight truncate">
                         {item.name}
                       </div>
-                      <div className="flex items-center gap-1.5 mt-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                         <span
                           className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded ${
-                            item.theme === 'griffin'
-                              ? 'bg-[#581c87] text-[#fef08a]'
-                              : 'bg-[#9b2d14] text-[#fef08a]'
+                            item.theme === 'unicorn'
+                              ? 'bg-gradient-to-r from-[#4f46e5] to-[#db2777] text-[#fef08a]'
+                              : item.theme === 'griffin'
+                                ? 'bg-[#581c87] text-[#fef08a]'
+                                : 'bg-[#9b2d14] text-[#fef08a]'
                           }`}
                         >
-                          {minLv === maxLv ? `Niv. ${minLv}` : `Niv. ${minLv}–${maxLv}`}
+                          {isUnicornPower16
+                            ? `Niv. ${minLv} · Poder ${maxLv}`
+                            : minLv === maxLv
+                              ? `Niv. ${minLv}`
+                              : `Niv. ${minLv}–${maxLv}`}
                         </span>
                         <span className="text-[10px] font-semibold text-[#6b4f3d] capitalize">
                           {item.slot === 'helmet'

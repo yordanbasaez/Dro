@@ -26,7 +26,17 @@ export type DragonVariant =
   | 'unicorn_pig'
   | 'unicorn_bunny'
   | 'mystic_elk'
-  | 'white_tiger';
+  | 'white_tiger'
+  | 'shadow_steed'
+  | 'shadow_hound'
+  | 'shadow_raven'
+  | 'shadow_drake'
+  | 'shadow_boss'
+  | 'light_gold_dragon'
+  | 'light_unicorn'
+  | 'light_elemental_dragon'
+  | 'light_lettuce_toad'
+  | 'light_seraph_boss';
 
 export type BiomeType = 'ember' | 'tide' | 'amber' | 'storm';
 
@@ -41,7 +51,7 @@ export type BattlePhase =
   | 'victory'
   | 'defeat';
 
-export type StatusType = 'vulnerable' | 'burn' | 'root' | 'frost' | 'fury' | 'pa_loss' | 'griffin_buff' | 'invulnerable' | 'pm_burn' | 'bleed_mark' | 'elem_mark';
+export type StatusType = 'vulnerable' | 'burn' | 'root' | 'frost' | 'fury' | 'pa_loss' | 'griffin_buff' | 'invulnerable' | 'pm_burn' | 'bleed_mark' | 'elem_mark' | 'poison';
 
 export interface StatusEffect {
   type: StatusType;
@@ -188,6 +198,7 @@ export interface Spell {
   spinWhirlwind?: boolean;
   appliesElementStatus?: ElementType;
   detonateReactionAction?: boolean;
+  katonSmokeAction?: boolean;
   infiniteScalePct?: number;
   maxCastsPerTurn?: number;
   maxCastsPerTarget?: number;
@@ -236,7 +247,7 @@ export interface Relic {
   dropOnly?: boolean;
   minLevel?: number;
   maxLevel?: number;
-  theme?: 'dragon' | 'griffin';
+  theme?: 'dragon' | 'griffin' | 'unicorn';
 }
 
 export type HeroEquipment = Record<EquipmentSlot, string | null>;
@@ -251,6 +262,7 @@ export interface HeroProgression {
 export interface ProgressionState {
   gold: number;
   selectedHeroId: string;
+  secondHeroId?: string | null;
   heroes: Record<string, HeroProgression>;
   ownedRelics: string[];
   clearedDungeons: Record<string, number>; // dungeonId -> clear count
@@ -308,9 +320,17 @@ export interface Unit {
   isShadowClone?: boolean;
   cloneTurnsLeft?: number;
   stylePoints?: number;
+  reactionCombos?: number;
   unicornPhaseIndex?: number;
   unicornGoldMode?: boolean;
   bunnyBeastMode?: boolean;
+  elkChargeBonus?: number;
+  invisibleTurns?: number;
+  invisibleLastPos?: GridPos;
+  thestralSplitDone?: boolean;
+  isThestralIllusion?: boolean;
+  thestralOwnerId?: string;
+  thestralIllusionHits?: number;
 }
 
 export interface PrepFormation {
@@ -436,7 +456,10 @@ export type VfxKind =
   | 'reaction_storm'
   | 'reaction_inferno'
   | 'reaction_sandstorm'
-  | 'cabbage_roll';
+  | 'cabbage_roll'
+  | 'bleed_dagger_burst'
+  | 'poison_dart'
+  | 'katon_explosion';
 
 export interface ActiveVfx {
   id: string;

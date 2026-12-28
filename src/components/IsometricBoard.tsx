@@ -1752,27 +1752,52 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                   <ellipse cx={sx - 4} cy={sy - 12} rx="18" ry="10" fill="#4c1d95" fillOpacity="0.42" />
                 </>
               )}
-              <g transform={`translate(${sx}, ${sy - 12})`} className="animate-portal-pulse">
-                <polygon
-                  points="0,-13 4,-4 13,0 4,4 0,13 -4,4 -13,0 -4,-4"
-                  fill="#dc2626"
-                  stroke="#fef08a"
-                  strokeWidth="1.6"
-                  strokeLinejoin="round"
-                />
-                <circle cx="0" cy="0" r="3.2" fill="#fee2e2" stroke="#450a0a" strokeWidth="1.2" />
+              {/* Big ornate ninja Kunai planted upright in the smoke tile */}
+              <g transform={`translate(${sx}, ${sy})`}>
+                {/* Glowing crimson seal ring flat on tile */}
+                <ellipse cx="0" cy="2" rx="22" ry="9.5" fill="rgba(220,38,38,0.24)" stroke="#f87171" strokeWidth="1.8" strokeDasharray="5 3" className="animate-portal-pulse" />
+                <g transform="translate(0, -4)" className="animate-portal-pulse">
+                  {/* Swirling dark-red ninja ribbon tassel waving from ring handle */}
+                  <path
+                    d="M2,-48 C14,-53 20,-45 27,-49 C22,-42 15,-40 4,-44 Z"
+                    fill="#dc2626"
+                    stroke="#450a0a"
+                    strokeWidth="1.3"
+                    strokeLinejoin="round"
+                  />
+                  {/* Ring pommel at top of kunai */}
+                  <circle cx="0" cy="-47" r="6" fill="none" stroke="#1e293b" strokeWidth="4.2" />
+                  <circle cx="0" cy="-47" r="6" fill="none" stroke="#e2e8f0" strokeWidth="1.8" />
+                  {/* Dark wrapped handle */}
+                  <rect x="-3.6" y="-42" width="7.2" height="16" rx="1.6" fill="#1e1b2e" stroke="#0f172a" strokeWidth="1.4" />
+                  <path d="M-3.6,-38 L3.6,-35 M-3.6,-33 L3.6,-30 M-3.6,-28 L3.6,-25" stroke="#dc2626" strokeWidth="1.6" />
+                  {/* Cross guard collar */}
+                  <rect x="-6.5" y="-26.5" width="13" height="3.2" rx="1" fill="#334155" stroke="#0f172a" strokeWidth="1.2" />
+                  {/* Large beveled steel ninja blade plunged straight into the ground */}
+                  <polygon
+                    points="0,4 -11,-17 0,-25 11,-17"
+                    fill="#94a3b8"
+                    stroke="#0f172a"
+                    strokeWidth="1.8"
+                    strokeLinejoin="round"
+                  />
+                  <polygon points="0,4 -11,-17 0,-25" fill="#e2e8f0" />
+                  <line x1="0" y1="-25" x2="0" y2="4" stroke="#334155" strokeWidth="1.2" />
+                  {/* Subtle crimson edge glint */}
+                  <path d="M-8,-17 L0,1" stroke="#f87171" strokeWidth="1.2" opacity="0.85" />
+                </g>
                 <text
                   x="0"
-                  y="-17"
+                  y="-62"
                   textAnchor="middle"
-                  fontSize="8.6"
+                  fontSize="10.2"
                   fontWeight="900"
                   fill="#fef08a"
                   stroke="#450a0a"
-                  strokeWidth="3"
+                  strokeWidth="3.4"
                   paintOrder="stroke"
                 >
-                  SHURIKEN · {shurikenMark.turnsLeft}t
+                  KUNAI · {shurikenMark.turnsLeft}t
                 </text>
               </g>
             </g>
@@ -2334,7 +2359,9 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
             }
 
             const u = ent.unit;
-            const { sx, sy } = isoToScreen(u.pos.x, u.pos.y);
+            const isInvis = (u.invisibleTurns ?? 0) > 0;
+            const renderPos = isInvis && u.invisibleLastPos ? u.invisibleLastPos : u.pos;
+            const { sx, sy } = isoToScreen(renderPos.x, renderPos.y);
             const isAct = u.id === activeUnitId;
             const hpPct = Math.max(0, Math.min(100, (u.hp / u.maxHp) * 100));
             const shieldPct = Math.max(0, Math.min(100, (u.shield / u.maxHp) * 100));
@@ -2344,12 +2371,12 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                 key={u.id}
                 style={{
                   transform: `translate(${sx}px, ${sy}px)`,
-                  transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  transition: isInvis ? 'none' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
                 pointerEvents="none"
               >
-                {/* Ground active indicator ring */}
-                {isAct && (
+                {/* Ground active indicator ring (hidden while invisible so position is never leaked) */}
+                {isAct && !isInvis && (
                   <ellipse
                     cx="0"
                     cy="2"
@@ -2363,8 +2390,8 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                   />
                 )}
 
-                {/* Ground drop shadow (smaller & softer while flying high) */}
-                {u.airborne ? (
+                {/* Ground drop shadow (hidden while invisible; smaller & softer while flying high) */}
+                {!isInvis && (u.airborne ? (
                   <g pointerEvents="none">
                     <ellipse cx="0" cy="4" rx={u.isBoss ? 26 : 16} ry={u.isBoss ? 10 : 6} fill="rgba(18,12,8,0.28)" />
                     <ellipse
@@ -2381,9 +2408,10 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                   </g>
                 ) : (
                   <ellipse cx="0" cy="4" rx={u.isBoss ? 39 : 21} ry={u.isBoss ? 16 : 9} fill="rgba(18,12,8,0.44)" />
-                )}
+                ))}
 
-                {/* Cel-shaded Character / Dragon Sprite with directional action motion */}
+                {/* Cel-shaded Character / Dragon Sprite (completely hidden while invisible) */}
+                {!isInvis && (
                 <g
                   className={u.airborne ? 'animate-griffin-hover' : ''}
                   opacity={u.team === 'player' && isTileInSmoke(u.pos, smokeZone, shurikenMark) ? 0.56 : 1}
@@ -2439,6 +2467,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                     )}
                   </g>
                 </g>
+                )}
 
                 {/* Golden Invulnerability barrier (Golden Griffin boss) */}
                 {u.statuses.some((s) => s.type === 'invulnerable') && (
@@ -2485,18 +2514,69 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                       ★ BESTIA +20% · +2 PM (1T) ★
                     </text>
                   )}
-                  {shurikenMark && shurikenMark.kind === 'enemy' && shurikenMark.targetUnitId === u.id && shurikenMark.turnsLeft > 0 && (
-                    <g transform="translate(36, -6)" className="animate-portal-pulse">
-                      <polygon
-                        points="0,-9 2.8,-2.8 9,0 2.8,2.8 0,9 -2.8,2.8 -9,0 -2.8,-2.8"
-                        fill="#dc2626"
-                        stroke="#fef08a"
-                        strokeWidth="1.4"
-                        strokeLinejoin="round"
-                      />
-                      <circle cx="0" cy="0" r="2.1" fill="#fee2e2" />
-                      <text x="0" y="-12" textAnchor="middle" fontSize="7.4" fontWeight="900" fill="#fef08a" stroke="#450a0a" strokeWidth="2.6" paintOrder="stroke">
-                        E·{shurikenMark.turnsLeft}t
+                  {(u.invisibleTurns ?? 0) > 0 && (
+                    <text
+                      x="0"
+                      y="-15"
+                      textAnchor="middle"
+                      fontSize="9.8"
+                      fontWeight="900"
+                      fill="#e2e8f0"
+                      stroke="#0f172a"
+                      strokeWidth="3.4"
+                      paintOrder="stroke"
+                      className="animate-portal-pulse"
+                    >
+                      👁 INVISIBLE ({u.invisibleTurns}T)
+                    </text>
+                  )}
+                  {(u.thestralIllusionHits ?? 0) > 0 && (
+                    <text
+                      x="0"
+                      y="-33"
+                      textAnchor="middle"
+                      fontSize="9.2"
+                      fontWeight="900"
+                      fill="#d8b4fe"
+                      stroke="#1e1b4b"
+                      strokeWidth="3.2"
+                      paintOrder="stroke"
+                    >
+                      ☾ +{(u.thestralIllusionHits ?? 0) * 33}% REAL
+                    </text>
+                  )}
+                  {u.dragonVariant === 'mystic_elk' && (u.elkChargeBonus ?? 0) > 0 && (
+                    <text
+                      x="0"
+                      y="-15"
+                      textAnchor="middle"
+                      fontSize="10.2"
+                      fontWeight="900"
+                      fill={(u.elkChargeBonus ?? 0) >= 75 ? '#fde047' : '#86efac'}
+                      stroke={(u.elkChargeBonus ?? 0) >= 75 ? '#7f1d1d' : '#14532d'}
+                      strokeWidth="3.4"
+                      paintOrder="stroke"
+                      className="animate-portal-pulse"
+                    >
+                      {(u.elkChargeBonus ?? 0) >= 105
+                        ? `⚡ EMBESTIDA MÁX +${u.elkChargeBonus}%`
+                        : `⚡ CARGA +${u.elkChargeBonus}%`}
+                    </text>
+                  )}
+                  {!isInvis && shurikenMark && shurikenMark.kind === 'enemy' && shurikenMark.targetUnitId === u.id && shurikenMark.turnsLeft > 0 && (
+                    <g transform="translate(34, -2)" className="animate-portal-pulse">
+                      {/* Smaller sharp ninja Kunai pinned diagonally onto the marked enemy */}
+                      <g transform="rotate(-38)">
+                        <path d="M1,-21 C6,-23 9,-19 13,-21 C10,-17 6,-17 2,-19 Z" fill="#dc2626" />
+                        <circle cx="0" cy="-21" r="3.2" fill="none" stroke="#e2e8f0" strokeWidth="1.6" />
+                        <rect x="-2" y="-18" width="4" height="8" rx="0.8" fill="#1e1b2e" stroke="#0f172a" strokeWidth="1" />
+                        <line x1="-2" y1="-15" x2="2" y2="-13" stroke="#dc2626" strokeWidth="1.1" />
+                        <polygon points="0,4 -6,-8 0,-11 6,-8" fill="#cbd5e1" stroke="#0f172a" strokeWidth="1.3" strokeLinejoin="round" />
+                        <polygon points="0,4 -6,-8 0,-11" fill="#f8fafc" />
+                        <line x1="0" y1="-11" x2="0" y2="4" stroke="#dc2626" strokeWidth="0.9" opacity="0.8" />
+                      </g>
+                      <text x="2" y="-22" textAnchor="middle" fontSize="8.6" fontWeight="900" fill="#fef08a" stroke="#450a0a" strokeWidth="2.8" paintOrder="stroke">
+                        K·{shurikenMark.turnsLeft}t
                       </text>
                     </g>
                   )}
@@ -2566,20 +2646,31 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                       );
                     }
                     const phase = UNICORN_BOSS_PHASES[pIdx % UNICORN_BOSS_PHASES.length];
+                    const phaseText = phase.isGold
+                      ? '★ ORO · +100% DAÑO ★'
+                      : phase.key === 'red'
+                        ? 'ROJO · QUEMADURA'
+                        : phase.key === 'green'
+                          ? 'VERDE · 50% ESCUDO'
+                          : phase.key === 'purple'
+                            ? 'MORADO · -15% DAÑO'
+                            : phase.isPaDrain
+                              ? 'AZUL · -2 PA'
+                              : `FASE · ${phase.label}`;
                     return (
                       <text
                         x="0"
                         y="-14"
                         textAnchor="middle"
-                        fontSize={phase.isGold ? '10.2' : '9.2'}
+                        fontSize={phase.isGold ? '10.2' : '9.4'}
                         fontWeight="900"
                         fill={phase.badgeFill}
                         stroke={phase.badgeStroke}
                         strokeWidth="3.3"
                         paintOrder="stroke"
-                        className={phase.isGold ? 'animate-portal-pulse' : undefined}
+                        className={phase.isGold || phase.isPaDrain ? 'animate-portal-pulse' : undefined}
                       >
-                        {phase.isGold ? '★ ORO · +100% DAÑO ★' : `FASE · ${phase.label}`}
+                        {phaseText}
                       </text>
                     );
                   })()}
@@ -2657,18 +2748,18 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                     </g>
                   )}
                   {/* Akane's Hoja Sangrante blood drop marks (1-3) directly above enemy HP bar */}
-                  {u.team === 'enemy' && (() => {
+                  {!isInvis && u.team === 'enemy' && (() => {
                     const bleedSt = u.statuses.find((s) => s.type === 'bleed_mark');
                     const count = Math.min(3, Math.max(0, bleedSt?.value ?? 0));
                     if (count <= 0) return null;
-                    const dropOffsetY = u.statuses.some((s) => s.type === 'invulnerable') ? -31 : -24;
+                    const dropOffsetY = u.statuses.some((s) => s.type === 'invulnerable') ? -35 : -27;
                     return (
                       <g transform={`translate(0, ${dropOffsetY})`} pointerEvents="none" className="animate-portal-pulse">
                         {[0, 1, 2].map((i) => {
-                          const ox = (i - 1) * 14;
+                          const ox = (i - 1) * 18;
                           const filled = i < count;
                           return (
-                            <g key={`bleed-drop-${i}`} transform={`translate(${ox}, 0)`}>
+                            <g key={`bleed-drop-${i}`} transform={`translate(${ox}, 0) scale(1.25)`}>
                               <path
                                 d="M0,-7.5 C0,-7.5 5.4,-1.2 5.4,2.2 C5.4,5.3 3,7.6 0,7.6 C-3,7.6 -5.4,5.3 -5.4,2.2 C-5.4,-1.2 0,-7.5 0,-7.5 Z"
                                 fill={filled ? '#dc2626' : '#2a1615'}
@@ -2686,13 +2777,13 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                     );
                   })()}
                   {/* Nyx's primed Elemental State badge above enemy HP bar */}
-                  {u.team === 'enemy' && (() => {
+                  {!isInvis && u.team === 'enemy' && (() => {
                     const elemSt = u.statuses.find((s) => s.type === 'elem_mark');
                     if (!elemSt || !elemSt.element) return null;
                     const meta = ELEMENT_META[elemSt.element];
                     const hasBleed = u.statuses.some((s) => s.type === 'bleed_mark' && s.value > 0);
                     const hasInvuln = u.statuses.some((s) => s.type === 'invulnerable');
-                    const yOff = hasBleed ? (hasInvuln ? -46 : -39) : (hasInvuln ? -32 : -24);
+                    const yOff = hasBleed ? (hasInvuln ? -54 : -46) : (hasInvuln ? -37 : -28);
                     const shortName =
                       elemSt.element === 'water'
                         ? 'AGUA'
@@ -2704,20 +2795,20 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                     return (
                       <g transform={`translate(0, ${yOff})`} pointerEvents="none" className="animate-portal-pulse">
                         <rect
-                          x="-24"
-                          y="-8.5"
-                          width="48"
-                          height="13.5"
-                          rx="6.5"
+                          x="-34"
+                          y="-12"
+                          width="68"
+                          height="19"
+                          rx="9"
                           fill={meta.dark}
                           stroke={meta.glow}
-                          strokeWidth="1.6"
+                          strokeWidth="2.1"
                         />
                         <text
                           x="0"
-                          y="1"
+                          y="1.5"
                           textAnchor="middle"
-                          fontSize="7.8"
+                          fontSize="11.5"
                           fontWeight="900"
                           fill="#ffffff"
                         >
@@ -2851,7 +2942,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                   )}
 
                   {/* Compact circle element badge (no nested SVG flame!) */}
-                  {u.team === 'enemy' && (
+                  {!isInvis && u.team === 'enemy' && (
                     <g transform="translate(-38, -2.5)">
                       <circle
                         cx="0"
@@ -2874,20 +2965,20 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                     </g>
                   )}
 
-                  {/* Active status badges */}
-                  {(() => {
+                  {/* Active status badges (enlarged for crisp mobile readability) */}
+                  {!isInvis && (() => {
                     const visibleStatuses = u.statuses.filter(
                       (s) => s.type !== 'bleed_mark' && s.type !== 'elem_mark' && !(u.isShadowClone && s.type === 'invulnerable')
                     );
                     if (visibleStatuses.length === 0) return null;
                     return (
-                    <g transform={`translate(${visibleStatuses.length * -7 + 7}, 8)`}>
+                    <g transform={`translate(${visibleStatuses.length * -10.5 + 10.5}, 13)`}>
                       {visibleStatuses.map((st, idx) => (
-                        <g key={`${st.type}-${idx}`} transform={`translate(${idx * 14}, 0)`}>
+                        <g key={`${st.type}-${idx}`} transform={`translate(${idx * 21}, 0)`}>
                           <circle
                             cx="0"
                             cy="0"
-                            r="5.5"
+                            r="9.2"
                             fill={
                               st.type === 'burn'
                                 ? '#f97316'
@@ -2903,14 +2994,16 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                                           ? '#a855f7'
                                           : st.type === 'fury'
                                             ? '#ef4444'
-                                            : st.type === 'invulnerable'
-                                              ? '#facc15'
+                                          : st.type === 'invulnerable'
+                                            ? '#facc15'
+                                            : st.type === 'poison'
+                                              ? '#16a34a'
                                               : '#e11d48'
                             }
-                            stroke={st.type === 'pm_burn' ? '#fef08a' : '#1c140e'}
-                            strokeWidth="1.2"
+                            stroke={st.type === 'pm_burn' ? '#fef08a' : st.type === 'poison' ? '#e9d5ff' : '#1c140e'}
+                            strokeWidth="1.9"
                           />
-                          <text x="0" y="3" textAnchor="middle" fontSize="6.8" fontWeight="900" fill={st.type === 'invulnerable' ? '#451a03' : '#fff'}>
+                          <text x="0" y="4" textAnchor="middle" fontSize={st.type === 'poison' ? '10.5' : '11'} fontWeight="900" fill={st.type === 'invulnerable' ? '#451a03' : '#fff'}>
                             {st.type === 'burn' || st.type === 'pm_burn'
                               ? 'Q'
                               : st.type === 'frost'
@@ -2925,7 +3018,9 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                                         ? 'F'
                                         : st.type === 'invulnerable'
                                           ? 'I'
-                                          : 'V'}
+                                          : st.type === 'poison'
+                                            ? '☠'
+                                            : 'V'}
                           </text>
                         </g>
                       ))}
@@ -4827,6 +4922,151 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
               );
             }
 
+            if (fx.kind === 'bleed_dagger_burst') {
+              const droplets = [
+                { dx: -26, dy: -22, r: 5.5 },
+                { dx: -34, dy: -2, r: 4.5 },
+                { dx: -18, dy: 14, r: 4.2 },
+                { dx: 24, dy: -24, r: 5.2 },
+                { dx: 35, dy: -4, r: 4.8 },
+                { dx: 20, dy: 12, r: 4.4 },
+                { dx: 0, dy: -36, r: 4.5 },
+              ];
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 20})`} pointerEvents="none">
+                  {/* Expanding crimson blood burst rings */}
+                  <ellipse cx="0" cy="18" rx="46" ry="20" fill="rgba(185,28,28,0.45)" stroke="#ef4444" strokeWidth="3.5" className="animate-molino-ring" />
+                  <circle cx="0" cy="-4" r="34" fill="rgba(220,38,38,0.34)" className="animate-burst-ring" />
+                  {/* Explosive flying blood splatter droplets */}
+                  {droplets.map((d, i) => (
+                    <g key={`bd-${i}`} transform={`translate(${d.dx}, ${d.dy})`} className="animate-portal-pulse">
+                      <path
+                        d={`M0,${-d.r * 1.4} C${d.r * 0.9},${-d.r * 0.2} ${d.r},${d.r * 0.9} 0,${d.r * 1.1} C${-d.r},${d.r * 0.9} ${-d.r * 0.9},${-d.r * 0.2} 0,${-d.r * 1.4} Z`}
+                        fill={i % 2 === 0 ? '#dc2626' : '#7f1d1d'}
+                        stroke="#fecaca"
+                        strokeWidth="1.2"
+                      />
+                    </g>
+                  ))}
+                  {/* Giant bleeding ninja knife plunged dramatically into the target */}
+                  <g transform="rotate(24) translate(0, -14)" className="animate-acid-drop">
+                    <circle cx="0" cy="-32" r="5" fill="none" stroke="#1c1917" strokeWidth="3.2" />
+                    <rect x="-3.4" y="-28" width="6.8" height="15" rx="1.2" fill="#27272a" stroke="#09090b" strokeWidth="1.4" />
+                    <line x1="-3.4" y1="-23" x2="3.4" y2="-20" stroke="#dc2626" strokeWidth="1.8" />
+                    <line x1="-3.4" y1="-18" x2="3.4" y2="-15" stroke="#dc2626" strokeWidth="1.8" />
+                    <rect x="-6.5" y="-13" width="13" height="3.2" fill="#450a0a" stroke="#09090b" strokeWidth="1.2" />
+                    <polygon points="0,24 -10,-9 10,-9" fill="#991b1b" stroke="#450a0a" strokeWidth="1.8" strokeLinejoin="round" />
+                    <polygon points="0,24 -10,-9 0,-9" fill="#ef4444" />
+                    {/* Thick blood dripping from blade tip */}
+                    <path d="M-2,24 C-3,31 3,31 2,24 Z" fill="#dc2626" stroke="#fecaca" strokeWidth="0.9" />
+                    <circle cx="0" cy="34" r="3.4" fill="#991b1b" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'poison_dart') {
+              const ang = (Math.atan2(pTo.sy - pFrom.sy, pTo.sx - pFrom.sx) * 180) / Math.PI;
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  {/* Vivid emerald & purple toxic stream trail */}
+                  <line
+                    x1={pFrom.sx}
+                    y1={pFrom.sy - 24}
+                    x2={pTo.sx}
+                    y2={pTo.sy - 24}
+                    stroke="#a855f7"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    opacity="0.55"
+                    className="animate-beam-fade"
+                  />
+                  <line
+                    x1={pFrom.sx}
+                    y1={pFrom.sy - 24}
+                    x2={pTo.sx}
+                    y2={pTo.sy - 24}
+                    stroke="#4ade80"
+                    strokeWidth="2.8"
+                    strokeLinecap="round"
+                    strokeDasharray="10 6"
+                    className="animate-beam-fade"
+                  />
+                  {/* Venomous dart body near impact */}
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 24}) rotate(${ang})`}>
+                    <polygon points="18,0 -10,-6 -6,0 -10,6" fill="#22c55e" stroke="#3b0764" strokeWidth="1.6" strokeLinejoin="round" />
+                    <line x1="-18" y1="0" x2="-6" y2="0" stroke="#c084fc" strokeWidth="2.8" strokeLinecap="round" />
+                  </g>
+                  {/* Poison splash cloud on hit */}
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 14})`}>
+                    <ellipse cx="0" cy="8" rx="30" ry="13" fill="rgba(22,163,74,0.38)" stroke="#c084fc" strokeWidth="2.4" className="animate-molino-ring" />
+                    <circle cx="-12" cy="-6" r="4" fill="#4ade80" className="animate-portal-pulse" />
+                    <circle cx="13" cy="-2" r="3.6" fill="#a855f7" className="animate-portal-pulse" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'katon_explosion') {
+              const tiles = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  {/* Roaring Naruto-style Katon fire jet from Akane to the smoke center */}
+                  <line
+                    x1={pFrom.sx}
+                    y1={pFrom.sy - 22}
+                    x2={pTo.sx}
+                    y2={pTo.sy - 18}
+                    stroke="#ea580c"
+                    strokeWidth="18"
+                    strokeLinecap="round"
+                    opacity="0.72"
+                    className="animate-beam-fade"
+                  />
+                  <line
+                    x1={pFrom.sx}
+                    y1={pFrom.sy - 22}
+                    x2={pTo.sx}
+                    y2={pTo.sy - 18}
+                    stroke="#fef08a"
+                    strokeWidth="8"
+                    strokeLinecap="round"
+                    className="animate-beam-fade"
+                  />
+                  {/* Massive fireball billows engulfing every smoke tile */}
+                  {tiles.map((t, i) => {
+                    const pt = isoToScreen(t.x, t.y);
+                    return (
+                      <g key={`katon-${i}`} transform={`translate(${pt.sx}, ${pt.sy - 6})`}>
+                        <ellipse cx="0" cy="0" rx="28" ry="16" fill="rgba(234,88,12,0.68)" stroke="#fde047" strokeWidth="2" className="animate-burst-ring" />
+                        <circle cx="0" cy="-14" r="14" fill="#f97316" opacity="0.86" className="animate-portal-pulse" />
+                        <circle cx="0" cy="-16" r="7" fill="#fef08a" opacity="0.92" />
+                      </g>
+                    );
+                  })}
+                  {/* Central colossal Great Fireball shockwave */}
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 18})`}>
+                    <circle cx="0" cy="0" r="68" fill="rgba(239,68,68,0.42)" stroke="#fde047" strokeWidth="5" className="animate-burst-ring" />
+                    <circle cx="0" cy="0" r="46" fill="rgba(249,115,22,0.65)" className="animate-portal-pulse" />
+                    <circle cx="0" cy="0" r="26" fill="#fef08a" opacity="0.92" />
+                    <text
+                      x="0"
+                      y="-54"
+                      textAnchor="middle"
+                      fontSize="24"
+                      fontWeight="900"
+                      fill="#fde047"
+                      stroke="#7c2d12"
+                      strokeWidth="5.5"
+                      paintOrder="stroke"
+                    >
+                      ¡KATON!
+                    </text>
+                  </g>
+                </g>
+              );
+            }
+
             if (fx.kind === 'reaction_acid') {
               const drops = [
                 { ox: -22, delay: 0 },
@@ -5599,45 +5839,71 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
           })}
         </g>
 
-        {/* Floating cel-shaded damage / heal / portal popups */}
+        {/* Floating cel-shaded damage / heal / effect popups (vertically stacked, 50% larger) */}
         <g pointerEvents="none">
-          {popups.map((pop) => {
-            const { sx, sy } = isoToScreen(pop.pos.x, pop.pos.y);
-            const fill =
-              pop.kind === 'heal'
-                ? '#4ade80'
-                : pop.kind === 'shield'
-                  ? '#7dd3fc'
-                  : pop.kind === 'portal'
-                    ? '#67e8f9'
-                    : pop.kind === 'crit'
-                      ? '#fde047'
-                      : pop.kind === 'collision'
-                        ? '#fb923c'
-                        : pop.kind === 'status'
-                          ? '#f9a8d4'
-                          : '#ffffff';
-            const fontSize = pop.kind === 'crit' || pop.kind === 'portal' ? 18 : 15;
-            return (
-              <g key={pop.id} transform={`translate(${sx}, ${sy - 62})`}>
-                <g className="animate-float-popup">
-                  <text
-                    x="0"
-                    y="0"
-                    textAnchor="middle"
-                    fontSize={fontSize}
-                    fontWeight="900"
-                    fill={fill}
-                    stroke="#1c120d"
-                    strokeWidth="4.2"
-                    paintOrder="stroke"
-                  >
-                    {pop.text}
-                  </text>
+          {(() => {
+            // Group popups by tile so effects strictly sit above and damage sits below without ever overlapping
+            const groups = new Map<string, FloatingPopup[]>();
+            for (const pop of popups) {
+              const k = `${pop.pos.x},${pop.pos.y}`;
+              const list = groups.get(k);
+              if (list) list.push(pop);
+              else groups.set(k, [pop]);
+            }
+            const stacked: Array<{ pop: FloatingPopup; stackIdx: number }> = [];
+            const isDamageNumber = (p: FloatingPopup) =>
+              p.kind !== 'status' && /^[+-]\d/.test(p.text.trim()) && !/%|DAÑO|PA|PM|PV/i.test(p.text);
+            groups.forEach((list) => {
+              // Sort so damage/number lines sit at the bottom (idx 0) and effects/statuses sit cleanly above
+              const ordered = [...list].sort((a, b) => {
+                const aNum = isDamageNumber(a) ? 0 : 1;
+                const bNum = isDamageNumber(b) ? 0 : 1;
+                return aNum - bNum;
+              });
+              ordered.forEach((pop, stackIdx) => {
+                stacked.push({ pop, stackIdx });
+              });
+            });
+            return stacked.map(({ pop, stackIdx }) => {
+              const { sx, sy } = isoToScreen(pop.pos.x, pop.pos.y);
+              const fill =
+                pop.kind === 'heal'
+                  ? '#4ade80'
+                  : pop.kind === 'shield'
+                    ? '#7dd3fc'
+                    : pop.kind === 'portal'
+                      ? '#67e8f9'
+                      : pop.kind === 'crit'
+                        ? '#fde047'
+                        : pop.kind === 'collision'
+                          ? '#fb923c'
+                          : pop.kind === 'status'
+                            ? '#f9a8d4'
+                            : '#ffffff';
+              const fontSize = pop.kind === 'crit' || pop.kind === 'portal' ? 27 : 23;
+              const yOffset = 58 + stackIdx * 29;
+              return (
+                <g key={pop.id} transform={`translate(${sx}, ${sy - yOffset})`}>
+                  <g className="animate-float-popup">
+                    <text
+                      x="0"
+                      y="0"
+                      textAnchor="middle"
+                      fontSize={fontSize}
+                      fontWeight="900"
+                      fill={fill}
+                      stroke="#1c120d"
+                      strokeWidth="5.6"
+                      strokeLinejoin="round"
+                      paintOrder="stroke"
+                    >
+                      {pop.text}
+                    </text>
+                  </g>
                 </g>
-              </g>
-            );
-          })}
+              );
+            });
+          })()}
         </g>
 
         {/* Overhead Wild West timing bar anchored directly above Colt + sniper reticle on target enemy */}

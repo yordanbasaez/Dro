@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Backpack, Coins, Footprints, Heart, Shield, Sparkles, Swords, X } from 'lucide-react';
+import { ArrowUpCircle, Backpack, Coins, Footprints, Heart, RotateCcw, Shield, Sparkles, Swords, X } from 'lucide-react';
 import { EQUIPMENT_SLOT_META, getRelicById, HEROES, RELICS, sumEquipmentStats } from '../game/data';
-import { xpForNextLevel } from '../game/storage';
+import { DUO_REQUIRED_LEVEL, goldCostForNextLevel, isDuoActive, xpForNextLevel } from '../game/storage';
 import { EquipmentSlot, ProgressionState, Relic } from '../game/types';
 import { ElementIcon } from './UnitSprites';
 
@@ -66,21 +66,38 @@ const SlotIcon: React.FC<{ slot: EquipmentSlot; className?: string }> = ({ slot,
 interface InventoryModalProps {
   progression: ProgressionState;
   onEquipItem: (heroId: string, slot: EquipmentSlot, itemId: string | null) => void;
+  onBuyLevelUp: (heroId: string) => void;
+  onResetLevel: (heroId: string) => void;
+  onSelectSecondHero: (heroId: string | null) => void;
   onClose: () => void;
 }
 
 export const InventoryModal: React.FC<InventoryModalProps> = ({
   progression,
   onEquipItem,
+  onBuyLevelUp,
+  onResetLevel,
+  onSelectSecondHero,
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<InventoryTab>('all');
+  const [confirmReset, setConfirmReset] = useState<boolean>(false);
+  const [viewedHeroId, setViewedHeroId] = useState<string>(progression.selectedHeroId);
 
-  const hero = HEROES.find((h) => h.id === progression.selectedHeroId) ?? HEROES[0];
+  const hero = HEROES.find((h) => h.id === viewedHeroId) ?? HEROES[0];
+  const primaryHero = HEROES.find((h) => h.id === progression.selectedHeroId) ?? HEROES[0];
+  const primaryLevel = progression.heroes[primaryHero.id]?.level ?? 1;
+  const duoPartner = progression.secondHeroId
+    ? HEROES.find((h) => h.id === progression.secondHeroId) ?? null
+    : null;
+  const duoPartnerLevel = duoPartner ? progression.heroes[duoPartner.id]?.level ?? 1 : 0;
+  const duoReady = isDuoActive(progression);
   const heroProg = progression.heroes[hero.id];
   const equip = heroProg.equipment;
   const bonuses = sumEquipmentStats(equip);
   const neededXp = xpForNextLevel(heroProg.level);
+  const levelUpCost = goldCostForNextLevel(heroProg.level);
+  const canAffordLevel = progression.gold >= levelUpCost;
 
   const totalHp = hero.baseHp + (heroProg.level - 1) * hero.hpPerLevel + bonuses.bonusHp;
   const totalAtk = hero.baseAtk + (heroProg.level - 1) * hero.atkPerLevel + bonuses.bonusAtk;
@@ -132,6 +149,109 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
         </div>
 
         {/* Main 2-column body: Equipamiento LEFT | Objetos + Top Filters RIGHT */}
+        <div className="px-4 pt-3 pb-2 bg-[#f5e9ce] border-b border-[#3c2b1f]/15 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-[11px] font-extrabold text-[#3c2b1f]">
+              Equipo Dúo (Niv. {DUO_REQUIRED_LEVEL}+) ·{' '}
+              {duoReady && duoPartner ? (
+                <span className="text-[#15803d]">
+                  Activo: {primaryHero.name} + {duoPartner.name} (entran juntos a pelear)
+                </span>
+              ) : primaryLevel < DUO_REQUIRED_LEVEL ? (
+                <span className="text-[#b45309]">
+                  Sube a {primaryHero.name} y a otro héroe a Niv. {DUO_REQUIRED_LEVEL}
+                </span>
+              ) : (
+                <span className="text-[#6b4f3d]">
+                  Elige un 2.º héroe de Niv. {DUO_REQUIRED_LEVEL}+ para pelear de a 2
+                </span>
+              )}
+            </div>
+            {duoPartner && (
+              <button
+                type="button"
+                onClick={() => onSelectSecondHero(null)}
+                className="px-2 py-0.5 rounded-lg bg-[#fee2e2] hover:bg-[#fecaca] text-[#991b1b] text-[10px] font-bold border border-[#b91c1c]/30 cursor-pointer"
+              >
+                Quitar 2.º héroe
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {HEROES.map((h) => {
+              const lvl = progression.heroes[h.id]?.level ?? 1;
+              const isPrimary = h.id === progression.selectedHeroId;
+              const isSecond = h.id === progression.secondHeroId;
+              const isViewing = h.id === hero.id;
+              const canPickAsSecond = !isPrimary && primaryLevel >= DUO_REQUIRED_LEVEL && lvl >= DUO_REQUIRED_LEVEL;
+              return (
+                <div key={h.id} className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmReset(false);
+                      setViewedHeroId(h.id);
+                    }}
+                    className={`px-2 py-1 rounded-lg text-[10.5px] font-bold border inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+                      isViewing
+                        ? 'bg-[#3c2b1f] text-[#fef08a] border-[#1c120d]'
+                        : isSecond
+                          ? 'bg-[#dcfce7] text-[#166534] border-[#15803d]/45'
+                          : 'bg-[#fffaf0] text-[#3c2b1f] border-[#3c2b1f]/25 hover:bg-[#fef3c7]'
+                    }`}
+                  >
+                    <img
+                      src={h.portrait}
+                      alt={h.name}
+                      referrerPolicy="no-referrer"
+                      className="w-4 h-4 rounded-full object-cover object-top"
+                    />
+                    <span>{h.name}</span>
+                    <span className="tabular-nums opacity-85">N.{lvl}</span>
+                    {isPrimary && <span className="text-[9px] text-[#fde047]">(1.º)</span>}
+                    {isSecond && (
+                      <span className={`text-[9px] ${duoReady ? 'text-[#15803d]' : 'text-[#b45309]'}`}>
+                        (2.º)
+                      </span>
+                    )}
+                  </button>
+                  {!isPrimary && (
+                    <button
+                      type="button"
+                      disabled={!canPickAsSecond && !isSecond}
+                      onClick={() => {
+                        setViewedHeroId(h.id);
+                        onSelectSecondHero(isSecond ? null : h.id);
+                      }}
+                      title={
+                        isSecond
+                          ? 'Quitar del dúo'
+                          : canPickAsSecond
+                            ? `Usar a ${h.name} como 2.º héroe`
+                            : `Ambos héroes deben ser Nivel ${DUO_REQUIRED_LEVEL}`
+                      }
+                      className={`px-1.5 py-1 rounded-lg text-[9.5px] font-extrabold border cursor-pointer disabled:cursor-not-allowed whitespace-nowrap ${
+                        isSecond
+                          ? 'bg-[#15803d] text-white border-[#14532d]'
+                          : canPickAsSecond
+                            ? 'bg-[#fef3c7] hover:bg-[#fde68a] text-[#92400e] border-[#b45309]/40'
+                            : 'bg-[#e5dfd5] text-[#8a7d70] border-[#3c2b1f]/15'
+                      }`}
+                    >
+                      {isSecond ? '2.º ✓' : lvl < DUO_REQUIRED_LEVEL ? `N.${DUO_REQUIRED_LEVEL}` : '+2.º'}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {duoPartner && !duoReady && (
+            <div className="text-[10.5px] font-bold text-[#b45309]">
+              {duoPartner.name} es Niv. {duoPartnerLevel} y {primaryHero.name} es Niv. {primaryLevel}. Ambos deben ser Niv. {DUO_REQUIRED_LEVEL}+ para pelear juntos.
+            </div>
+          )}
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 p-4 overflow-y-auto flex-1">
           {/* LEFT: Tu Equipamiento */}
           <section className="md:col-span-5 space-y-3 min-w-0">
@@ -166,6 +286,60 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                   />
                 </div>
               </div>
+            </div>
+
+            {/* Buy Level Up with Gold & Reset to Level 1 */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={!canAffordLevel}
+                onClick={() => {
+                  setConfirmReset(false);
+                  onBuyLevelUp(hero.id);
+                }}
+                className="btn-tactile flex-1 min-w-[140px] py-1.5 px-2.5 rounded-xl bg-[#d97706] hover:bg-[#b45309] disabled:bg-[#9b9187] text-white text-[11px] font-extrabold border border-[#78350f] inline-flex items-center justify-center gap-1.5 tabular-nums cursor-pointer disabled:cursor-not-allowed"
+              >
+                <ArrowUpCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>Subir Niv. {heroProg.level + 1}</span>
+                <span className="inline-flex items-center gap-0.5 text-[#fef08a]">
+                  <Coins className="w-3 h-3" />
+                  {levelUpCost}
+                </span>
+              </button>
+
+              {heroProg.level > 1 && (
+                confirmReset ? (
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onResetLevel(hero.id);
+                        setConfirmReset(false);
+                      }}
+                      className="btn-tactile py-1.5 px-2 rounded-xl bg-[#b91c1c] text-white text-[10.5px] font-extrabold border border-[#7f1d1d] cursor-pointer whitespace-nowrap"
+                    >
+                      ¿Niv. 1?
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmReset(false)}
+                      className="py-1.5 px-2 rounded-xl bg-[#3c2b1f]/12 text-[#3c2b1f] text-[10.5px] font-bold cursor-pointer"
+                    >
+                      No
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReset(true)}
+                    className="btn-tactile py-1.5 px-2.5 rounded-xl bg-[#fee2e2] hover:bg-[#fecaca] text-[#991b1b] text-[11px] font-extrabold border border-[#b91c1c]/35 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                    title="Resetear nivel a 1"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    Resetear
+                  </button>
+                )
+              )}
             </div>
 
             {/* Compact stats */}
@@ -332,6 +506,8 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                   const levelLocked = heroProg.level < minLvl;
                   const isSpecial = item.slot === 'rune' || item.slot === 'relic';
                   const isGriffin = item.theme === 'griffin';
+                  const isUnicorn = item.theme === 'unicorn';
+                  const isUnicornPower16 = isUnicorn && isSpecial;
 
                   const stats: string[] = [];
                   if (item.bonusHp) stats.push(`+${item.bonusHp} PV`);
@@ -347,7 +523,9 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                       className={`p-2.5 rounded-xl border transition-colors ${
                         equippedByThis
                           ? 'bg-[#e7f7ef] border-[#15803d]'
-                          : 'bg-[#fffaf0]/92 border-[#3c2b1f]/20'
+                          : isUnicorn
+                            ? 'bg-gradient-to-br from-[#fdf4ff] via-[#eef2ff] to-[#fef9c3]/45 border-[#9333ea]/30'
+                            : 'bg-[#fffaf0]/92 border-[#3c2b1f]/20'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2.5">
@@ -366,14 +544,20 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                               </span>
                               <span
                                 className={`px-1.5 py-0.5 rounded text-[9.5px] font-extrabold whitespace-nowrap ${
-                                  isSpecial
-                                    ? 'bg-[#fee2e2] text-[#991b1b] border border-[#b91c1c]/30'
-                                    : isGriffin
-                                      ? 'bg-[#f3e8ff] text-[#581c87] border border-[#7e22ce]/30'
-                                      : 'bg-[#e0f2fe] text-[#075985] border border-[#0369a1]/25'
+                                  isUnicorn
+                                    ? 'bg-gradient-to-r from-[#4f46e5] to-[#db2777] text-[#fef08a]'
+                                    : isSpecial
+                                      ? 'bg-[#fee2e2] text-[#991b1b] border border-[#b91c1c]/30'
+                                      : isGriffin
+                                        ? 'bg-[#f3e8ff] text-[#581c87] border border-[#7e22ce]/30'
+                                        : 'bg-[#e0f2fe] text-[#075985] border border-[#0369a1]/25'
                                 }`}
                               >
-                                {minLvl === maxLvl ? `Niv. ${minLvl}` : `Niv. ${minLvl}–${maxLvl}`}
+                                {isUnicornPower16
+                                  ? `Niv. ${minLvl} · Poder ${maxLvl}`
+                                  : minLvl === maxLvl
+                                    ? `Niv. ${minLvl}`
+                                    : `Niv. ${minLvl}–${maxLvl}`}
                               </span>
                             </div>
                             <div className="text-[10.5px] font-semibold text-[#75533b] tabular-nums">
