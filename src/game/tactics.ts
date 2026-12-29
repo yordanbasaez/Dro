@@ -56,6 +56,206 @@ export function getWavePushTiles(
   return result;
 }
 
+/**
+ * Perpendicular wall line centered on targetPos (like a Great Wall / muro chino).
+ * Returns up to (halfSpan * 2 + 1) in-bounds tiles perpendicular to caster -> target direction.
+ */
+export function getGreatWallTiles(
+  casterPos: GridPos,
+  targetPos: GridPos,
+  halfSpan = 2
+): GridPos[] {
+  const dx = targetPos.x - casterPos.x;
+  const dy = targetPos.y - casterPos.y;
+  const isVerticalCast = Math.abs(dy) > Math.abs(dx);
+  const perpX = isVerticalCast ? 1 : 0;
+  const perpY = isVerticalCast ? 0 : 1;
+  const result: GridPos[] = [];
+  for (let i = -halfSpan; i <= halfSpan; i++) {
+    const p = { x: targetPos.x + perpX * i, y: targetPos.y + perpY * i };
+    if (inBounds(p)) result.push(p);
+  }
+  return result;
+}
+
+export const WIND_MAX_BONUS_PM_PER_TURN = 4;
+
+/**
+ * Returns true if tile `p` skims next to a map border, obstacle, Spartan wall, or enemy unit
+ * (counts as a "casilla esquivada" for Zephir the Wind Monk).
+ */
+export function isWindDodgedTile(
+  p: GridPos,
+  obstacles: GridPos[],
+  walls: SpartanWall[],
+  units: Unit[],
+  casterId: string
+): boolean {
+  const dirs = [
+    { x: 1, y: 0 },
+    { x: -1, y: 0 },
+    { x: 0, y: 1 },
+    { x: 0, y: -1 },
+  ];
+  for (const d of dirs) {
+    const n = { x: p.x + d.x, y: p.y + d.y };
+    if (!inBounds(n)) return true;
+    if (isObstacle(n, obstacles)) return true;
+    if (wallAt(n, walls)) return true;
+    const u = unitAt(n, units);
+    if (u && u.id !== casterId && u.team === 'enemy') return true;
+  }
+  return false;
+}
+
+export interface WindBounceResult {
+  path: GridPos[];
+  bounces: GridPos[];
+  dodgedTiles: number;
+  distance: number;
+  passedEnemyIds: string[];
+  landingPos: GridPos;
+  usedWallLaunch: boolean;
+}
+
+/**
+ * Computes Zephir's non-teleport acrobatic trajectory that bounces off walls, obstacles,
+ * map borders, bombs, and units. Counts dodged tiles (adjacent to hazards/enemies) and
+ * enemies grazed along the wind path.
+ */
+export function computeWindBouncePath(
+  startPos: GridPos,
+  targetPos: GridPos,
+  obstacles: GridPos[],
+  walls: SpartanWall[],
+  bombs: Bomb[],
+  units: Unit[],
+  casterId: string,
+  maxSteps = 7,
+  maxBounces = 3,
+  invertFromObstacle = false
+): WindBounceResult {
+  const isBlocked = (p: GridPos): boolean => {
+    if (!inBounds(p)) return true;
+    if (isObstacle(p, obstacles)) return true;
+    if (wallAt(p, walls)) return true;
+    if (bombAt(p, bombs)) return true;
+    const u = unitAt(p, units);
+    if (u && u.id !== casterId) return true;
+    return false;
+  };
+
+  const dx0 = targetPos.x - startPos.x;
+  const dy0 = targetPos.y - startPos.y;
+  let dirX = 0;
+  let dirY = 0;
+  if (Math.abs(dx0) >= Math.abs(dy0)) {
+    dirX = dx0 === 0 ? 1 : Math.sign(dx0);
+  } else {
+    dirY = dy0 === 0 ? 1 : Math.sign(dy0);
+  }
+
+  let usedWallLaunch = false;
+  if (invertFromObstacle) {
+    // Wall jump: push off adjacent wall/border in target direction (or any adjacent wall)
+    const testDir = { x: startPos.x + dirX, y: startPos.y + dirY };
+    if (isBlocked(testDir)) {
+      dirX = -dirX;
+      dirY = -dirY;
+      usedWallLaunch = true;
+    } else {
+      const cardinals = [
+        { x: 1, y: 0 },
+        { x: -1, y: 0 },
+        { x: 0, y: 1 },
+        { x: 0, y: -1 },
+      ];
+      for (const c of cardinals) {
+        if (isBlocked({ x: startPos.x + c.x, y: startPos.y + c.y })) {
+          const opp = { x: startPos.x - c.x, y: startPos.y - c.y };
+          if (!isBlocked(opp)) {
+            dirX = -c.x;
+            dirY = -c.y;
+            usedWallLaunch = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  const path: GridPos[] = [{ ...startPos }];
+  const bounces: GridPos[] = [];
+  const passedEnemies = new Set<string>();
+  const visitedCount = new Map<string, number>([[posKey(startPos), 1]]);
+  let cur: GridPos = { ...startPos };
+  let bounceCount = 0;
+  let dodgedTiles = 0;
+
+  for (let step = 0; step < maxSteps; step++) {
+    let next: GridPos = { x: cur.x + dirX, y: cur.y + dirY };
+    if (isBlocked(next)) {
+      if (bounceCount >= maxBounces) break;
+      // Pick best rebound direction: prefer perpendicular unvisited tile, else opposite unvisited tile
+      const perp1 = { x: -dirY, y: dirX };
+      const perp2 = { x: dirY, y: -dirX };
+      const back = { x: -dirX, y: -dirY };
+      const candidates = [perp1, perp2, back].filter((d) => !isBlocked({ x: cur.x + d.x, y: cur.y + d.y }));
+      if (candidates.length === 0) break;
+
+      // Prefer a candidate that hasn't been stepped on yet and skims a wall/enemy
+      candidates.sort((a, b) => {
+        const pa = { x: cur.x + a.x, y: cur.y + a.y };
+        const pb = { x: cur.x + b.x, y: cur.y + b.y };
+        const va = visitedCount.get(posKey(pa)) ?? 0;
+        const vb = visitedCount.get(posKey(pb)) ?? 0;
+        if (va !== vb) return va - vb;
+        const da = isWindDodgedTile(pa, obstacles, walls, units, casterId) ? -1 : 0;
+        const db = isWindDodgedTile(pb, obstacles, walls, units, casterId) ? -1 : 0;
+        return da - db;
+      });
+
+      const chosen = candidates[0];
+      dirX = chosen.x;
+      dirY = chosen.y;
+      bounceCount += 1;
+      bounces.push({ ...cur });
+      next = { x: cur.x + dirX, y: cur.y + dirY };
+    }
+
+    cur = next;
+    path.push({ ...cur });
+    visitedCount.set(posKey(cur), (visitedCount.get(posKey(cur)) ?? 0) + 1);
+
+    if (isWindDodgedTile(cur, obstacles, walls, units, casterId)) {
+      dodgedTiles += 1;
+    }
+
+    // Check adjacent enemies grazed by Zephir's wind slipstream
+    for (const d of [
+      { x: 1, y: 0 },
+      { x: -1, y: 0 },
+      { x: 0, y: 1 },
+      { x: 0, y: -1 },
+    ]) {
+      const adj = unitAt({ x: cur.x + d.x, y: cur.y + d.y }, units);
+      if (adj && adj.team === 'enemy' && adj.alive) {
+        passedEnemies.add(adj.id);
+      }
+    }
+  }
+
+  return {
+    path,
+    bounces,
+    dodgedTiles,
+    distance: Math.max(0, path.length - 1),
+    passedEnemyIds: Array.from(passedEnemies),
+    landingPos: path[path.length - 1],
+    usedWallLaunch,
+  };
+}
+
 export const MAX_GLYPH_SPAN = 4;
 
 /**
@@ -993,7 +1193,7 @@ export function chooseDragonAction(
     for (const bm of bombs) {
       const dist = manhattan(cand.pos, bm.pos);
       if (dist > attackRange) continue;
-      let score = 165;
+      let score = 185;
       if (linkedBombIds.has(bm.id)) score += 45;
       score += (bm.charge ?? 0) * 20;
       score += Math.max(0, 1 - bm.hp / Math.max(1, bm.maxHp)) * 55;

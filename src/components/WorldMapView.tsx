@@ -327,7 +327,7 @@ export const WORLD_ZONES: Record<WorldZoneId, WorldZoneMeta> = {
     id: 'map_heaven_sanctum',
     indexLabel: 'Zona 16/16',
     name: 'Santuario Celestial',
-    subtitle: 'Mazmorra · Aurelion (Niv. 25)',
+    subtitle: 'Mazmorra · Elohim, Ser de Luz (Niv. 25)',
     image: GAME_ASSETS.heavenSanctumMap,
     downZone: {
       id: 'map_heaven_halls',
@@ -679,56 +679,56 @@ export const WORLD1_ENCOUNTERS: WorldEncounter[] = [
   {
     id: 'w5_heaven_gates_b',
     zoneId: 'map_heaven_gates',
-    name: 'Sapo Luz y Unicornio',
-    element: 'earth',
-    variant: 'light_lettuce_toad',
-    secondaryVariant: 'light_unicorn',
+    name: 'Bestias de Luz',
+    element: 'water',
+    variant: 'crystal_lynx',
+    secondaryVariant: 'unicorn_bunny',
     secondaryElement: 'air',
     level: 22,
     x: 1005,
     y: 415,
     dungeonId: 'puertas_cielo_luz_niv22',
     stageIdx: 0,
-    packLabel: 'Sapo Luz + Unicornio + Elemental + Dragón Luz · Niv. 22',
+    packLabel: 'Lince + Sapo + Cerdo + Conejo (Modo Luz) · Niv. 22',
   },
   // Zona 15: Pasillos de Luz (Niv. 23–24)
   {
     id: 'w5_heaven_halls_a',
     zoneId: 'map_heaven_halls',
-    name: 'Coro Dorado',
-    element: 'fire',
-    variant: 'light_gold_dragon',
-    secondaryVariant: 'light_unicorn',
-    secondaryElement: 'air',
+    name: 'Cazadores Solares',
+    element: 'earth',
+    variant: 'mystic_elk',
+    secondaryVariant: 'white_tiger',
+    secondaryElement: 'water',
     level: 23,
     x: 625,
     y: 495,
     dungeonId: 'pasillos_luz_niv23',
     stageIdx: 0,
-    packLabel: 'Dragón Luz + Unicornio + Elemental + Sapo Luz · Niv. 23',
+    packLabel: 'Alce + Tigre + Grifo + Dragón (Modo Luz) · Niv. 23',
   },
   {
     id: 'w5_heaven_halls_b',
     zoneId: 'map_heaven_halls',
-    name: 'Escolta Celestial',
-    element: 'water',
-    variant: 'light_elemental_dragon',
-    secondaryVariant: 'light_gold_dragon',
-    secondaryElement: 'fire',
+    name: 'Eclipse Redimido',
+    element: 'air',
+    variant: 'shadow_steed',
+    secondaryVariant: 'light_unicorn',
+    secondaryElement: 'air',
     level: 24,
     x: 995,
     y: 420,
     dungeonId: 'pasillos_luz_niv24',
     stageIdx: 0,
-    packLabel: 'Elemental + Dragón Luz + Unicornio + Sapo Luz · Niv. 24',
+    packLabel: 'Corcel + Sabueso + Cuervo + Unicornio (Modo Luz) · Niv. 24',
   },
-  // Zona 16: Santuario Celestial (Mazmorra · Jefe Aurelion Niv. 25)
+  // Zona 16: Santuario Celestial (Mazmorra · Elohim, Ser de Luz Niv. 25)
   {
     id: 'w5_heaven_dungeon',
     zoneId: 'map_heaven_sanctum',
-    name: 'Mazmorra · Santuario Celestial',
+    name: 'Mazmorra · Santuario de la Luz',
     element: 'fire',
-    variant: 'light_seraph_boss',
+    variant: 'light_deity_boss',
     isBoss: true,
     isDungeon: true,
     requiredLevel: 20,
@@ -737,7 +737,7 @@ export const WORLD1_ENCOUNTERS: WorldEncounter[] = [
     y: 430,
     dungeonId: 'mazmorra_cielo_luz',
     stageIdx: 0,
-    packLabel: '3 Oleadas · Jefe Aurelion (Niv. 25)',
+    packLabel: '5 Oleadas · 9 Héroes + Mobs + Elohim (Niv. 25)',
   },
 ];
 
@@ -757,7 +757,7 @@ interface WorldMapViewProps {
   nowMs?: number;
   onResetEncounters: () => void;
   onStartEncounter: (encounter: WorldEncounter) => void;
-  onOpenShop: (defaultTier: 'dragon' | 'griffin' | 'unicorn') => void;
+  onOpenShop: (defaultTier: 'dragon' | 'griffin' | 'unicorn' | 'darkness' | 'light') => void;
   onOpenInventory: () => void;
 }
 
@@ -945,9 +945,9 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   const rawShopPos = useMemo(
     () =>
       zone.id === 'map_heaven_sanctum'
-        ? { x: 430, y: 545, tier: 'unicorn' as const, label: 'TIENDA · Luz Celestial' }
+        ? { x: 430, y: 545, tier: 'light' as const, label: 'TIENDA · Luz 16–25' }
         : zone.id === 'map_shadows_citadel'
-          ? { x: 430, y: 545, tier: 'unicorn' as const, label: 'TIENDA · Eclipse' }
+          ? { x: 430, y: 545, tier: 'darkness' as const, label: 'TIENDA · Oscuridad 16–25' }
           : zone.id === 'map_unicorns_dungeon'
             ? { x: 430, y: 560, tier: 'unicorn' as const, label: 'TIENDA · Unicornios 11–15' }
             : zone.id === 'map_griffins_dungeon'
@@ -1525,7 +1525,15 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 fill="rgba(18,12,8,0.48)"
               />
               {enc.secondaryVariant ? (
-                <g transform={`scale(${(isHov ? 1.12 : 1.0) * spriteScale})`} style={{ transition: 'transform 160ms ease' }}>
+                <g
+                  transform={`scale(${(isHov ? 1.12 : 1.0) * spriteScale})`}
+                  style={{
+                    transition: 'transform 160ms ease',
+                    filter: zone.id.startsWith('map_heaven_')
+                      ? 'brightness(1.16) saturate(0.82) drop-shadow(0 0 8px rgba(254,240,138,0.88))'
+                      : undefined,
+                  }}
+                >
                   <g transform="translate(-24, 2)">
                     <DragonSprite
                       variant={enc.variant}
@@ -1542,7 +1550,15 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                   </g>
                 </g>
               ) : (
-                <g transform={`scale(${(isHov ? 1.14 : enc.isBoss ? 1.08 : 1.02) * spriteScale})`} style={{ transition: 'transform 160ms ease' }}>
+                <g
+                  transform={`scale(${(isHov ? 1.14 : enc.isBoss ? 1.08 : 1.02) * spriteScale})`}
+                  style={{
+                    transition: 'transform 160ms ease',
+                    filter: zone.id.startsWith('map_heaven_')
+                      ? 'brightness(1.14) saturate(0.88) drop-shadow(0 0 10px rgba(254,240,138,0.9))'
+                      : undefined,
+                  }}
+                >
                   <DragonSprite
                     variant={enc.variant}
                     element={enc.element}
@@ -1577,13 +1593,15 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                     ? isLocked
                       ? `Bloqueada · Requiere Niv. ${enc.requiredLevel}`
                       : isHov
-                        ? 'Entrar Mazmorra · 3 Oleadas'
+                        ? enc.dungeonId === 'mazmorra_cielo_luz'
+                          ? 'Entrar Mazmorra · 5 Oleadas'
+                          : 'Entrar Mazmorra · 3 Oleadas'
                         : enc.variant === 'griffin_gold_boss'
                           ? 'MAZMORRA · Grifo Dorado'
                           : enc.variant === 'unicorn_boss'
                             ? 'MAZMORRA · Unicornio y Thestral'
-                            : zone.id === 'map_heaven_sanctum' || enc.variant === 'light_seraph_boss'
-                              ? 'MAZMORRA · Aurelion de la Luz'
+                            : zone.id === 'map_heaven_sanctum' || enc.variant === 'light_deity_boss' || enc.variant === 'light_seraph_boss'
+                              ? 'MAZMORRA · Elohim, Ser de Luz'
                               : enc.variant === 'shadow_boss'
                                 ? 'MAZMORRA · Umbrion del Eclipse'
                                 : 'MAZMORRA · Jefe Aetherion'
@@ -1866,7 +1884,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                                     : zone.id === 'map_heaven_halls'
                                       ? 'Pasillos de Luz (Niv. 23–24) · Usa ↑ para el Santuario Celestial'
                                       : zone.id === 'map_heaven_sanctum'
-                                        ? 'Toca la Tienda o la Mazmorra · Aurelion, Soberano de la Luz (Niv. 25)'
+                                        ? 'Toca la Tienda o la Mazmorra · 9 Héroes, Mobs de Luz y Elohim (Niv. 25)'
                                         : 'Toca la Tienda o la Mazmorra de Aetherion'}
           </div>
         </div>

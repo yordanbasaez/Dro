@@ -2,6 +2,45 @@ import React from 'react';
 import { UNICORN_BOSS_PHASES } from '../game/assets';
 import { DragonVariant, ElementType, HeroArchetype } from '../game/types';
 
+export const LightModeAura: React.FC<{ scale?: number }> = ({ scale = 1 }) => (
+  <g transform={`scale(${scale})`} pointerEvents="none">
+    {/* Radiant ground light sigil */}
+    <ellipse
+      cx="0"
+      cy="2"
+      rx="26"
+      ry="10"
+      fill="rgba(254,240,138,0.28)"
+      stroke="#fef08a"
+      strokeWidth="1.2"
+      strokeOpacity="0.85"
+      className="animate-portal-pulse"
+    />
+    {/* Soft ascending divine glow halo behind figure */}
+    <g transform="translate(0, -34)" className="animate-portal-pulse">
+      <circle cx="0" cy="0" r="24" fill="rgba(255,251,235,0.22)" />
+      <circle
+        cx="0"
+        cy="0"
+        r="19"
+        fill="none"
+        stroke="#fde047"
+        strokeWidth="1.5"
+        strokeOpacity="0.8"
+        strokeDasharray="6 4"
+      />
+      <circle cx="0" cy="0" r="12" fill="rgba(255,255,255,0.3)" />
+    </g>
+    {/* Subtle floating solar rays & motes */}
+    <line x1="-18" y1="-8" x2="-18" y2="-44" stroke="#fef9c3" strokeWidth="1.1" strokeOpacity="0.45" />
+    <line x1="18" y1="-10" x2="18" y2="-48" stroke="#fef9c3" strokeWidth="1.1" strokeOpacity="0.45" />
+    <circle cx="-19" cy="-49" r="1.8" fill="#fef9c3" className="animate-portal-pulse" />
+    <circle cx="19" cy="-44" r="1.5" fill="#fde047" className="animate-portal-pulse" />
+    <circle cx="0" cy="-60" r="1.6" fill="#ffffff" className="animate-portal-pulse" />
+    <ellipse cx="0" cy="-54" rx="10" ry="2.6" fill="none" stroke="#fef08a" strokeWidth="1.6" />
+  </g>
+);
+
 export const ElementIcon: React.FC<{
   element: ElementType | 'neutral';
   className?: string;
@@ -1199,6 +1238,86 @@ export const HeroSprite: React.FC<{
           {/* Glowing violet alchemical circlet */}
           <path d="M-8.8,-47.8 Q0,-44.5 8.8,-47.8" fill="none" stroke="#c084fc" strokeWidth="2.1" strokeLinecap="round" />
           <polygon points="0,-48.2 2.4,-45.2 0,-42.5 -2.4,-45.2" fill="#84cc16" stroke="#4c1d95" strokeWidth="0.9" />
+        </g>
+      </g>
+    );
+  }
+
+  if (archetype === 'wind_monk') {
+    return (
+      <g transform={`scale(${flip}, 1)`}>
+        <g className="animate-hero-float">
+          {/* Swirling cyan wind aura & floating jade leaves */}
+          <g className="animate-portal-pulse">
+            <ellipse cx="0" cy="-18" rx="23" ry="8" fill="none" stroke="#5eead4" strokeWidth="1.5" strokeDasharray="10 6" opacity="0.82" />
+            <ellipse cx="0" cy="-34" rx="18" ry="6" fill="none" stroke="#ccfbf1" strokeWidth="1.1" strokeDasharray="7 7" opacity="0.68" />
+            <path d="M-21,-26 Q-17,-31 -13,-27 Q-17,-23 -21,-26 Z" fill="#86efac" stroke="#0f766e" strokeWidth="0.9" />
+            <path d="M16,-36 Q20,-40 23,-36 Q20,-33 16,-36 Z" fill="#bbf7d0" stroke="#0f766e" strokeWidth="0.9" />
+            <path d="M19,-14 Q23,-17 25,-13 Q21,-11 19,-14 Z" fill="#99f6e4" stroke="#0f766e" strokeWidth="0.8" />
+          </g>
+
+          {/* Billowing cyan silk wind ribbons trailing behind */}
+          <path
+            d="M-6,-34 C-20,-42 -28,-32 -23,-22 C-20,-17 -14,-19 -17,-26 C-19,-31 -13,-35 -6,-31 Z"
+            fill="#22d3ee"
+            stroke="#0e7490"
+            strokeWidth="1.4"
+            className="animate-cape-sway"
+          />
+          <path
+            d="M6,-34 C20,-43 29,-34 25,-22 C23,-17 17,-18 19,-25 C21,-31 14,-35 6,-31 Z"
+            fill="#67e8f9"
+            stroke="#0e7490"
+            strokeWidth="1.3"
+            className="animate-cape-sway"
+          />
+
+          {/* Flowing ivory-white & jade monk boots & dynamic stance legs */}
+          <path d="M-8,-12 L-12,2 L-4,4 L-2,-11 Z" fill="#0f766e" stroke="#115e59" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M2,-12 L6,3 L12,1 L8,-11 Z" fill="#115e59" stroke="#042f2e" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M-12,1 L-4,4 L-3,6 L-13,4 Z" fill="#fef3c7" stroke="#78350f" strokeWidth="1.1" />
+          <path d="M5,2 L12,0 L13,3 L6,5 Z" fill="#fef3c7" stroke="#78350f" strokeWidth="1.1" />
+
+          {/* Wide flowing ivory-white and jade monk robe */}
+          <path
+            d="M-11,-32 Q0,-35 11,-32 L14,-6 Q0,1 -14,-6 Z"
+            fill="#f0fdfa"
+            stroke="#0f766e"
+            strokeWidth="1.9"
+            strokeLinejoin="round"
+          />
+          {/* Jade cross-collar sash & golden waist rope */}
+          <path d="M-7,-32 L2,-18 L8,-32" fill="none" stroke="#14b8a6" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M-10,-16 Q0,-12 10,-16" fill="none" stroke="#f59e0b" strokeWidth="3.2" strokeLinecap="round" />
+          <path d="M2,-14 L7,-6" stroke="#2dd4bf" strokeWidth="2.8" strokeLinecap="round" />
+          <path d="M0,-14 L-4,-5" stroke="#2dd4bf" strokeWidth="2.4" strokeLinecap="round" />
+
+          {/* Wide flared martial arts sleeves & golden wrist wraps */}
+          <path d="M-10,-30 L-19,-21 L-13,-14 L-8,-23 Z" fill="#ccfbf1" stroke="#0f766e" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M10,-30 L20,-22 L14,-14 L8,-23 Z" fill="#5eead4" stroke="#0f766e" strokeWidth="1.5" strokeLinejoin="round" />
+          <circle cx="-16" cy="-18" r="2.7" fill="#f3c6a5" stroke="#78350f" strokeWidth="1.1" />
+          <circle cx="17" cy="-18" r="2.7" fill="#f3c6a5" stroke="#78350f" strokeWidth="1.1" />
+
+          {/* Face with sharp teal eyes & confident grin */}
+          <circle cx="0" cy="-43.5" r="8.1" fill="#f4cfa8" stroke="#134e4a" strokeWidth="1.7" />
+          <ellipse cx="-2.8" cy="-43.2" rx="1.4" ry="1.1" fill="#0d9488" />
+          <ellipse cx="2.9" cy="-43.2" rx="1.4" ry="1.1" fill="#0d9488" />
+          <circle cx="-2.5" cy="-43.5" r="0.5" fill="#f0fdfa" />
+          <circle cx="3.2" cy="-43.5" r="0.5" fill="#f0fdfa" />
+          <path d="M-2.2,-39 Q0.3,-37.4 2.8,-39.2" fill="none" stroke="#78350f" strokeWidth="1.2" strokeLinecap="round" />
+
+          {/* Wind-swept silver-white hair */}
+          <path
+            d="M-10,-43 C-12,-53 -5,-57 1,-56.5 C6,-56 12,-52 10.5,-44 L14,-48 L8.5,-49 L11,-54 L3.5,-54 L0,-59 L-4.5,-53 L-11,-51 L-7.5,-46 L-12,-42 Z"
+            fill="#f1f5f9"
+            stroke="#334155"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          {/* Bamboo headband */}
+          <path d="M-8.6,-47.5 Q0,-45 8.8,-47.8" fill="none" stroke="#d9a13c" strokeWidth="2.4" strokeLinecap="round" />
+          <line x1="-3" y1="-47.6" x2="-3" y2="-45.2" stroke="#78350f" strokeWidth="1" />
+          <line x1="3" y1="-47.6" x2="3" y2="-45.2" stroke="#78350f" strokeWidth="1" />
         </g>
       </g>
     );
@@ -2817,6 +2936,125 @@ export const DragonSprite: React.FC<{
           <path d="M-8,-50 L-10,-57 L-4,-53 L0,-61 L4,-53 L10,-57 L8,-50 Z" fill="#fde047" stroke="#78350f" strokeWidth="1.3" strokeLinejoin="round" />
           {/* Floating solar halo ring above crown */}
           <ellipse cx="0" cy="-65" rx="11" ry="3.2" fill="none" stroke="#fef08a" strokeWidth="2.1" className="animate-portal-pulse" />
+        </g>
+      </g>
+    );
+  }
+
+  if (variant === 'light_deity_boss') {
+    const dScale = 1.66;
+    return (
+      <g transform={`scale(${flip * dScale}, ${dScale})`}>
+        <g className="animate-dragon-breath">
+          {/* Sacred luminous base pillar & ground circle */}
+          <ellipse cx="0" cy="4" rx="30" ry="11" fill="rgba(254,249,195,0.42)" stroke="#fde047" strokeWidth="1.6" />
+          <ellipse cx="0" cy="4" rx="20" ry="7" fill="rgba(255,255,255,0.6)" stroke="#fbbf24" strokeWidth="1.1" />
+          <path d="M-24,4 L-16,-70 L16,-70 L24,4 Z" fill="rgba(255,251,235,0.16)" />
+
+          {/* Grand Sacred Geometric Sun Mandala Halo behind Elohim */}
+          <g transform="translate(0, -44)" className="animate-portal-pulse">
+            <circle cx="0" cy="0" r="35" fill="rgba(254,240,138,0.16)" stroke="#fde047" strokeWidth="1.5" strokeDasharray="4 4" />
+            <circle cx="0" cy="0" r="28" fill="rgba(255,251,235,0.34)" stroke="#fbbf24" strokeWidth="2.1" />
+            <circle cx="0" cy="0" r="21" fill="rgba(255,255,255,0.45)" stroke="#fef08a" strokeWidth="1.3" />
+            {/* 12 divine sun rays */}
+            {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => (
+              <polygon
+                key={deg}
+                points="0,-24 -2.2,-39 0,-43 2.2,-39"
+                fill={deg % 60 === 0 ? '#fde047' : '#fef9c3'}
+                stroke="#b45309"
+                strokeWidth="0.6"
+                transform={`rotate(${deg})`}
+              />
+            ))}
+          </g>
+
+          {/* Subtle translucent radiant light veil behind robes */}
+          <path
+            d="M-6,-38 C-26,-52 -42,-42 -44,-22 C-34,-26 -24,-22 -14,-12 Z"
+            fill="rgba(254,249,195,0.75)"
+            stroke="#f59e0b"
+            strokeWidth="1.1"
+          />
+          <path
+            d="M6,-38 C26,-52 42,-42 44,-22 C34,-26 24,-22 14,-12 Z"
+            fill="rgba(254,249,195,0.75)"
+            stroke="#f59e0b"
+            strokeWidth="1.1"
+          />
+
+          {/* Flowing white & gold divine tunic and mantle */}
+          <g transform="translate(0, -4)">
+            <path
+              d="M-12,-34 L12,-34 L19,4 Q0,11 -19,4 Z"
+              fill="#fffdf5"
+              stroke="#92400e"
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+            />
+            {/* Soft shadowed drapery folds */}
+            <path d="M-8,-32 L-12,4 L-4,6 L-3,-30 Z" fill="#fef3c7" opacity="0.8" />
+            <path d="M8,-32 L12,4 L4,6 L3,-30 Z" fill="#fef3c7" opacity="0.8" />
+            {/* Central luminous golden sash & sacred diamond */}
+            <path d="M-4,-34 L4,-34 L5.5,6 L-5.5,6 Z" fill="#fde047" stroke="#b45309" strokeWidth="1.1" />
+            <path d="M-12,-28 L12,-14 L12,-20 L-12,-34 Z" fill="#fbbf24" opacity="0.88" stroke="#92400e" strokeWidth="0.9" />
+            <polygon points="0,-29 3.6,-23 0,-17 -3.6,-23" fill="#ffffff" stroke="#d97706" strokeWidth="1.1" />
+
+            {/* Outstretched welcoming arms emanating golden grace */}
+            <path
+              d="M-11,-31 L-24,-22 L-22,-15 L-10,-22 Z"
+              fill="#fffdf5"
+              stroke="#92400e"
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+            />
+            <circle cx="-25" cy="-19" r="3.6" fill="#fef9c3" stroke="#d97706" strokeWidth="1.1" />
+            <circle cx="-25" cy="-19" r="7" fill="rgba(253,224,71,0.34)" className="animate-portal-pulse" />
+            <path
+              d="M11,-31 L24,-22 L22,-15 L10,-22 Z"
+              fill="#fffdf5"
+              stroke="#92400e"
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+            />
+            <circle cx="25" cy="-19" r="3.6" fill="#fef9c3" stroke="#d97706" strokeWidth="1.1" />
+            <circle cx="25" cy="-19" r="7" fill="rgba(253,224,71,0.34)" className="animate-portal-pulse" />
+
+            {/* Long luminous flowing hair & gentle bearded/serene silhouette */}
+            <path
+              d="M-10,-48 C-14,-40 -15,-27 -11,-20 C-9,-22 -7,-29 -7,-37 L7,-37 C7,-29 9,-22 11,-20 C15,-27 14,-40 10,-48 Z"
+              fill="#fde68a"
+              stroke="#92400e"
+              strokeWidth="1.2"
+              strokeLinejoin="round"
+            />
+            {/* Serene divine face */}
+            <circle cx="0" cy="-45" r="7.2" fill="#fff7ed" stroke="#92400e" strokeWidth="1.4" />
+            {/* Flowing luminous locks framing forehead */}
+            <path
+              d="M-7.5,-47 C-6,-54 6,-54 7.5,-47 C4,-50 1.5,-49 0,-51 C-1.5,-49 -4,-50 -7.5,-47 Z"
+              fill="#fef08a"
+              stroke="#b45309"
+              strokeWidth="1"
+            />
+            {/* Gentle luminous beard */}
+            <path d="M-4.6,-40.5 Q0,-35 4.6,-40.5 Q2.5,-38 0,-38.2 Q-2.5,-38 -4.6,-40.5 Z" fill="#fef08a" opacity="0.9" />
+            {/* Radiant golden eyes */}
+            <ellipse cx="-2.4" cy="-45.2" rx="1.4" ry="1" fill="#f59e0b" />
+            <ellipse cx="2.4" cy="-45.2" rx="1.4" ry="1" fill="#f59e0b" />
+            <circle cx="-2.4" cy="-45.4" r="0.55" fill="#ffffff" />
+            <circle cx="2.4" cy="-45.4" r="0.55" fill="#ffffff" />
+          </g>
+
+          {/* Elevated divine halo ring */}
+          <ellipse cx="0" cy="-65" rx="13" ry="3.5" fill="none" stroke="#ffffff" strokeWidth="2.4" className="animate-portal-pulse" />
+          <ellipse cx="0" cy="-65" rx="15" ry="4.4" fill="none" stroke="#fde047" strokeWidth="1.2" />
+
+          {/* Floating celestial light motes */}
+          <circle cx="-29" cy="-40" r="1.9" fill="#fef9c3" className="animate-portal-pulse" />
+          <circle cx="30" cy="-42" r="1.7" fill="#fde047" className="animate-portal-pulse" />
+          <circle cx="-20" cy="-61" r="1.5" fill="#ffffff" className="animate-portal-pulse" />
+          <circle cx="21" cy="-59" r="1.6" fill="#fef08a" className="animate-portal-pulse" />
         </g>
       </g>
     );

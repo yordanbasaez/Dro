@@ -1,6 +1,6 @@
 export type ElementType = 'fire' | 'water' | 'earth' | 'air';
 
-export type HeroArchetype = 'rogue' | 'portal_mage' | 'gunslinger' | 'bot' | 'beastmaster' | 'beast_hound' | 'spartan' | 'elemental_mage' | 'ninja_assassin' | 'shadow_clone' | 'blood_dancer' | 'reaction_mage';
+export type HeroArchetype = 'rogue' | 'portal_mage' | 'gunslinger' | 'bot' | 'beastmaster' | 'beast_hound' | 'spartan' | 'elemental_mage' | 'ninja_assassin' | 'shadow_clone' | 'blood_dancer' | 'reaction_mage' | 'wind_monk';
 
 export type DragonVariant =
   | 'fire_drake'
@@ -36,7 +36,8 @@ export type DragonVariant =
   | 'light_unicorn'
   | 'light_elemental_dragon'
   | 'light_lettuce_toad'
-  | 'light_seraph_boss';
+  | 'light_seraph_boss'
+  | 'light_deity_boss';
 
 export type BiomeType = 'ember' | 'tide' | 'amber' | 'storm';
 
@@ -174,6 +175,7 @@ export interface Spell {
   shurikenRecastAction?: boolean;
   spawnWallBehind?: boolean;
   wavePush?: boolean;
+  greatWallLine?: boolean;
   spartanBonusLeap?: boolean;
   shieldOnCollision?: boolean;
   shieldPercentOnHit?: boolean;
@@ -199,6 +201,10 @@ export interface Spell {
   appliesElementStatus?: ElementType;
   detonateReactionAction?: boolean;
   katonSmokeAction?: boolean;
+  windBounceAction?: boolean;
+  windWallJumpAction?: boolean;
+  windBounceDashStrike?: boolean;
+  windDistanceScalePct?: number;
   infiniteScalePct?: number;
   maxCastsPerTurn?: number;
   maxCastsPerTarget?: number;
@@ -247,7 +253,7 @@ export interface Relic {
   dropOnly?: boolean;
   minLevel?: number;
   maxLevel?: number;
-  theme?: 'dragon' | 'griffin' | 'unicorn';
+  theme?: 'dragon' | 'griffin' | 'unicorn' | 'darkness' | 'light';
 }
 
 export type HeroEquipment = Record<EquipmentSlot, string | null>;
@@ -276,6 +282,8 @@ export interface Unit {
   team: 'player' | 'enemy';
   archetype?: HeroArchetype;
   dragonVariant?: DragonVariant;
+  isLightMode?: boolean;
+  lightHeroArchetype?: HeroArchetype;
   isBoss?: boolean;
   isSummon?: boolean;
   ownerId?: string;
@@ -331,6 +339,8 @@ export interface Unit {
   isThestralIllusion?: boolean;
   thestralOwnerId?: string;
   thestralIllusionHits?: number;
+  windDistance?: number;
+  windPmGainedThisTurn?: number;
 }
 
 export interface PrepFormation {
@@ -369,6 +379,8 @@ export interface StageDefinition {
     pm: number;
     pos: GridPos;
     portrait?: string;
+    isLightMode?: boolean;
+    lightHeroArchetype?: HeroArchetype;
   }>;
 }
 
@@ -451,15 +463,18 @@ export type VfxKind =
   | 'queixada_kick'
   | 'rodado_kick'
   | 'reaction_acid'
+  | 'reaction_geyser'
   | 'reaction_glacial'
   | 'reaction_magma'
   | 'reaction_storm'
   | 'reaction_inferno'
   | 'reaction_sandstorm'
+  | 'nyx_great_wall'
   | 'cabbage_roll'
   | 'bleed_dagger_burst'
   | 'poison_dart'
-  | 'katon_explosion';
+  | 'katon_explosion'
+  | 'wind_bounce_trail';
 
 export interface ActiveVfx {
   id: string;

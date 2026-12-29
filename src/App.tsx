@@ -22,7 +22,7 @@ import { ElementIcon } from './components/UnitSprites';
 import { VictoryCelebration } from './components/VictoryCelebration';
 import { WorldEncounter, WorldMapView, WorldZoneId } from './components/WorldMapView';
 import { ELEMENT_META, GAME_ASSETS, UNICORN_BOSS_PHASES } from './game/assets';
-import { BEAST_HOUND_DEF, DRAGON_BOSS_DROP_IDS, DRAGON_GEAR_DROP_IDS, DUNGEONS, getDungeonById, getHeroDef, getRelicById, GRID_COLS, GRID_ROWS, HEROES, RELICS, SHADOW_CLONE_DEF, SPARTAN_BONUS_LEAP_SPELL, sumEquipmentStats, TORIN_BEAST_FORM_SPELLS, TYMABOT_DEF } from './game/data';
+import { BEAST_HOUND_DEF, DARKNESS_BOSS_DROP_IDS, DARKNESS_GEAR_DROP_IDS, DRAGON_BOSS_DROP_IDS, DRAGON_GEAR_DROP_IDS, DUNGEONS, getDungeonById, getHeroDef, getRelicById, GRID_COLS, GRID_ROWS, HEROES, LIGHT_BOSS_DROP_IDS, LIGHT_GEAR_DROP_IDS, RELICS, SHADOW_CLONE_DEF, SPARTAN_BONUS_LEAP_SPELL, sumEquipmentStats, TORIN_BEAST_FORM_SPELLS, TYMABOT_DEF } from './game/data';
 import { setSoundMuted, sfx } from './game/sound';
 import { DUO_REQUIRED_LEVEL, getActivePartyHeroIds, goldCostForNextLevel, isDuoActive, loadProgression, saveProgression, xpForNextLevel } from './game/storage';
 import {
@@ -35,14 +35,17 @@ import {
   computeReachableTiles,
   computeSmokeTiles,
   computeSpellTargetTiles,
+  computeWindBouncePath,
   evaluateTimingShot,
   findNearestFreeTile,
   getActivePortals,
   getAoeTiles,
+  getGreatWallTiles,
   getWavePushTiles,
   inBounds,
   isObstacle,
   isTileInSmoke,
+  isWindDodgedTile,
   manhattan,
   neighbors4,
   portalAt,
@@ -53,6 +56,7 @@ import {
   resolvePushPull,
   unitAt,
   wallAt,
+  WIND_MAX_BONUS_PM_PER_TURN,
 } from './game/tactics';
 import {
   ActiveVfx,
@@ -68,6 +72,7 @@ import {
   Portal,
   PrepFormation,
   ProgressionState,
+  Relic,
   ShurikenMark,
   SmokeZone,
   SpartanWall,
@@ -123,6 +128,40 @@ function applyPigVulnerable(statuses: StatusEffect[]): StatusEffect[] {
   return copy;
 }
 
+function applyEnemyShieldAndHpDamage(
+  target: Unit,
+  rawDmg: number,
+  ignoresShield: boolean
+): { shieldAbsorb: number; hpDamage: number; nextShield: number; nextHp: number; spartanShieldHit: boolean } {
+  if (ignoresShield || target.shield <= 0) {
+    const nextHp = Math.max(0, target.hp - rawDmg);
+    return { shieldAbsorb: 0, hpDamage: rawDmg, nextShield: target.shield, nextHp, spartanShieldHit: false };
+  }
+  if (target.archetype === 'spartan') {
+    // Enemies deal +125% more damage (2.25x) to Leonidas's shield
+    const shieldHit = Math.round(rawDmg * 2.25);
+    const shieldAbsorb = Math.min(target.shield, shieldHit);
+    const fractionAbsorbed = Math.min(1, target.shield / Math.max(1, shieldHit));
+    const hpDamage = Math.round(rawDmg * (1 - fractionAbsorbed));
+    return {
+      shieldAbsorb,
+      hpDamage,
+      nextShield: target.shield - shieldAbsorb,
+      nextHp: Math.max(0, target.hp - hpDamage),
+      spartanShieldHit: true,
+    };
+  }
+  const shieldAbsorb = Math.min(target.shield, rawDmg);
+  const hpDamage = rawDmg - shieldAbsorb;
+  return {
+    shieldAbsorb,
+    hpDamage,
+    nextShield: target.shield - shieldAbsorb,
+    nextHp: Math.max(0, target.hp - hpDamage),
+    spartanShieldHit: false,
+  };
+}
+
 function buildHeroUnits(progression: ProgressionState, spawns: GridPos[]): Unit[] {
   const partyIds = getActivePartyHeroIds(progression);
   return partyIds.map((heroId, idx) => {
@@ -150,7 +189,7 @@ function buildHeroUnits(progression: ProgressionState, spawns: GridPos[]): Unit[
       element:
         def.archetype === 'rogue' || def.archetype === 'elemental_mage' || def.archetype === 'blood_dancer'
           ? 'fire'
-          : def.archetype === 'portal_mage' || def.archetype === 'ninja_assassin' || def.archetype === 'reaction_mage'
+          : def.archetype === 'portal_mage' || def.archetype === 'ninja_assassin' || def.archetype === 'reaction_mage' || def.archetype === 'wind_monk'
             ? 'air'
             : 'earth',
       pos: { ...spawn },
@@ -218,6 +257,8 @@ function buildEnemyUnits(dungeon: DungeonDefinition, stageIdx: number): Unit[] {
       title: e.title,
       team: 'enemy',
       dragonVariant: e.variant,
+      isLightMode: e.isLightMode,
+      lightHeroArchetype: e.lightHeroArchetype,
       isBoss: e.isBoss,
       element: e.element,
       pos: { ...e.pos },
@@ -285,12 +326,37 @@ function buildEnemyUnits(dungeon: DungeonDefinition, stageIdx: number): Unit[] {
   return baseEnemies;
 }
 
+interface RewardDropEntry {
+  name: string;
+  label: string;
+  slot?: EquipmentSlot;
+  element?: Relic['element'];
+  theme?: Relic['theme'];
+}
+
+interface HeroXpProgressEntry {
+  heroId: string;
+  name: string;
+  portrait: string;
+  accent: string;
+  levelBefore: number;
+  levelAfter: number;
+  xpBefore: number;
+  xpAfter: number;
+  neededAfter: number;
+  xpEarned: number;
+  leveledUp: boolean;
+}
+
 interface RewardSummary {
   gold: number;
+  totalGold: number;
   xp: number;
   relicName: string | null;
-  drops: Array<{ name: string; label: string }>;
+  relicDrop: RewardDropEntry | null;
+  drops: RewardDropEntry[];
   levelUps: string[];
+  heroXpProgress: HeroXpProgressEntry[];
   dungeonName: string;
 }
 
@@ -348,6 +414,8 @@ export default function App() {
   const [combatLog, setCombatLog] = useState<CombatLogEntry[]>([]);
   const [showLog, setShowLog] = useState<boolean>(false);
   const [rewardSummary, setRewardSummary] = useState<RewardSummary | null>(null);
+  const [defeatGoldEarned, setDefeatGoldEarned] = useState<number>(0);
+  const defeatRewardGrantedRef = useRef<boolean>(false);
   const [selectedPrepId, setSelectedPrepId] = useState<number>(1);
   const [mapPrepFormations, setMapPrepFormations] = useState<PrepFormation[]>(PREP_FORMATIONS);
   const [mapObstacleOptions, setMapObstacleOptions] = useState<ObstacleLayout[]>([]);
@@ -365,7 +433,7 @@ export default function App() {
   const [worldRespawnAt, setWorldRespawnAt] = useState<Record<string, number>>({});
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [activeWorldEncounter, setActiveWorldEncounter] = useState<WorldEncounter | null>(null);
-  const [shopTier, setShopTier] = useState<'dragon' | 'griffin' | 'unicorn' | null>(null);
+  const [shopTier, setShopTier] = useState<'dragon' | 'griffin' | 'unicorn' | 'darkness' | 'light' | null>(null);
   const [inventoryOpen, setInventoryOpen] = useState<boolean>(false);
   const [previewHeroId, setPreviewHeroId] = useState<string | null>(null);
   const heroHoldTimerRef = useRef<number | null>(null);
@@ -448,6 +516,19 @@ export default function App() {
   }, [progression]);
 
   const dungeon = getDungeonById(activeDungeonId);
+
+  useEffect(() => {
+    if (phase !== 'defeat' || defeatRewardGrantedRef.current) return;
+    defeatRewardGrantedRef.current = true;
+    const worldEnc = activeWorldEncounterRef.current;
+    const rewardScale = worldEnc ? (worldEnc.isBoss ? 1 : 0.7) : 1;
+    const goldEarned = Math.max(1, Math.round(dungeon.goldReward * rewardScale * 0.5));
+    const prev = progressionRef.current;
+    const nextProgression: ProgressionState = { ...prev, gold: prev.gold + goldEarned };
+    progressionRef.current = nextProgression;
+    setProgression(nextProgression);
+    setDefeatGoldEarned(goldEarned);
+  }, [phase, dungeon]);
   const stage = dungeon.stages[stageIdx] ?? dungeon.stages[0];
   const obstacleOptions = mapObstacleOptions;
   const obstacles = useMemo(
@@ -519,14 +600,8 @@ export default function App() {
       const ownSmokeActive = Boolean(
         smokeZone && smokeZone.ownerId === activeUnit.id && smokeZone.turnsLeft > 0
       );
-      const enemyInOwnSmoke = Boolean(
-        ownSmokeActive &&
-          smokeZone &&
-          units.some(
-            (u) => u.alive && u.team === 'enemy' && smokeZone.tiles.some((t) => t.x === u.pos.x && t.y === u.pos.y)
-          )
-      );
-      const canKatonSmoke = ownSmokeActive && !enemyInOwnSmoke;
+      const canKatonSmoke = ownSmokeActive;
+      const eqAtk = activeUnit.equipBonusAtk ?? 0;
       const hasLiveMark = Boolean(
         shurikenMark &&
           shurikenMark.ownerId === activeUnit.id &&
@@ -538,6 +613,8 @@ export default function App() {
           ...baseDef,
           spells: baseDef.spells.map((sp) => {
             if (sp.id === 'corte_sombrio' && akaneInSmoke) {
+              const poisonVal = 50 + eqAtk;
+              const dartTotal = 100 + eqAtk;
               return {
                 ...sp,
                 name: 'Dardo de Veneno',
@@ -546,15 +623,15 @@ export default function App() {
                 minRange: 3,
                 maxRange: 9,
                 requiresLos: true,
-                targetMode: 'enemy' as const,
-                aoe: 'single' as const,
+                targetMode: 'any' as const,
+                aoe: 'diamond2' as const,
                 baseDamage: undefined,
                 fixedDamage: 100,
                 appliesBleedMark: false,
-                applyStatus: { type: 'poison' as const, turns: 2, value: 50 },
-                shortTag: 'Alc 3–9 · Ven 50/t',
+                applyStatus: { type: 'poison' as const, turns: 2, value: poisonVal },
+                shortTag: `Área r2 · Ven ${poisonVal}/t`,
                 description:
-                  'Desde el humo lanza un dardo venenoso (alcance 3–9, con línea de visión) que inflige 100 de daño y envenena durante 2 turnos (50 de daño al final de cada turno, no acumulable).',
+                  `Desde el humo lanza un dardo venenoso en área circular de radio 2 (estilo Ojo de Topo, alcance 3–9 con línea de visión) que inflige ${dartTotal} de daño y envenena durante 2 turnos a todos los enemigos alcanzados (${poisonVal} de daño al final de cada turno, no acumulable).`,
               };
             }
             if (sp.id === 'danza_espadas' && hasLiveMark && shurikenMark) {
@@ -579,6 +656,8 @@ export default function App() {
               };
             }
             if (sp.id === 'bomba_humo' && canKatonSmoke) {
+              const katonDmg = 150 + eqAtk;
+              const katonBurn = 25 + Math.round(eqAtk * 0.25);
               return {
                 ...sp,
                 name: 'Katon: Gran Explosión',
@@ -590,9 +669,9 @@ export default function App() {
                 targetMode: 'self' as const,
                 smokeBombAction: false,
                 katonSmokeAction: true,
-                shortTag: '150 + Quem. · 5t CD',
+                shortTag: `${katonDmg} + Quem. · 5t CD`,
                 description:
-                  'Sin enemigos dentro del humo, detona la nube con un Katon de fuego: 150 de daño y Quemadura (2t) a enemigos en el humo o alrededor. Luego deberás esperar 5 turnos para volver a usar Bomba de Humo.',
+                  `Detona todo el rango del humo con un Katon de fuego: ${katonDmg} de daño y Quemadura (${katonBurn}/t por 2t) a todos los enemigos dentro del humo o alrededor. Luego deberás esperar 5 turnos para volver a usar Bomba de Humo.`,
               };
             }
             return sp;
@@ -717,7 +796,13 @@ export default function App() {
                               ? 520
                               : kind === 'reaction_acid' || kind === 'reaction_glacial' || kind === 'reaction_magma' || kind === 'reaction_storm' || kind === 'reaction_inferno' || kind === 'reaction_sandstorm'
                                 ? 880
-                                : kind === 'bleed_dagger_burst'
+                                : kind === 'reaction_geyser'
+                                  ? 1080
+                                  : kind === 'nyx_great_wall'
+                                    ? 1220
+                                    : kind === 'wind_bounce_trail'
+                                      ? 960
+                                      : kind === 'bleed_dagger_burst'
                                   ? 1050
                                   : kind === 'poison_dart'
                                     ? 780
@@ -793,8 +878,10 @@ export default function App() {
       const nextGold = prev.gold + goldEarned;
       const nextOwned = [...prev.ownedRelics];
       const levelUps: string[] = [];
-      const drops: Array<{ name: string; label: string }> = [];
+      const drops: RewardDropEntry[] = [];
+      const heroXpProgress: HeroXpProgressEntry[] = [];
       let relicName: string | null = null;
+      let relicDrop: RewardDropEntry | null = null;
 
       if (worldEnc) {
         const now = Date.now();
@@ -810,7 +897,17 @@ export default function App() {
         !nextOwned.includes(completedDungeon.relicDropId)
       ) {
         nextOwned.push(completedDungeon.relicDropId);
-        relicName = getRelicById(completedDungeon.relicDropId)?.name ?? null;
+        const relicItem = getRelicById(completedDungeon.relicDropId);
+        relicName = relicItem?.name ?? null;
+        if (relicItem) {
+          relicDrop = {
+            name: relicItem.name,
+            label: relicItem.slot === 'rune' ? 'Runa desbloqueada' : 'Reliquia desbloqueada',
+            slot: relicItem.slot,
+            element: relicItem.element,
+            theme: relicItem.theme,
+          };
+        }
       }
 
       // Enemies defeated: all stages when clearing a dungeon, current stage for roaming Mundo 1 encounters
@@ -819,11 +916,21 @@ export default function App() {
           ? completedDungeon.stages[stageIdxRef.current]?.enemies ?? []
           : completedDungeon.stages.flatMap((st) => st.enemies);
 
+      const isLightDungeon =
+        completedDungeon.id.startsWith('puertas_cielo_') ||
+        completedDungeon.id.startsWith('pasillos_luz_') ||
+        completedDungeon.id === 'mazmorra_cielo_luz';
+
       for (const enemy of defeatedEnemies) {
         if (enemy.isBoss) {
           // 10% boss drop chance: dragon relic (Escama / Diente) or Runa de Dragón
           if (Math.random() < 0.1) {
-            const unownedBossDrops = DRAGON_BOSS_DROP_IDS.filter((id) => !nextOwned.includes(id));
+            const bossDropPool = isLightDungeon
+              ? LIGHT_BOSS_DROP_IDS
+              : completedDungeon.recommendedLevel >= 16
+                ? DARKNESS_BOSS_DROP_IDS
+                : DRAGON_BOSS_DROP_IDS;
+            const unownedBossDrops = bossDropPool.filter((id) => !nextOwned.includes(id));
             if (unownedBossDrops.length > 0) {
               const pickedId = unownedBossDrops[Math.floor(Math.random() * unownedBossDrops.length)];
               const item = getRelicById(pickedId);
@@ -832,14 +939,22 @@ export default function App() {
                 drops.push({
                   name: item.name,
                   label: item.slot === 'rune' ? 'Runa de Jefe' : 'Reliquia de Jefe',
+                  slot: item.slot,
+                  element: item.element,
+                  theme: item.theme,
                 });
               }
             }
           }
         } else {
-          // 25% non-boss equipment drop chance: helmet, chest, or boots themed to the dragon enemy
+          // 25% non-boss equipment drop chance: Light gear in Heaven zone, Darkness gear in Shadow zone, Dragon gear otherwise
           if (Math.random() < 0.25) {
-            const unownedGear = DRAGON_GEAR_DROP_IDS.filter((id) => !nextOwned.includes(id));
+            const gearDropPool = isLightDungeon
+              ? LIGHT_GEAR_DROP_IDS
+              : completedDungeon.recommendedLevel >= 16
+                ? DARKNESS_GEAR_DROP_IDS
+                : DRAGON_GEAR_DROP_IDS;
+            const unownedGear = gearDropPool.filter((id) => !nextOwned.includes(id));
             if (unownedGear.length > 0) {
               const matchingElementGear = unownedGear.filter(
                 (id) => getRelicById(id)?.element === enemy.element
@@ -855,7 +970,13 @@ export default function App() {
                     : item.slot === 'chest'
                       ? 'Pechera / Capa'
                       : 'Botas';
-                drops.push({ name: item.name, label: `Equipo · ${slotLabel}` });
+                drops.push({
+                  name: item.name,
+                  label: `Equipo · ${slotLabel}`,
+                  slot: item.slot,
+                  element: item.element,
+                  theme: item.theme,
+                });
               }
             }
           }
@@ -868,6 +989,8 @@ export default function App() {
         const activeHero = getHeroDef(hId);
         const cur = nextHeroes[activeHero.id];
         if (!cur) continue;
+        const levelBefore = cur.level;
+        const xpBefore = cur.xp;
         let level = cur.level;
         let xp = cur.xp + xpEarned;
         while (xp >= xpForNextLevel(level)) {
@@ -876,6 +999,19 @@ export default function App() {
           levelUps.push(`${activeHero.name} (Niv. ${level})`);
         }
         nextHeroes[activeHero.id] = { ...cur, level, xp };
+        heroXpProgress.push({
+          heroId: activeHero.id,
+          name: activeHero.name,
+          portrait: activeHero.portrait,
+          accent: activeHero.accent,
+          levelBefore,
+          levelAfter: level,
+          xpBefore,
+          xpAfter: xp,
+          neededAfter: xpForNextLevel(level),
+          xpEarned,
+          leveledUp: level > levelBefore,
+        });
       }
 
       const nextProgression: ProgressionState = {
@@ -900,10 +1036,13 @@ export default function App() {
 
       setRewardSummary({
         gold: goldEarned,
+        totalGold: nextGold,
         xp: xpEarned,
         relicName,
+        relicDrop,
         drops,
         levelUps,
+        heroXpProgress,
         dungeonName: worldEnc && !worldEnc.isDungeon ? `Mundo 1 · ${worldEnc.name}` : completedDungeon.name,
       });
     },
@@ -1043,6 +1182,8 @@ export default function App() {
       setSpartanWalls([]);
       setSmokeZone(null);
       smokeZoneRef.current = null;
+      defeatRewardGrantedRef.current = false;
+      setDefeatGoldEarned(0);
       setShurikenMark(null);
       shurikenMarkRef.current = null;
       setCarrots([]);
@@ -1409,9 +1550,7 @@ export default function App() {
               element: 'earth',
               distance: dist,
             });
-            const rShieldAbsorb = Math.min(rangedTarget.shield, rangedDmg.amount);
-            const rNextHp = Math.max(0, rangedTarget.hp - (rangedDmg.amount - rShieldAbsorb));
-            const rNextShield = rangedTarget.shield - rShieldAbsorb;
+            const { shieldAbsorb: rShieldAbsorb, nextHp: rNextHp, nextShield: rNextShield } = applyEnemyShieldAndHpDamage(rangedTarget, rangedDmg.amount, false);
 
             localUnits = localUnits.map((u) =>
               u.id === rangedTarget.id
@@ -1597,9 +1736,7 @@ export default function App() {
                   element: 'earth',
                   distance: 1,
                 });
-                const mShieldAbsorb = Math.min(adjTarget.shield, meleeDmg.amount);
-                const mNextHp = Math.max(0, adjTarget.hp - (meleeDmg.amount - mShieldAbsorb));
-                const mNextShield = adjTarget.shield - mShieldAbsorb;
+                const { shieldAbsorb: mShieldAbsorb, nextHp: mNextHp, nextShield: mNextShield } = applyEnemyShieldAndHpDamage(adjTarget, meleeDmg.amount, false);
 
                 localUnits = localUnits.map((u) =>
                   u.id === adjTarget.id
@@ -1793,9 +1930,7 @@ export default function App() {
               element: 'earth',
               distance: 1,
             });
-            const shieldAbsorb = Math.min(freshTarget.shield, rushDmg.amount);
-            const nextHp = Math.max(0, freshTarget.hp - (rushDmg.amount - shieldAbsorb));
-            const nextShield = freshTarget.shield - shieldAbsorb;
+            const { shieldAbsorb, nextHp, nextShield } = applyEnemyShieldAndHpDamage(freshTarget, rushDmg.amount, false);
 
             localUnits = localUnits.map((u) => {
               if (u.id === freshTarget.id) {
@@ -2225,9 +2360,7 @@ export default function App() {
               element: 'water',
               distance: 1,
             });
-            const cShieldAbs = Math.min(adjTarget.shield, clawDmg.amount);
-            const cNextHp = Math.max(0, adjTarget.hp - (clawDmg.amount - cShieldAbs));
-            const cNextShield = adjTarget.shield - cShieldAbs;
+            const { shieldAbsorb: cShieldAbs, nextHp: cNextHp, nextShield: cNextShield } = applyEnemyShieldAndHpDamage(adjTarget, clawDmg.amount, false);
 
             localUnits = localUnits.map((u) =>
               u.id === adjTarget.id
@@ -2276,9 +2409,7 @@ export default function App() {
                 element: 'water',
                 distance: 1,
               });
-              const bShieldAbs = Math.min(freshTarget2.shield, biteDmg.amount);
-              const bNextHp = Math.max(0, freshTarget2.hp - (biteDmg.amount - bShieldAbs));
-              const bNextShield = freshTarget2.shield - bShieldAbs;
+              const { shieldAbsorb: bShieldAbs, nextHp: bNextHp, nextShield: bNextShield } = applyEnemyShieldAndHpDamage(freshTarget2, biteDmg.amount, false);
 
               localUnits = localUnits.map((u) =>
                 u.id === freshTarget2.id
@@ -2511,8 +2642,7 @@ export default function App() {
                 element: 'earth',
                 distance: Math.max(1, i + 1),
               });
-              const shieldAbsorb = Math.min(occupiedNow.shield, dmgCalc.amount);
-              const nextHp = Math.max(0, occupiedNow.hp - (dmgCalc.amount - shieldAbsorb));
+              const { shieldAbsorb, nextHp } = applyEnemyShieldAndHpDamage(occupiedNow, dmgCalc.amount, false);
               const weakened = applyCabbageWeaken(occupiedNow.statuses);
               localUnits = localUnits.map((u) =>
                 u.id === occupiedNow.id
@@ -2564,8 +2694,7 @@ export default function App() {
               element: 'earth',
               distance: Math.max(1, bestRoll.line.length),
             });
-            const shieldAbsorb = Math.min(victim.shield, dmgCalc.amount);
-            const nextHp = Math.max(0, victim.hp - (dmgCalc.amount - shieldAbsorb));
+            const { shieldAbsorb, nextHp } = applyEnemyShieldAndHpDamage(victim, dmgCalc.amount, false);
             const weakened = applyCabbageWeaken(victim.statuses);
             localUnits = localUnits.map((u) =>
               u.id === victim.id
@@ -2916,8 +3045,7 @@ export default function App() {
                 element: 'air',
                 distance: 1,
               });
-              const shieldAbsorb = Math.min(target.shield, dmgCalc.amount);
-              const nextHp = Math.max(0, target.hp - (dmgCalc.amount - shieldAbsorb));
+              const { shieldAbsorb, nextHp } = applyEnemyShieldAndHpDamage(target, dmgCalc.amount, false);
               localUnits = localUnits.map((u) =>
                 u.id === target.id ? { ...u, hp: nextHp, shield: target.shield - shieldAbsorb, alive: nextHp > 0 } : u
               );
@@ -2979,8 +3107,7 @@ export default function App() {
                 element: 'fire',
                 distance: 1,
               });
-              const shieldAbsorb = Math.min(target.shield, dmgCalc.amount);
-              const nextHp = Math.max(0, target.hp - (dmgCalc.amount - shieldAbsorb));
+              const { shieldAbsorb, nextHp } = applyEnemyShieldAndHpDamage(target, dmgCalc.amount, false);
               localUnits = localUnits.map((u) =>
                 u.id === target.id ? { ...u, hp: nextHp, shield: target.shield - shieldAbsorb, alive: nextHp > 0 } : u
               );
@@ -3025,8 +3152,7 @@ export default function App() {
               const hitWallOrEdge = pushRes.collisions > 0 && !pushRes.collidedUnit;
               const collisionDmg = pushRes.collisions > 0 ? 13 * pushRes.collisions : 0;
               const totalDmg = dmgCalc.amount + collisionDmg;
-              const shieldAbsorb = Math.min(target.shield, totalDmg);
-              const nextHp = Math.max(0, target.hp - (totalDmg - shieldAbsorb));
+              const { shieldAbsorb, nextHp } = applyEnemyShieldAndHpDamage(target, totalDmg, false);
               const paDrain = hitWallOrEdge && nextHp > 0 ? (Math.random() < 0.5 ? 1 : 2) : 0;
 
               localUnits = localUnits.map((u) => {
@@ -3083,8 +3209,7 @@ export default function App() {
                 element: 'water',
                 distance: 1,
               });
-              const shieldAbsorb = Math.min(target.shield, dmgCalc.amount);
-              const nextHp = Math.max(0, target.hp - (dmgCalc.amount - shieldAbsorb));
+              const { shieldAbsorb, nextHp } = applyEnemyShieldAndHpDamage(target, dmgCalc.amount, false);
               localUnits = localUnits.map((u) =>
                 u.id === target.id ? { ...u, hp: nextHp, shield: target.shield - shieldAbsorb, alive: nextHp > 0 } : u
               );
@@ -3129,8 +3254,7 @@ export default function App() {
                   const pushRes = resolvePushPull(leapPlan.landPos, h, 1, localUnits, aiObstacles, bombsRef.current, spartanWallsRef.current);
                   const collided = pushRes.collisions > 0;
                   const cDmg = collided ? 15 : 0;
-                  const shieldAbs = Math.min(h.shield, cDmg);
-                  const nextHp = Math.max(0, h.hp - (cDmg - shieldAbs));
+                  const { shieldAbsorb: shieldAbs, nextHp } = applyEnemyShieldAndHpDamage(h, cDmg, false);
                   localUnits = localUnits.map((u) =>
                     u.id === h.id
                       ? { ...u, pos: pushRes.finalPos, hp: nextHp, shield: h.shield - shieldAbs, alive: nextHp > 0 }
@@ -3178,8 +3302,7 @@ export default function App() {
                 element: 'earth',
                 distance: 1,
               });
-              const shieldAbsorb = Math.min(target.shield, dmgCalc.amount);
-              const nextHp = Math.max(0, target.hp - (dmgCalc.amount - shieldAbsorb));
+              const { shieldAbsorb, nextHp } = applyEnemyShieldAndHpDamage(target, dmgCalc.amount, false);
               localUnits = localUnits.map((u) =>
                 u.id === target.id ? { ...u, hp: nextHp, shield: target.shield - shieldAbsorb, alive: nextHp > 0 } : u
               );
@@ -3227,8 +3350,7 @@ export default function App() {
                 element: curAfterLoop.element,
                 distance: Math.max(1, manhattan(curAfterLoop.pos, targetTile)),
               });
-              const shieldAbsorb = Math.min(victim.shield, dmgCalc.amount);
-              const nextHp = Math.max(0, victim.hp - (dmgCalc.amount - shieldAbsorb));
+              const { shieldAbsorb, nextHp } = applyEnemyShieldAndHpDamage(victim, dmgCalc.amount, false);
               localUnits = localUnits.map((u) =>
                 u.id === victim.id ? { ...u, hp: nextHp, shield: victim.shield - shieldAbsorb, alive: nextHp > 0 } : u
               );
@@ -3332,10 +3454,7 @@ export default function App() {
               distance: Math.max(1, manhattan(landPos, target.pos)),
             });
             const doubleDmg = Math.max(1, dmgCalc.amount * 2);
-            const shieldAbsorb = Math.min(target.shield, doubleDmg);
-            const hpDamage = doubleDmg - shieldAbsorb;
-            const nextHp = Math.max(0, target.hp - hpDamage);
-            const nextShield = target.shield - shieldAbsorb;
+            const { shieldAbsorb, nextHp, nextShield } = applyEnemyShieldAndHpDamage(target, doubleDmg, false);
 
             localUnits = localUnits.map((u) =>
               u.id === target.id ? { ...u, hp: nextHp, shield: nextShield, alive: nextHp > 0 } : u
@@ -3385,8 +3504,7 @@ export default function App() {
               distance: Math.max(1, manhattan(oldPos, blindTile)),
             });
             const doubleDmg = Math.max(1, dmgCalc.amount * 2);
-            const shieldAbs = Math.min(victim.shield, doubleDmg);
-            const nextHp = Math.max(0, victim.hp - (doubleDmg - shieldAbs));
+            const { shieldAbsorb: shieldAbs, nextHp } = applyEnemyShieldAndHpDamage(victim, doubleDmg, false);
             localUnits = localUnits.map((u) =>
               u.id === victim.id ? { ...u, hp: nextHp, shield: victim.shield - shieldAbs, alive: nextHp > 0 } : u
             );
@@ -3524,18 +3642,18 @@ export default function App() {
           const rawBombDmg = scaledBombBase + Math.round(atkDragon.atk * 0.7);
           const frost = atkDragon.statuses.find((s) => s.type === 'frost');
           const goldMult = atkDragon.unicornGoldMode ? 2 : 1;
-          const bombDmg = Math.max(12, Math.round(rawBombDmg * (frost ? 1 - frost.value / 100 : 1) * goldMult));
+          const bombDmg = Math.max(1, Math.round(rawBombDmg * (frost ? 1 - frost.value / 100 : 1) * goldMult * 0.9));
           const nextBombHp = Math.max(0, targetBomb.hp - bombDmg);
 
           if (nextBombHp <= 0) {
             setBombs(bombsRef.current.filter((b) => b.id !== targetBomb.id));
             spawnVfx('explosion', targetBomb.element, targetBomb.pos, targetBomb.pos);
             spawnPopup(targetBomb.pos, '¡DESTRUIDA!', 'crit');
-            addLog(`${atkDragon.name} destruye una bomba (-${bombDmg}).`, 'enemy', atkDragon.element);
+            addLog(`${atkDragon.name} destruye una bomba (-${bombDmg}, −10% daño a bomba).`, 'enemy', atkDragon.element);
           } else {
             setBombs(bombsRef.current.map((b) => (b.id === targetBomb.id ? { ...b, hp: nextBombHp } : b)));
             spawnPopup(targetBomb.pos, `-${bombDmg}`, 'damage');
-            addLog(`${atkDragon.name} golpea una bomba (-${bombDmg}, ${nextBombHp}/${targetBomb.maxHp} PV).`, 'enemy', atkDragon.element);
+            addLog(`${atkDragon.name} golpea una bomba (-${bombDmg}, −10% daño · ${nextBombHp}/${targetBomb.maxHp} PV).`, 'enemy', atkDragon.element);
           }
           triggerShake();
           await sleep(360);
@@ -3558,13 +3676,25 @@ export default function App() {
           else sfx.air();
 
           const isAtkInvis = (atkDragon.invisibleTurns ?? 0) > 0;
+          const isElohim = atkDragon.dragonVariant === 'light_deity_boss';
+          const isLightBeamHero =
+            atkDragon.lightHeroArchetype === 'portal_mage' ||
+            atkDragon.lightHeroArchetype === 'elemental_mage' ||
+            atkDragon.lightHeroArchetype === 'reaction_mage' ||
+            atkDragon.lightHeroArchetype === 'gunslinger';
           spawnVfx(
-            isAtkInvis ? 'slash' : isBreath || atkDragon.isBoss ? 'breath' : 'slash',
+            isAtkInvis
+              ? 'slash'
+              : isElohim || isLightBeamHero
+                ? 'beam'
+                : isBreath || atkDragon.isBoss
+                  ? 'breath'
+                  : 'slash',
             atkDragon.element,
             isAtkInvis ? target.pos : atkDragon.pos,
             target.pos
           );
-          await sleep(isAtkInvis ? 165 : isBreath || atkDragon.isBoss ? 250 : 165);
+          await sleep(isAtkInvis ? 165 : isBreath || atkDragon.isBoss || isElohim ? 250 : 165);
 
           const dmgCalc = computeDamage({
             baseDamage: Math.round(
@@ -3578,10 +3708,9 @@ export default function App() {
           });
 
           const ignoresShield = atkDragon.dragonVariant === 'crystal_lynx';
-          const shieldAbsorb = ignoresShield ? 0 : Math.min(target.shield, dmgCalc.amount);
-          const hpDamage = dmgCalc.amount - shieldAbsorb;
-          const nextHp = Math.max(0, target.hp - hpDamage);
-          const nextShield = target.shield - shieldAbsorb;
+          const lynxBoostedDmg = ignoresShield ? Math.round(dmgCalc.amount * 2.23) : dmgCalc.amount;
+          const rawIncomingDmg = target.archetype === 'bot' ? Math.max(1, Math.round(lynxBoostedDmg * 0.9)) : lynxBoostedDmg;
+          const { shieldAbsorb, nextHp, nextShield, spartanShieldHit } = applyEnemyShieldAndHpDamage(target, rawIncomingDmg, ignoresShield);
           const cabbageDebuff =
             (atkDragon.dragonVariant === 'cabbage_frog' || atkDragon.dragonVariant === 'light_lettuce_toad') && nextHp > 0
               ? applyCabbageWeaken(target.statuses)
@@ -3628,24 +3757,26 @@ export default function App() {
             spawnPopup(target.pos, '+10% DAÑO REC.', 'status');
           } else if (atkDragon.unicornGoldMode) {
             spawnPopup(target.pos, 'ORO ×2', 'status');
+          } else if (spartanShieldHit && shieldAbsorb > 0) {
+            spawnPopup(target.pos, `ESCUDO ×2.25 (-${shieldAbsorb})`, 'status');
           } else if (isRealThestralWithStacks) {
             spawnPopup(target.pos, `SOMBRA +${(target.thestralIllusionHits ?? 0) * 33}%`, 'status');
           }
           spawnPopup(
             target.pos,
-            `-${dmgCalc.amount}${dmgCalc.isCrit ? '!' : ''}`,
+            `-${rawIncomingDmg}${dmgCalc.isCrit ? '!' : ''}`,
             dmgCalc.isCrit || atkDragon.unicornGoldMode || ignoresShield || Boolean(cabbageDebuff) || pigVuln || isRealThestralWithStacks ? 'crit' : 'damage'
           );
           addLog(
             ignoresShield && target.shield > 0
-              ? `¡${atkDragon.name} ignora el escudo de ${target.name} y golpea directo a su vida (-${dmgCalc.amount})!`
+              ? `¡${atkDragon.name} ignora el escudo de ${target.name} y golpea directo a su vida (-${rawIncomingDmg})!`
               : ignoresShield
-                ? `¡${atkDragon.name} perfora directo a la vida de ${target.name} (-${dmgCalc.amount})!`
+                ? `¡${atkDragon.name} perfora directo a la vida de ${target.name} (-${rawIncomingDmg})!`
                 : cabbageDebuff
-                  ? `¡${atkDragon.name} golpea a ${target.name} (-${dmgCalc.amount}) y reduce su daño en ${cabbageDebuff.appliedVal}% por 2 turnos!`
+                  ? `¡${atkDragon.name} golpea a ${target.name} (-${rawIncomingDmg}) y reduce su daño en ${cabbageDebuff.appliedVal}% por 2 turnos!`
                   : pigVuln
-                    ? `¡${atkDragon.name} golpea a ${target.name} (-${dmgCalc.amount}) y le aplica +10% daño recibido de todas las fuentes (2t)!`
-                    : `${atkDragon.name}${atkDragon.unicornGoldMode ? ' [MODO ORO ×2]' : ''} golpea a ${target.name} con ${isBreath ? 'aliento' : 'garra'} de ${ELEMENT_META[atkDragon.element].label} (-${dmgCalc.amount}${shieldAbsorb > 0 ? `, ${shieldAbsorb} escudo` : ''}).`,
+                    ? `¡${atkDragon.name} golpea a ${target.name} (-${rawIncomingDmg}) y le aplica +10% daño recibido de todas las fuentes (2t)!`
+                    : `${atkDragon.name}${atkDragon.unicornGoldMode ? ' [MODO ORO ×2]' : ''} golpea a ${target.name} con ${isBreath ? 'aliento' : 'garra'} de ${ELEMENT_META[atkDragon.element].label} (-${rawIncomingDmg}${target.archetype === 'bot' ? ', −10% daño a bomba' : ''}${shieldAbsorb > 0 ? `, ${shieldAbsorb} escudo` : ''}).`,
             'enemy',
             atkDragon.element
           );
@@ -3748,6 +3879,173 @@ export default function App() {
             }
           }
 
+          // Elohim (light_deity_boss): Divine Light Judgment — self grace shield/heal + radiant AoE splash + -1 PA awe
+          if (atkDragon.dragonVariant === 'light_deity_boss') {
+            const graceShield = 85;
+            const graceHeal = Math.max(25, Math.round(rawIncomingDmg * 0.15));
+            localUnits = localUnits.map((u) =>
+              u.id === atkDragon.id
+                ? {
+                    ...u,
+                    shield: u.shield + graceShield,
+                    hp: Math.min(u.maxHp, u.hp + graceHeal),
+                  }
+                : u
+            );
+            setUnits(localUnits);
+            spawnPopup(atkDragon.pos, `GRACIA +${graceHeal} · +${graceShield} ESC.`, 'heal');
+            addLog(
+              `¡${atkDragon.name} irradia Gracia Divina (+${graceHeal} PV · +${graceShield} escudo)!`,
+              'enemy',
+              'fire'
+            );
+
+            // Radiant awe: -1 PA (1T) on crit or 35% chance
+            if (nextHp > 0 && (dmgCalc.isCrit || Math.random() < 0.35)) {
+              const curT = localUnits.find((u) => u.id === target.id && u.alive);
+              if (curT) {
+                const otherS = curT.statuses.filter((s) => s.type !== 'pa_loss');
+                localUnits = localUnits.map((u) =>
+                  u.id === target.id ? { ...u, statuses: [...otherS, { type: 'pa_loss', turns: 1, value: 1 }] } : u
+                );
+                setUnits(localUnits);
+                spawnPopup(target.pos, '-1 PA LUZ', 'status');
+              }
+            }
+
+            // Splash 50% divine damage to other player units within distance 2
+            const splashTargets = localUnits.filter(
+              (u) => u.alive && u.team === 'player' && u.id !== target.id && manhattan(u.pos, target.pos) <= 2
+            );
+            if (splashTargets.length > 0) {
+              const splashRaw = Math.max(1, Math.round(rawIncomingDmg * 0.5));
+              for (const st of splashTargets) {
+                const splashFinal = st.archetype === 'bot' ? Math.max(1, Math.round(splashRaw * 0.9)) : splashRaw;
+                const spRes = applyEnemyShieldAndHpDamage(st, splashFinal, false);
+                localUnits = localUnits.map((u) =>
+                  u.id === st.id ? { ...u, hp: spRes.nextHp, shield: spRes.nextShield, alive: spRes.nextHp > 0 } : u
+                );
+                spawnVfx('beam', 'fire', atkDragon.pos, st.pos);
+                spawnPopup(st.pos, `JUICIO -${splashFinal}`, 'crit');
+              }
+              setUnits(localUnits);
+              addLog(`¡El Juicio de Luz de ${atkDragon.name} alcanza a ${splashTargets.length} aliado(s) cercano(s)!`, 'enemy', 'fire');
+            }
+          }
+
+          // Light Mode Hero signature powers (all 9 playable characters in Modo Luz)
+          if (atkDragon.lightHeroArchetype) {
+            const lArch = atkDragon.lightHeroArchetype;
+            if (lArch === 'rogue') {
+              // Rax de Luz: Bomba Solar — splash 45% + Burn
+              if (nextHp > 0) {
+                const curT = localUnits.find((u) => u.id === target.id && u.alive);
+                if (curT) {
+                  const burnVal = Math.max(20, Math.round(rawIncomingDmg * 0.15));
+                  localUnits = localUnits.map((u) =>
+                    u.id === target.id
+                      ? { ...u, statuses: [...u.statuses.filter((s) => s.type !== 'burn'), { type: 'burn', turns: 2, value: burnVal }] }
+                      : u
+                  );
+                }
+              }
+              const adj = localUnits.filter(
+                (u) => u.alive && u.team === 'player' && u.id !== target.id && manhattan(u.pos, target.pos) === 1
+              );
+              const splashAmt = Math.max(1, Math.round(rawIncomingDmg * 0.45));
+              for (const a of adj) {
+                const spRes = applyEnemyShieldAndHpDamage(a, splashAmt, false);
+                localUnits = localUnits.map((u) =>
+                  u.id === a.id ? { ...u, hp: spRes.nextHp, shield: spRes.nextShield, alive: spRes.nextHp > 0 } : u
+                );
+                spawnVfx('explosion', 'fire', target.pos, a.pos);
+                spawnPopup(a.pos, `BOMBA -${splashAmt}`, 'damage');
+              }
+              setUnits(localUnits);
+              addLog(`¡${atkDragon.name} lanza Bomba Solar y quema a ${target.name}!`, 'enemy', 'fire');
+            } else if (lArch === 'portal_mage') {
+              // Lira de Luz: Rayo de Alba — self shield +55
+              localUnits = localUnits.map((u) =>
+                u.id === atkDragon.id ? { ...u, shield: u.shield + 55 } : u
+              );
+              setUnits(localUnits);
+              spawnPopup(atkDragon.pos, '+55 ESC. ALBA', 'shield');
+            } else if (lArch === 'gunslinger' && nextHp > 0) {
+              // Colt de Luz: Tiro Solar — push target 1 tile away
+              const dx = Math.sign(target.pos.x - atkDragon.pos.x);
+              const dy = Math.sign(target.pos.y - atkDragon.pos.y);
+              const pushTo = { x: target.pos.x + (Math.abs(dx) >= Math.abs(dy) ? dx : 0), y: target.pos.y + (Math.abs(dx) >= Math.abs(dy) ? 0 : dy) };
+              if (inBounds(pushTo) && !isObstacle(pushTo, combinedObstacles) && !unitAt(pushTo, localUnits)) {
+                localUnits = localUnits.map((u) => (u.id === target.id ? { ...u, pos: pushTo } : u));
+                setUnits(localUnits);
+                spawnPopup(pushTo, 'EMPUJE SOLAR', 'status');
+              }
+            } else if (lArch === 'beastmaster') {
+              // Torin de Luz: Colmillo Radiante — heals 25% of damage
+              const healAmt = Math.max(15, Math.round(rawIncomingDmg * 0.25));
+              localUnits = localUnits.map((u) =>
+                u.id === atkDragon.id ? { ...u, hp: Math.min(u.maxHp, u.hp + healAmt) } : u
+              );
+              setUnits(localUnits);
+              spawnPopup(atkDragon.pos, `+${healAmt} PV`, 'heal');
+            } else if (lArch === 'spartan') {
+              // Leonidas de Luz: Égida de Oro — self shield +95
+              localUnits = localUnits.map((u) =>
+                u.id === atkDragon.id ? { ...u, shield: u.shield + 95 } : u
+              );
+              setUnits(localUnits);
+              spawnPopup(atkDragon.pos, 'ÉGIDA +95 ESC.', 'shield');
+            } else if (lArch === 'elemental_mage' && nextHp > 0) {
+              // Orin de Luz: Convergencia Solar — Burn + Frost (-10% dmg)
+              const curT = localUnits.find((u) => u.id === target.id && u.alive);
+              if (curT) {
+                const burnVal = Math.max(18, Math.round(rawIncomingDmg * 0.18));
+                const nextSt = curT.statuses.filter((s) => s.type !== 'burn' && s.type !== 'frost');
+                nextSt.push({ type: 'burn', turns: 2, value: burnVal });
+                nextSt.push({ type: 'frost', turns: 1, value: 10 });
+                localUnits = localUnits.map((u) => (u.id === target.id ? { ...u, statuses: nextSt } : u));
+                setUnits(localUnits);
+                spawnPopup(target.pos, 'QUEMA + HIELO', 'status');
+              }
+            } else if (lArch === 'ninja_assassin' && nextHp > 0) {
+              // Akane de Luz: Filo de Luz — applies Poison
+              const curT = localUnits.find((u) => u.id === target.id && u.alive);
+              if (curT) {
+                const nextSt = curT.statuses.filter((s) => s.type !== 'poison');
+                nextSt.push({ type: 'poison', turns: 2, value: 45 });
+                localUnits = localUnits.map((u) => (u.id === target.id ? { ...u, statuses: nextSt } : u));
+                setUnits(localUnits);
+                spawnPopup(target.pos, 'VENENO LUZ', 'status');
+              }
+            } else if (lArch === 'blood_dancer') {
+              // Kairo de Luz: Danza del Alba — lifesteals 40% of damage
+              const healAmt = Math.max(20, Math.round(rawIncomingDmg * 0.4));
+              localUnits = localUnits.map((u) =>
+                u.id === atkDragon.id ? { ...u, hp: Math.min(u.maxHp, u.hp + healAmt) } : u
+              );
+              setUnits(localUnits);
+              spawnPopup(atkDragon.pos, `ROBO +${healAmt} PV`, 'heal');
+            } else if (lArch === 'reaction_mage' && nextHp > 0) {
+              // Nyx de Luz: Reacción Divina — +10% Vulnerable & -1 PA
+              const curT = localUnits.find((u) => u.id === target.id && u.alive);
+              if (curT) {
+                const withVuln = applyPigVulnerable(curT.statuses).filter((s) => s.type !== 'pa_loss');
+                withVuln.push({ type: 'pa_loss', turns: 1, value: 1 });
+                localUnits = localUnits.map((u) => (u.id === target.id ? { ...u, statuses: withVuln } : u));
+                setUnits(localUnits);
+                spawnPopup(target.pos, '+10% · -1 PA', 'status');
+              }
+            } else if (lArch === 'wind_monk') {
+              // Zephir de Luz: Ráfaga Celestial — pushes target + grants Wind Shield
+              const windShield = Math.max(40, Math.round(atkDragon.maxHp * 0.08));
+              localUnits = localUnits.map((u) =>
+                u.id === atkDragon.id ? { ...u, shield: u.shield + windShield } : u
+              );
+              setUnits(localUnits);
+              spawnPopup(atkDragon.pos, `ESCUDO LUZ +${windShield}`, 'shield');
+            }
+          }
+
           await sleep(420);
           if (battleTokenRef.current !== token) return;
 
@@ -3791,8 +4089,8 @@ export default function App() {
               distance: Math.max(1, manhattan(atkDragon.pos, blindPos)),
             });
             const ignoresShield = atkDragon.dragonVariant === 'crystal_lynx';
-            const shieldAbsorb = ignoresShield ? 0 : Math.min(victim.shield, dmgCalc.amount);
-            const nextHp = Math.max(0, victim.hp - (dmgCalc.amount - shieldAbsorb));
+            const lynxBlindDmg = ignoresShield ? Math.round(dmgCalc.amount * 2.23) : dmgCalc.amount;
+            const { shieldAbsorb, nextHp, spartanShieldHit } = applyEnemyShieldAndHpDamage(victim, lynxBlindDmg, ignoresShield);
             const cabbageDebuff =
               (atkDragon.dragonVariant === 'cabbage_frog' || atkDragon.dragonVariant === 'light_lettuce_toad') && nextHp > 0
                 ? applyCabbageWeaken(victim.statuses)
@@ -3819,9 +4117,11 @@ export default function App() {
             spawnPopup(
               blindPos,
               ignoresShield && victim.shield > 0
-                ? `¡IGNORA ESCUDO! -${dmgCalc.amount}`
-                : cabbageDebuff
-                  ? `¡EN HUMO! -${dmgCalc.amount} · -${cabbageDebuff.appliedVal}%`
+                ? `¡IGNORA ESCUDO! -${lynxBlindDmg}`
+                : spartanShieldHit && shieldAbsorb > 0
+                  ? `ESCUDO ×2.25 -${shieldAbsorb}`
+                  : cabbageDebuff
+                    ? `¡EN HUMO! -${lynxBlindDmg} · -${cabbageDebuff.appliedVal}%`
                   : pigVuln
                     ? `¡EN HUMO! -${dmgCalc.amount} · +10% VULN.`
                     : `¡EN HUMO! -${dmgCalc.amount}`,
@@ -4014,10 +4314,10 @@ export default function App() {
       if (v > 1) updatedCooldowns[k] = v - 1;
     });
 
-    // Tick Akane's Bomba de Humo duration at start of her turn; start 3-turn cooldown once it expires!
+    // Akane's Bomba de Humo persists until detonated with Katon (only expires if turnsLeft < 90)
     let smokeExpiredPos: GridPos | null = null;
     const curSmokeNext = smokeZoneRef.current;
-    if (curSmokeNext && curSmokeNext.ownerId === nextUnit.id) {
+    if (curSmokeNext && curSmokeNext.ownerId === nextUnit.id && curSmokeNext.turnsLeft < 90) {
       const nextSmokeTurns = curSmokeNext.turnsLeft - 1;
       if (nextSmokeTurns <= 0) {
         smokeExpiredPos = { ...curSmokeNext.center };
@@ -4161,6 +4461,8 @@ export default function App() {
             hitsByTarget: {},
             pmSpentLastTurn: u.pmSpentThisTurn ?? 0,
             pmSpentThisTurn: 0,
+            windDistance: 0,
+            windPmGainedThisTurn: 0,
             element: u.dragonVariant === 'unicorn_boss' ? nextUnicornElement : u.element,
             unicornPhaseIndex: nextUnicornPhaseIndex,
             unicornGoldMode: nextUnicornGoldMode,
@@ -4397,18 +4699,45 @@ export default function App() {
       }
 
       if (battleTokenRef.current !== token) return;
+      const movedUnit = localUnits.find((u) => u.id === unitId);
+      let windBonusPm = 0;
+      let totalWindDist = 0;
+      if (movedUnit?.archetype === 'wind_monk') {
+        let dodged = 0;
+        for (let i = 1; i < path.length; i++) {
+          if (isWindDodgedTile(path[i], activeObstaclesRef.current, spartanWallsRef.current, localUnits, unitId)) {
+            dodged += 1;
+          }
+        }
+        const alreadyGained = movedUnit.windPmGainedThisTurn ?? 0;
+        windBonusPm = Math.min(Math.max(0, WIND_MAX_BONUS_PM_PER_TURN - alreadyGained), dodged);
+        totalWindDist = (movedUnit.windDistance ?? 0) + cost;
+      }
+
       setUnits((prev) =>
         prev.map((u) =>
           u.id === unitId
             ? {
                 ...u,
-                pm: Math.max(0, u.pm - cost),
+                pm: Math.max(0, u.pm - cost) + windBonusPm,
                 pmSpentThisTurn: (u.pmSpentThisTurn ?? 0) + cost,
+                ...(u.archetype === 'wind_monk'
+                  ? {
+                      windDistance: (u.windDistance ?? 0) + cost,
+                      windPmGainedThisTurn: (u.windPmGainedThisTurn ?? 0) + windBonusPm,
+                    }
+                  : {}),
                 portalAnim: undefined,
               }
             : u
         )
       );
+      if (movedUnit?.archetype === 'wind_monk' && (windBonusPm > 0 || cost > 0)) {
+        if (windBonusPm > 0) {
+          spawnPopup(path[path.length - 1], `+${windBonusPm} PM ESQUIVA · ${totalWindDist}m`, 'portal');
+          addLog(`${movedUnit.name} esquiva obstáculos: +${windBonusPm} PM y ${totalWindDist}m de impulso de viento.`, 'player', 'air');
+        }
+      }
       if (viaPortal) {
         addLog(`${unitsRef.current.find((u) => u.id === unitId)?.name ?? 'Héroe'} atravesó un Portal Astral.`, 'portal', 'air');
       }
@@ -4520,7 +4849,7 @@ export default function App() {
         if (localBombs.length >= 4) {
           localBombs = localBombs.slice(1);
         }
-        const maxBombHp = Math.round(80 + caster.atk * 2);
+        const maxBombHp = Math.round(80 + caster.atk * 2 + caster.maxHp * 0.37);
         const newBomb: Bomb = {
           id: nextId('bomb'),
           pos: { ...clickedPos },
@@ -4598,7 +4927,7 @@ export default function App() {
         });
         localUnits = localUnits.filter((u) => !(u.isSummon && u.ownerId === caster.id));
 
-        const botHp = 120 + caster.level * 12;
+        const botHp = Math.round(120 + caster.level * 12 + caster.maxHp * 0.37);
         const botId = nextId('bomba_amb');
         const newBot: Unit = {
           id: botId,
@@ -4780,12 +5109,29 @@ export default function App() {
         return;
       }
 
-      // 1b-smoke-katon. Akane's Katon recast when NO enemy is inside the smoke cloud (150 dmg + burn, 5t cooldown)
+      // 1b-smoke-katon. Akane's Katon detonation across the ENTIRE smoke range (150 + equip ATK + burn, 5t cooldown)
       if (spell.katonSmokeAction) {
         const curSmoke = smokeZoneRef.current;
         if (curSmoke && curSmoke.tiles.length > 0) {
           const smokeTiles = [...curSmoke.tiles];
           const smokeCenter = { ...curSmoke.center };
+          const katonEqAtk = caster.equipBonusAtk ?? 0;
+          const katonDmg = 150 + katonEqAtk;
+          const katonBurn = 25 + Math.round(katonEqAtk * 0.25);
+
+          // Full blast zone: every tile in smoke + its inner center hole + 1-tile outer rim (deduplicated)
+          const blastTileMap = new Map<string, GridPos>();
+          for (const st of smokeTiles) {
+            blastTileMap.set(`${st.x},${st.y}`, st);
+          }
+          for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+              const p = { x: smokeCenter.x + dx, y: smokeCenter.y + dy };
+              if (inBounds(p)) blastTileMap.set(`${p.x},${p.y}`, p);
+            }
+          }
+          const blastVisualTiles = Array.from(blastTileMap.values());
+
           smokeZoneRef.current = null;
           setSmokeZone(null);
           localUnits = localUnits.map((u) =>
@@ -4796,7 +5142,7 @@ export default function App() {
           triggerHeavyShake();
           sfx.dragonRoar();
           sfx.fire();
-          spawnVfx('katon_explosion', 'fire', caster.pos, smokeCenter, smokeTiles);
+          spawnVfx('katon_explosion', 'fire', caster.pos, smokeCenter, blastVisualTiles);
           await sleep(320);
 
           const isNearSmoke = (pos: GridPos) =>
@@ -4808,25 +5154,25 @@ export default function App() {
             const isInv = u.statuses.some((s) => s.type === 'invulnerable');
             const nextSt = [
               ...u.statuses.filter((s) => s.type !== 'invulnerable' && s.type !== 'burn'),
-              { type: 'burn' as const, turns: 2, value: 25 },
+              { type: 'burn' as const, turns: 2, value: katonBurn },
             ];
             if (isInv) {
               spawnPopup(u.pos, 'INMUNIDAD ROTA', 'shield');
               spawnPopup(u.pos, 'QUEMADURA 2t', 'status');
               return { ...u, statuses: nextSt };
             }
-            const shieldAbs = Math.min(u.shield, 150);
-            const nextHp = Math.max(0, u.hp - (150 - shieldAbs));
+            const shieldAbs = Math.min(u.shield, katonDmg);
+            const nextHp = Math.max(0, u.hp - (katonDmg - shieldAbs));
             flashUnit(u.id);
             spawnPopup(u.pos, '¡KATON! + QUEM.', 'status');
-            spawnPopup(u.pos, '-150', 'crit');
+            spawnPopup(u.pos, `-${katonDmg}`, 'crit');
             return { ...u, hp: nextHp, shield: u.shield - shieldAbs, alive: nextHp > 0, statuses: nextSt };
           });
           setUnits(localUnits);
           addLog(
             hitCount > 0
-              ? `¡${caster.name} detona el humo con KATON! Alcanza a ${hitCount} enemigo${hitCount > 1 ? 's' : ''} (150 de daño + Quemadura 2t). Bomba de Humo recarga 5 turnos.`
-              : `¡${caster.name} detona el humo con KATON! Ningún enemigo estaba cerca. Bomba de Humo recarga 5 turnos.`,
+              ? `¡${caster.name} detona todo el humo con KATON! Alcanza a ${hitCount} enemigo${hitCount > 1 ? 's' : ''} (${katonDmg} de daño + Quemadura ${katonBurn}/t · 2t). Bomba de Humo recarga 5 turnos.`
+              : `¡${caster.name} detona todo el humo con KATON! Ningún enemigo estaba en el rango. Bomba de Humo recarga 5 turnos.`,
             'player',
             'fire'
           );
@@ -4847,13 +5193,14 @@ export default function App() {
         return;
       }
 
-      // 1b-smoke. Akane's Bomba de Humo (Akali W donut ring: inner 3x3 clear, outer 3 tiles in every direction)
+      // 1b-smoke. Akane's Bomba de Humo (persists on the board until detonated with Katon!)
       if (spell.smokeBombAction) {
         const smokeTiles = computeSmokeTiles(caster.pos);
+        const katonDmg = 150 + (caster.equipBonusAtk ?? 0);
         const nextSmoke: SmokeZone = {
           center: { ...caster.pos },
           tiles: smokeTiles,
-          turnsLeft: 2,
+          turnsLeft: 99,
           ownerId: caster.id,
         };
         smokeZoneRef.current = nextSmoke;
@@ -4861,9 +5208,9 @@ export default function App() {
         triggerAttackAnim(caster.id);
         sfx.portalOpen();
         spawnVfx('portal_burst', 'air', caster.pos, caster.pos);
-        spawnPopup(caster.pos, '¡BOMBA DE HUMO! (2t)', 'portal');
+        spawnPopup(caster.pos, '¡HUMO · KATON LISTO!', 'portal');
         addLog(
-          `${caster.name} lanza Bomba de Humo (dura 2t). Dentro Corte cambia a Dardo de Veneno y si no hay enemigos dentro puedes detonarla con Katon (150 + Quemadura, 5t CD).`,
+          `${caster.name} lanza Bomba de Humo (permanece hasta detonar). Dentro Corte cambia a Dardo de Veneno y puedes activar Katon para explotar todo el rango (${katonDmg} + Quemadura, 5t CD).`,
           'player',
           'air'
         );
@@ -4928,7 +5275,7 @@ export default function App() {
                 let burst = 0;
                 if (nextBleed >= 3) {
                   nextSt = nextSt.filter((s) => s.type !== 'bleed_mark');
-                  burst = 70 + Math.round(freshEnemy.hp * 0.1);
+                  burst = 70 + (freshAkane.equipBonusAtk ?? 0) + Math.round(freshEnemy.hp * 0.1);
                 } else {
                   nextSt = [...nextSt.filter((s) => s.type !== 'bleed_mark'), { type: 'bleed_mark', turns: 99, value: nextBleed }];
                 }
@@ -4964,7 +5311,7 @@ export default function App() {
                 let burst = 0;
                 if (nextBleed >= 3) {
                   if (bIdx >= 0) nextSt.splice(bIdx, 1);
-                  burst = 70 + Math.round(freshEnemy.hp * 0.1);
+                  burst = 70 + (freshAkane.equipBonusAtk ?? 0) + Math.round(freshEnemy.hp * 0.1);
                   nextHp = Math.max(0, nextHp - burst);
                 } else if (bIdx >= 0) {
                   nextSt[bIdx] = { type: 'bleed_mark', turns: 99, value: nextBleed };
@@ -5100,7 +5447,7 @@ export default function App() {
               let burst = 0;
               if (nextBleed >= 3) {
                 nextSt = nextSt.filter((s) => s.type !== 'bleed_mark');
-                burst = 70 + Math.round(target.hp * 0.1);
+                burst = 70 + (freshCaster.equipBonusAtk ?? 0) + Math.round(target.hp * 0.1);
               } else {
                 nextSt = [...nextSt.filter((s) => s.type !== 'bleed_mark'), { type: 'bleed_mark', turns: 99, value: nextBleed }];
               }
@@ -5138,7 +5485,7 @@ export default function App() {
               let burst = 0;
               if (nextBleed >= 3) {
                 if (bIdx >= 0) nextSt.splice(bIdx, 1);
-                burst = 70 + Math.round(target.hp * 0.1);
+                burst = 70 + (freshCaster.equipBonusAtk ?? 0) + Math.round(target.hp * 0.1);
                 nextHp = Math.max(0, nextHp - burst);
               } else if (bIdx >= 0) {
                 nextSt[bIdx] = { type: 'bleed_mark', turns: 99, value: nextBleed };
@@ -6047,6 +6394,123 @@ export default function App() {
         }
       }
 
+      // 5b. Zephir — Rebote Acrobático & Impulso de Pared (non-teleport wall-bouncing mobility)
+      if (spell.windBounceAction || spell.windWallJumpAction) {
+        const isWallJump = Boolean(spell.windWallJumpAction);
+        const bounceRes = computeWindBouncePath(
+          caster.pos,
+          finalPos,
+          activeObstaclesRef.current,
+          spartanWallsRef.current,
+          bombsRef.current,
+          localUnits,
+          caster.id,
+          isWallJump ? 4 : 7,
+          isWallJump ? 2 : 3,
+          isWallJump
+        );
+
+        const prevGained = caster.windPmGainedThisTurn ?? 0;
+        const pmGained = Math.min(Math.max(0, WIND_MAX_BONUS_PM_PER_TURN - prevGained), bounceRes.dodgedTiles);
+        const newWindDist = (caster.windDistance ?? 0) + bounceRes.distance;
+
+        if (bounceRes.path.length >= 2) {
+          spawnVfx('wind_bounce_trail', 'air', caster.pos, bounceRes.landingPos, bounceRes.path);
+        }
+
+        const bounceKeySet = new Set(bounceRes.bounces.map((b) => posKey(b)));
+        for (let i = 1; i < bounceRes.path.length; i++) {
+          const prev = bounceRes.path[i - 1];
+          const step = bounceRes.path[i];
+          const isBounceCorner = bounceKeySet.has(posKey(step));
+          sfx.air();
+          localUnits = localUnits.map((u) =>
+            u.id === caster.id
+              ? {
+                  ...u,
+                  pos: { ...step },
+                  facing: step.x > prev.x ? 'right' : step.x < prev.x ? 'left' : u.facing,
+                  portalAnim: isBounceCorner ? 'kairo_leap' : 'dash',
+                }
+              : u
+          );
+          setUnits(localUnits);
+          if (isBounceCorner) {
+            triggerShake();
+            spawnPopup(step, '¡REBOTE!', 'portal');
+          }
+          await sleep(isBounceCorner ? 140 : 95);
+          if (battleTokenRef.current !== token) return;
+        }
+
+        // Apply grazing wind damage proportional to distance traveled to any enemy brushed along the path
+        if (bounceRes.passedEnemyIds.length > 0 && bounceRes.distance > 0) {
+          const grazeBase = 16 + bounceRes.distance * 7;
+          const freshZ = localUnits.find((u) => u.id === caster.id) ?? caster;
+          for (const eId of bounceRes.passedEnemyIds) {
+            const target = localUnits.find((u) => u.id === eId && u.alive && u.team === 'enemy');
+            if (!target) continue;
+            const calc = computeDamage({
+              baseDamage: grazeBase,
+              attacker: freshZ,
+              defender: target,
+              element: 'air',
+              distance: 1,
+              portalMultiplier: 1 + newWindDist * 0.08,
+            });
+            const shieldAbs = Math.min(target.shield, calc.amount);
+            const hpDmg = calc.amount - shieldAbs;
+            const nextHp = Math.max(0, target.hp - hpDmg);
+            const nextShield = target.shield - shieldAbs;
+            localUnits = localUnits.map((u) =>
+              u.id === target.id ? { ...u, hp: nextHp, shield: nextShield, alive: nextHp > 0 } : u
+            );
+            flashUnit(target.id);
+            spawnPopup(target.pos, `-${calc.amount} VIENTO`, 'damage');
+          }
+          setUnits(localUnits);
+        }
+
+        localUnits = localUnits.map((u) =>
+          u.id === caster.id
+            ? {
+                ...u,
+                pos: { ...bounceRes.landingPos },
+                pm: u.pm + pmGained,
+                windDistance: newWindDist,
+                windPmGainedThisTurn: prevGained + pmGained,
+                portalAnim: undefined,
+              }
+            : u
+        );
+        setUnits(localUnits);
+
+        spawnPopup(
+          bounceRes.landingPos,
+          `${bounceRes.distance}m${pmGained > 0 ? ` · +${pmGained} PM` : ''}`,
+          pmGained > 0 ? 'portal' : 'status'
+        );
+        addLog(
+          `${caster.name} ejecuta ${spell.name}: recorre ${bounceRes.distance}m (${bounceRes.bounces.length} rebote${bounceRes.bounces.length === 1 ? '' : 's'})${pmGained > 0 ? `, +${pmGained} PM por esquiva` : ''}${bounceRes.passedEnemyIds.length > 0 ? `, roza a ${bounceRes.passedEnemyIds.length} enemigo(s)` : ''}.`,
+          'player',
+          'air'
+        );
+
+        const out = checkBattleOutcome(localUnits, dungeon, stageIdx);
+        if (out === 'stage_clear') {
+          sfx.victory();
+          setPhase('stage_clear');
+          return;
+        }
+        if (out === 'victory') {
+          applyVictoryRewards(dungeon);
+          setPhase('victory');
+          return;
+        }
+        setPhase('player_turn');
+        return;
+      }
+
       // 6. Teleport + AoE Heal/Burn (Lira's Salto de Éter, Leonidas's Salto Espartano & Salto de Falange)
       if (spell.teleport) {
         const oldPos = { ...caster.pos };
@@ -6348,9 +6812,15 @@ export default function App() {
         if (spell.element === 'water') sfx.water();
         else sfx.air();
         spawnVfx('lightning', spell.element, caster.pos, finalPos, via);
+      } else if (spell.greatWallLine) {
+        sfx.earth();
+        triggerHeavyShake();
+        const wallTiles = getGreatWallTiles(caster.pos, finalPos, 2);
+        spawnVfx('nyx_great_wall', 'earth', caster.pos, finalPos, wallTiles);
       } else if (spell.applyStatus?.type === 'poison') {
         sfx.water();
-        spawnVfx('poison_dart', 'earth', caster.pos, finalPos);
+        const poisonTiles = spell.aoe === 'single' ? [finalPos] : getAoeTiles(finalPos, spell.aoe);
+        spawnVfx('poison_dart', 'earth', caster.pos, finalPos, poisonTiles);
       } else if (spell.id.includes('asalto') || spell.id.includes('espada')) {
         sfx.slash();
         spawnVfx('slash', spell.element, caster.pos, finalPos);
@@ -6439,6 +6909,51 @@ export default function App() {
         spawnPopup(finalPos, '¡RODADO!', 'crit');
         await sleep(240);
         if (battleTokenRef.current !== token) return;
+      } else if (spell.windBounceDashStrike) {
+        // Zephir's Dragón de Viento: linear dash up to target, add dash distance to windDistance, then rebound adjacent!
+        const dxW = finalPos.x - caster.pos.x;
+        const dyW = finalPos.y - caster.pos.y;
+        const stepX = Math.abs(dxW) >= Math.abs(dyW) ? (dxW === 0 ? 1 : Math.sign(dxW)) : 0;
+        const stepY = Math.abs(dxW) >= Math.abs(dyW) ? 0 : Math.sign(dyW);
+        const dashDist = Math.max(0, manhattan(caster.pos, finalPos) - 1);
+        const approachPos: GridPos = { x: finalPos.x - stepX, y: finalPos.y - stepY };
+        const canApproach =
+          (approachPos.x !== caster.pos.x || approachPos.y !== caster.pos.y) &&
+          inBounds(approachPos) &&
+          !isObstacle(approachPos, activeObstaclesRef.current) &&
+          !wallAt(approachPos, spartanWallsRef.current) &&
+          !bombAt(approachPos, bombsRef.current) &&
+          !unitAt(approachPos, localUnits);
+        const dashTrail: GridPos[] = [caster.pos];
+        if (canApproach) {
+          for (let i = 1; i <= dashDist; i++) {
+            const p = { x: caster.pos.x + stepX * i, y: caster.pos.y + stepY * i };
+            if (inBounds(p)) dashTrail.push(p);
+          }
+        }
+        dashTrail.push(finalPos);
+        spawnVfx('wind_bounce_trail', 'air', caster.pos, finalPos, dashTrail);
+        sfx.air();
+        const prevGainedW = caster.windPmGainedThisTurn ?? 0;
+        const dodgedDash = canApproach && isWindDodgedTile(approachPos, activeObstaclesRef.current, spartanWallsRef.current, localUnits, caster.id) ? 1 : 0;
+        const bonusPmDash = Math.min(Math.max(0, WIND_MAX_BONUS_PM_PER_TURN - prevGainedW), dodgedDash);
+        localUnits = localUnits.map((u) =>
+          u.id === caster.id
+            ? {
+                ...u,
+                ...(canApproach ? { pos: approachPos } : {}),
+                pm: u.pm + bonusPmDash,
+                windDistance: (u.windDistance ?? 0) + Math.max(1, dashDist),
+                windPmGainedThisTurn: prevGainedW + bonusPmDash,
+                portalAnim: 'kairo_leap',
+              }
+            : u
+        );
+        setUnits(localUnits);
+        triggerHeavyShake();
+        spawnPopup(finalPos, `¡DRAGÓN ${(caster.windDistance ?? 0) + Math.max(1, dashDist)}m!`, 'crit');
+        await sleep(260);
+        if (battleTokenRef.current !== token) return;
       } else if (spell.element === 'fire') {
         sfx.fire();
         spawnVfx('explosion', 'fire', caster.pos, finalPos, via);
@@ -6457,6 +6972,7 @@ export default function App() {
       if (battleTokenRef.current !== token) return;
       if (
         spell.spinWhirlwind ||
+        spell.windBounceDashStrike ||
         spell.id === 'meia_lua_sangre' ||
         spell.id === 'martelo_sangriento' ||
         spell.id === 'giro_flare'
@@ -6471,7 +6987,9 @@ export default function App() {
       const freshCaster = localUnits.find((u) => u.id === caster.id)!;
       const waveEntries = spell.wavePush
         ? getWavePushTiles(freshCaster.pos, finalPos)
-        : getAoeTiles(finalPos, spell.aoe).map((pos) => ({ pos, push: spell.pushDistance ?? 0 }));
+        : spell.greatWallLine
+          ? getGreatWallTiles(freshCaster.pos, finalPos, 2).map((pos) => ({ pos, push: spell.pushDistance ?? 0 }))
+          : getAoeTiles(finalPos, spell.aoe).map((pos) => ({ pos, push: spell.pushDistance ?? 0 }));
       let totalLifesteal = 0;
 
       let hitAnyEnemy = false;
@@ -6522,7 +7040,7 @@ export default function App() {
         hitUnitIds.add(target.id);
         hitAnyEnemy = true;
 
-        if (spell.baseDamage || spell.targetCurrentHpDmgPct) {
+        if (spell.baseDamage || spell.fixedDamage !== undefined || spell.targetCurrentHpDmgPct) {
           const curStacks = freshCaster.spellStacks?.[spell.id] ?? 0;
           const scaleMult = spell.infiniteScalePct ? 1 + curStacks * spell.infiniteScalePct : 1;
           const isElementalMastery =
@@ -6558,7 +7076,7 @@ export default function App() {
                   const nextBleed = prevBleed + addDrops;
                   if (nextBleed >= 3) {
                     nextSt = nextSt.filter((s) => s.type !== 'bleed_mark');
-                    invulnBleedBurst = 70 + Math.round(u.hp * 0.1);
+                    invulnBleedBurst = 70 + (freshCaster.equipBonusAtk ?? 0) + Math.round(u.hp * 0.1);
                   } else {
                     invulnBleedStacks = nextBleed;
                     nextSt = [...nextSt.filter((s) => s.type !== 'bleed_mark'), { type: 'bleed_mark', turns: 99, value: nextBleed }];
@@ -6653,6 +7171,9 @@ export default function App() {
                     catalizadorMult *
                     (stylePtsAtCast > 0 && spell.styleDmgPctPerPoint
                       ? 1 + stylePtsAtCast * spell.styleDmgPctPerPoint
+                      : 1) *
+                    (spell.windDistanceScalePct && (freshCaster.windDistance ?? 0) > 0
+                      ? 1 + (freshCaster.windDistance ?? 0) * spell.windDistanceScalePct
                       : 1),
                   timingMultiplier: timingOutcome?.multiplier ?? 1,
                   distanceBonus: spell.distanceBonus,
@@ -6708,7 +7229,7 @@ export default function App() {
             const nextCount = prevCount + addDrops;
             if (nextCount >= 3) {
               if (existingIdx >= 0) nextStatuses.splice(existingIdx, 1);
-              bleedBurstDmg = 70 + Math.round(target.hp * 0.1);
+              bleedBurstDmg = 70 + equipAtkBonus + Math.round(target.hp * 0.1);
               nextHp = Math.max(0, nextHp - bleedBurstDmg);
             } else {
               bleedMarkCount = nextCount;
@@ -6726,6 +7247,9 @@ export default function App() {
           let reactionVfx: VfxKind | null = null;
           let reactionSplashDmg = 0;
           let reactionSplashEl: Spell['element'] = spell.element;
+          let geyserTiles: GridPos[] = [];
+          let geyserHitOthers: Unit[] = [];
+          let geyserTotalHits = 0;
           let primedElemLabel = '';
           let triggeredElementalCombo = false;
 
@@ -6756,11 +7280,20 @@ export default function App() {
                 nextStatuses.splice(elemIdx, 1);
                 const pair = [prevEl, newEl].sort().join('+');
                 if (pair === 'fire+water') {
-                  // Agua + Fuego -> ÁCIDO HIRVIENTE (alto daño + Vulnerable!)
+                  // Agua + Fuego -> GÉISER en área (Ojo de Topo / diamond2; si golpea a 2+, deja estado Agua en todos!)
                   reactionBonusDmg = 68 + Math.round(freshCaster.atk * 0.5);
-                  reactionTitle = '¡ÁCIDO!';
-                  reactionVfx = 'reaction_acid';
+                  geyserTiles = getAoeTiles(target.pos, 'diamond2');
+                  const geyserSet = new Set(geyserTiles.map(posKey));
+                  geyserHitOthers = localUnits.filter(
+                    (u) => u.alive && u.team === 'enemy' && u.id !== target.id && geyserSet.has(posKey(u.pos))
+                  );
+                  geyserTotalHits = 1 + geyserHitOthers.length;
+                  reactionTitle = geyserTotalHits >= 2 ? '¡GÉISER! AGUA' : '¡GÉISER!';
+                  reactionVfx = 'reaction_geyser';
                   upsertStatus({ type: 'vulnerable', turns: 2, value: 20 });
+                  if (geyserTotalHits >= 2) {
+                    upsertStatus({ type: 'elem_mark', turns: 99, value: 1, element: 'water' });
+                  }
                 } else if (pair === 'earth+water') {
                   // Agua + Tierra -> GLACIAL (-2 PA!)
                   reactionBonusDmg = 38;
@@ -6834,25 +7367,58 @@ export default function App() {
           }
 
           if (reactionVfx && reactionBonusDmg > 0) {
-            if (reactionVfx === 'reaction_acid' || reactionVfx === 'reaction_glacial') {
+            if (reactionVfx === 'reaction_geyser' || reactionVfx === 'reaction_glacial') {
               triggerHeavyShake();
             }
-            if (reactionVfx === 'reaction_acid') sfx.water();
+            if (reactionVfx === 'reaction_geyser') sfx.water();
             else if (reactionVfx === 'reaction_glacial') sfx.water();
             else if (reactionVfx === 'reaction_magma') sfx.earth();
             else if (reactionVfx === 'reaction_inferno') sfx.fire();
             else sfx.air();
-            spawnVfx(reactionVfx, spell.element, target.pos, target.pos);
+            spawnVfx(
+              reactionVfx,
+              reactionVfx === 'reaction_geyser' ? 'water' : spell.element,
+              target.pos,
+              target.pos,
+              reactionVfx === 'reaction_geyser' ? geyserTiles : undefined
+            );
             spawnPopup(target.pos, reactionTitle, 'status');
             spawnPopup(target.pos, `-${reactionBonusDmg}`, 'crit');
             addLog(
-              spell.detonateReactionAction && reactionCombosAtCast > 0
-                ? `¡${reactionTitle} en ${target.name} (-${reactionBonusDmg} daño extra, +${reactionCombosAtCast * 20}% por ${reactionCombosAtCast} comb.)!`
-                : `¡Reacción elemental en ${target.name}: ${reactionTitle} (-${reactionBonusDmg} daño extra)!`,
+              reactionVfx === 'reaction_geyser'
+                ? geyserTotalHits >= 2
+                  ? `¡Géiser de ${freshCaster.name} golpea a ${geyserTotalHits} objetivos en área (-${reactionBonusDmg}) y deja el estado AGUA en todos!`
+                  : `¡Géiser de ${freshCaster.name} estalla en ${target.name} (-${reactionBonusDmg} + Vulnerable)!`
+                : spell.detonateReactionAction && reactionCombosAtCast > 0
+                  ? `¡${reactionTitle} en ${target.name} (-${reactionBonusDmg} daño extra, +${reactionCombosAtCast * 20}% por ${reactionCombosAtCast} comb.)!`
+                  : `¡Reacción elemental en ${target.name}: ${reactionTitle} (-${reactionBonusDmg} daño extra)!`,
               'player',
-              spell.element
+              reactionVfx === 'reaction_geyser' ? 'water' : spell.element
             );
-            if (reactionSplashDmg > 0) {
+            if (reactionVfx === 'reaction_geyser' && geyserHitOthers.length > 0) {
+              for (const gEnemy of geyserHitOthers) {
+                const curG = localUnits.find((u) => u.id === gEnemy.id && u.alive);
+                if (!curG) continue;
+                const gAbs = Math.min(curG.shield, reactionBonusDmg);
+                const gHp = Math.max(0, curG.hp - (reactionBonusDmg - gAbs));
+                const gStatuses = [...curG.statuses].filter((s) => s.type !== 'vulnerable');
+                gStatuses.push({ type: 'vulnerable', turns: 2, value: 20 });
+                if (geyserTotalHits >= 2) {
+                  const emIdx = gStatuses.findIndex((s) => s.type === 'elem_mark');
+                  const waterMark: StatusEffect = { type: 'elem_mark', turns: 99, value: 1, element: 'water' };
+                  if (emIdx >= 0) gStatuses[emIdx] = waterMark;
+                  else gStatuses.push(waterMark);
+                }
+                localUnits = localUnits.map((u) =>
+                  u.id === curG.id
+                    ? { ...u, hp: gHp, shield: curG.shield - gAbs, alive: gHp > 0, statuses: gStatuses }
+                    : u
+                );
+                flashUnit(curG.id);
+                spawnPopup(curG.pos, geyserTotalHits >= 2 ? 'ESTADO AGUA' : 'GÉISER', 'status');
+                spawnPopup(curG.pos, `-${reactionBonusDmg}`, 'crit');
+              }
+            } else if (reactionSplashDmg > 0) {
               for (const nPos of neighbors4(target.pos)) {
                 const adjEn = unitAt(nPos, localUnits);
                 if (!adjEn || adjEn.team !== 'enemy' || adjEn.id === target.id || !adjEn.alive) continue;
@@ -7188,6 +7754,33 @@ export default function App() {
                       'player',
                       spell.element
                     );
+                  }
+                }
+              }
+
+              // Zephir's Dragón de Viento: rebound laterally off the target to a free adjacent tile
+              if (spell.windBounceDashStrike && movedTarget.team === 'enemy') {
+                const casterNow = localUnits.find((u) => u.id === freshCaster.id);
+                if (casterNow && casterNow.alive) {
+                  const perpCandidates: GridPos[] = [
+                    { x: casterNow.pos.x - awayY, y: casterNow.pos.y + awayX },
+                    { x: casterNow.pos.x + awayY, y: casterNow.pos.y - awayX },
+                    { x: casterNow.pos.x - awayX, y: casterNow.pos.y - awayY },
+                  ].filter(
+                    (p) =>
+                      inBounds(p) &&
+                      !isObstacle(p, activeObstaclesRef.current) &&
+                      !wallAt(p, localWalls) &&
+                      !bombAt(p, localBombs) &&
+                      !unitAt(p, localUnits)
+                  );
+                  if (perpCandidates.length > 0) {
+                    const reboundPos = perpCandidates[0];
+                    localUnits = localUnits.map((u) =>
+                      u.id === freshCaster.id ? { ...u, pos: reboundPos, windDistance: (u.windDistance ?? 0) + 1 } : u
+                    );
+                    spawnVfx('wind', 'air', casterNow.pos, reboundPos);
+                    spawnPopup(reboundPos, '¡REBOTE!', 'portal');
                   }
                 }
               }
@@ -8555,6 +9148,14 @@ export default function App() {
                           ✦ +{(activeUnit.reactionCombos ?? 0) * 20}% ({activeUnit.reactionCombos}c)
                         </span>
                       )}
+                      {activeUnit.archetype === 'wind_monk' && (
+                        <span
+                          className="inline-flex items-center gap-0.5 tabular-nums text-[#0f766e]"
+                          title="Distancia de Viento acumulada este turno (+daño proporcional) y PM extra por esquiva"
+                        >
+                          ↻ {activeUnit.windDistance ?? 0}m · +{Math.min(4, activeUnit.windPmGainedThisTurn ?? 0)}/4PM
+                        </span>
+                      )}
                       {Boolean(activeUnit.pushDmg && activeUnit.pushDmg > 0) && (
                         <span className="inline-flex items-center gap-0.5 text-[#92400e]" title="Daño por empuje fijo">
                           Emp. +{activeUnit.pushDmg}
@@ -8710,6 +9311,16 @@ export default function App() {
                                     +{(activeUnit.reactionCombos ?? 0) * 20}%
                                   </div>
                                 )}
+                              {activeUnit.archetype === 'wind_monk' &&
+                                sp.windDistanceScalePct &&
+                                (activeUnit.windDistance ?? 0) > 0 && (
+                                  <div
+                                    className="absolute bottom-0.5 right-1 text-[9px] font-black leading-none tabular-nums"
+                                    style={{ color: isSelected ? '#fef08a' : '#0f766e' }}
+                                  >
+                                    +{Math.round((activeUnit.windDistance ?? 0) * sp.windDistanceScalePct * 100)}%
+                                  </div>
+                                )}
                               <SpellGlyph spellId={sp.id} element={sp.element} className="spell-btn-glyph w-5 h-5 mt-1" />
                               <span className="text-[10.5px] font-bold truncate max-w-[96px] leading-tight mt-0.5">
                                 {sp.id === 'salto_falange'
@@ -8810,75 +9421,191 @@ export default function App() {
           )}
 
           {/* VICTORY OVERLAY */}
-          {phase === 'victory' && rewardSummary && (
-            <div className="fixed inset-0 z-40 overflow-hidden bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-              <VictoryCelebration />
-              <div className="panel-parchment relative z-10 rounded-3xl p-7 max-w-md w-full text-center space-y-5 animate-fade-in-scale">
-                <div>
-                  <div className="text-xs font-extrabold text-[#15803d]">
-                    {activeWorldEncounter && !activeWorldEncounter.isDungeon ? '¡Dragón Vencido!' : '¡Mazmorra Completada!'}
-                  </div>
-                  <h3 className="font-display text-3xl font-bold text-[#261a12] mt-1">
-                    {rewardSummary.dungeonName}
-                  </h3>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 text-center">
-                  <div className="p-3 rounded-2xl bg-[#fff8e6] border border-[#3c2b1f]/20">
-                    <div className="font-display text-2xl font-bold text-[#b45309] tabular-nums">
-                      +{rewardSummary.gold}
+          {phase === 'victory' && rewardSummary && (() => {
+            const allDrops: RewardDropEntry[] = [
+              ...(rewardSummary.relicDrop ? [rewardSummary.relicDrop] : []),
+              ...rewardSummary.drops,
+            ];
+            return (
+              <div className="fixed inset-0 z-40 overflow-hidden bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+                <VictoryCelebration />
+                <div className="relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-[#262626] border-2 border-[#121212] shadow-[0_20px_50px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.08)] text-[#ececec] animate-fade-in-scale">
+                  {/* Top Header */}
+                  <div className="bg-gradient-to-b from-[#333333] to-[#222222] border-b-2 border-[#141414] px-5 py-3.5 text-center">
+                    <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#a4e62f]">
+                      {activeWorldEncounter && !activeWorldEncounter.isDungeon ? '¡Victoria en Combate!' : '¡Mazmorra Completada!'}
                     </div>
-                    <div className="text-xs font-semibold text-[#6b4f3d]">Dracmas de Oro</div>
+                    <h3 className="font-display text-2xl font-bold text-white mt-0.5">
+                      {rewardSummary.dungeonName}
+                    </h3>
                   </div>
-                  <div className="p-3 rounded-2xl bg-[#fff8e6] border border-[#3c2b1f]/20">
-                    <div className="font-display text-2xl font-bold text-[#0e7490] tabular-nums">
-                      +{rewardSummary.xp}
-                    </div>
-                    <div className="text-xs font-semibold text-[#6b4f3d]">XP por Héroe</div>
-                  </div>
-                </div>
 
-                {rewardSummary.relicName && (
-                  <p className="text-sm font-bold text-[#0f766e]">
-                    ¡Nueva Runa desbloqueada: {rewardSummary.relicName}!
-                  </p>
-                )}
-
-                {rewardSummary.drops.length > 0 && (
-                  <div className="space-y-1.5 rounded-2xl bg-[#fff8e6] border border-[#b45309]/30 p-3 text-left">
-                    <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#92400e]">
-                      ¡Botín obtenido!
-                    </div>
-                    {rewardSummary.drops.map((d, idx) => (
-                      <div key={`${d.name}-${idx}`} className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-bold text-[#261a12]">{d.name}</span>
-                        <span className="text-[11px] font-semibold text-[#7c3d12]">{d.label}</span>
+                  <div className="p-4 sm:p-5 space-y-4">
+                    {/* Gold & XP Earned Cards */}
+                    <div className="grid grid-cols-2 gap-3 text-center">
+                      <div className="p-3 rounded-xl bg-[#1b1b1b] border border-[#a16207]/60 shadow-[inset_0_2px_6px_rgba(0,0,0,0.65)]">
+                        <div className="flex items-center justify-center gap-1.5 font-display text-2xl font-extrabold text-[#fde047] tabular-nums">
+                          <Coins className="w-5 h-5 text-[#facc15]" />
+                          +{rewardSummary.gold.toLocaleString('es-ES')}
+                        </div>
+                        <div className="text-[11px] font-bold text-[#d4d4d4]">Oro ganado</div>
+                        <div className="text-[10px] font-semibold text-[#fbbf24]/90 mt-0.5 tabular-nums">
+                          Total: {rewardSummary.totalGold.toLocaleString('es-ES')} oro
+                        </div>
                       </div>
-                    ))}
+                      <div className="p-3 rounded-xl bg-[#1b1b1b] border border-[#65a30d]/70 shadow-[inset_0_2px_6px_rgba(0,0,0,0.65)]">
+                        <div className="flex items-center justify-center gap-1.5 font-display text-2xl font-extrabold text-[#a4e62f] tabular-nums">
+                          <Sparkles className="w-5 h-5 text-[#a4e62f]" />
+                          +{rewardSummary.xp.toLocaleString('es-ES')}
+                        </div>
+                        <div className="text-[11px] font-bold text-[#d4d4d4]">Experiencia ganada</div>
+                        <div className="text-[10px] font-semibold text-[#bef264]/90 mt-0.5">
+                          Por héroe activo
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Per-Hero XP Progress Bars */}
+                    <div className="space-y-2.5">
+                      <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#bcbcbc]">
+                        Progreso de Experiencia
+                      </div>
+                      {rewardSummary.heroXpProgress.map((hp) => {
+                        const afterPct = Math.min(100, Math.round((hp.xpAfter / Math.max(1, hp.neededAfter)) * 100));
+                        const beforePct = hp.leveledUp
+                          ? 0
+                          : Math.min(afterPct, Math.round((hp.xpBefore / Math.max(1, hp.neededAfter)) * 100));
+                        const remaining = Math.max(0, hp.neededAfter - hp.xpAfter);
+                        return (
+                          <div
+                            key={hp.heroId}
+                            className={`rounded-xl p-3 border shadow-[inset_0_2px_5px_rgba(0,0,0,0.65)] ${
+                              hp.leveledUp
+                                ? 'bg-[#252a16] border-[#a4e62f]'
+                                : 'bg-[#1a1a1a] border-[#3a3a3a]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <img
+                                src={hp.portrait}
+                                alt={hp.name}
+                                referrerPolicy="no-referrer"
+                                className="w-10 h-10 rounded-full object-cover object-top border-2 border-[#9ee32c] shrink-0"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <span className="text-sm font-extrabold text-white truncate">{hp.name}</span>
+                                    <span className="text-[11px] font-bold text-[#a4e62f] tabular-nums">
+                                      Niv. {hp.levelAfter}
+                                    </span>
+                                    {hp.leveledUp && (
+                                      <span className="px-1.5 py-0.5 rounded bg-[#9ee32c] text-[#1a2606] text-[9.5px] font-black uppercase">
+                                        ¡Subió de nivel!
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="text-[11px] font-extrabold text-[#bef264] tabular-nums">
+                                    +{hp.xpEarned.toLocaleString('es-ES')} XP
+                                  </span>
+                                </div>
+
+                                <div className="mt-1.5 h-3.5 rounded-full bg-[#11150e] border border-[#3d4d22] overflow-hidden relative">
+                                  {/* Previous XP base */}
+                                  <div
+                                    className="absolute inset-y-0 left-0 bg-[#4d7c0f] transition-all duration-300"
+                                    style={{ width: `${beforePct}%` }}
+                                  />
+                                  {/* Newly gained XP highlight */}
+                                  <div
+                                    className="absolute inset-y-0 bg-gradient-to-r from-[#84cc16] via-[#a4e62f] to-[#d9f99d] transition-all duration-500"
+                                    style={{
+                                      left: `${beforePct}%`,
+                                      width: `${Math.max(0, afterPct - beforePct)}%`,
+                                    }}
+                                  />
+                                  <span className="absolute inset-0 flex items-center justify-center text-[9.5px] font-black text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.95)] tabular-nums">
+                                    {hp.xpAfter.toLocaleString('es-ES')} / {hp.neededAfter.toLocaleString('es-ES')} XP ({afterPct}%)
+                                  </span>
+                                </div>
+
+                                <div className="mt-1 flex items-center justify-between text-[10px] font-semibold">
+                                  <span className="text-[#a3a3a3] tabular-nums">
+                                    XP actual: {hp.xpAfter.toLocaleString('es-ES')}
+                                  </span>
+                                  <span className="text-[#fde047] tabular-nums">
+                                    Faltan {remaining.toLocaleString('es-ES')} XP para Niv. {hp.levelAfter + 1}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Dropped Items */}
+                    <div className="rounded-xl bg-[#1a1a1a] border border-[#3d3d3d] p-3 space-y-2 shadow-[inset_0_2px_6px_rgba(0,0,0,0.65)]">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-extrabold uppercase tracking-wide text-[#fde047]">
+                          Objetos dropeados ({allDrops.length})
+                        </span>
+                      </div>
+                      {allDrops.length === 0 ? (
+                        <div className="text-xs text-[#9ca3af] text-center py-2">
+                          Sin objetos dropeados en este combate.
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          {allDrops.map((d, idx) => {
+                            const themeBorder =
+                              d.theme === 'light'
+                                ? 'border-[#eab308]/80 bg-[#2c2512]'
+                                : d.theme === 'darkness'
+                                  ? 'border-[#8b5cf6]/80 bg-[#1e1633]'
+                                  : d.theme === 'unicorn'
+                                    ? 'border-[#e879f9]/70 bg-[#2a1a3a]'
+                                    : d.theme === 'griffin'
+                                      ? 'border-[#a855f7]/60 bg-[#221930]'
+                                      : 'border-[#38bdf8]/50 bg-[#162730]';
+                            return (
+                              <div
+                                key={`${d.name}-${idx}`}
+                                className={`flex items-center gap-2.5 p-2 rounded-lg border ${themeBorder}`}
+                              >
+                                <div className="w-8 h-8 rounded bg-black/40 border border-white/10 flex items-center justify-center shrink-0">
+                                  {d.element ? (
+                                    <ElementIcon element={d.element} className="w-5 h-5" />
+                                  ) : (
+                                    <Sparkles className="w-4 h-4 text-[#fde047]" />
+                                  )}
+                                </div>
+                                <div className="min-w-0 flex-1 text-left">
+                                  <div className="text-xs font-extrabold text-white truncate">{d.name}</div>
+                                  <div className="text-[10.5px] font-semibold text-[#d4d4d4]">{d.label}</div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      onClick={() => {
+                        sfx.click();
+                        setActiveWorldEncounter(null);
+                        setScreen('world');
+                      }}
+                      className="w-full py-2.5 rounded-lg bg-[#9ee32c] hover:bg-[#b5f245] text-[#1a2606] font-extrabold text-sm border-2 border-[#4d750c] shadow-[0_3px_0_#2b4205] cursor-pointer transition-colors"
+                    >
+                      Volver a Mundo 1
+                    </button>
                   </div>
-                )}
-
-                {rewardSummary.levelUps.length > 0 && (
-                  <p className="text-sm font-bold text-[#b45309]">
-                    ¡Subida de nivel: {rewardSummary.levelUps.join(', ')}!
-                  </p>
-                )}
-
-                <div className="flex flex-col sm:flex-row gap-3 pt-1">
-                  <button
-                    onClick={() => {
-                      sfx.click();
-                      setActiveWorldEncounter(null);
-                      setScreen('world');
-                    }}
-                    className="btn-tactile flex-1 py-3 rounded-xl bg-[#e85d2a] text-white font-bold text-sm border-2 border-[#3c1b0e] shadow-[0_3px_0_#3c1b0e] cursor-pointer"
-                  >
-                    Volver a Mundo 1
-                  </button>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* DEFEAT OVERLAY */}
           {phase === 'defeat' && (
@@ -8886,8 +9613,16 @@ export default function App() {
               <div className="panel-parchment rounded-3xl p-7 max-w-md w-full text-center space-y-5 animate-fade-in-scale">
                 <h3 className="font-display text-3xl font-bold text-[#991b1b]">Grupo Derrotado</h3>
                 <p className="text-sm text-[#4a3628]">
-                  Los dragones han protegido su guarida. Mejora a tus héroes o prueba nuevas combinaciones de portales.
+                  Los enemigos han protegido su guarida. Mejora a tus héroes o prueba nuevas estrategias.
                 </p>
+                {defeatGoldEarned > 0 && (
+                  <div className="p-3 rounded-2xl bg-[#fff8e6] border border-[#3c2b1f]/20">
+                    <div className="font-display text-2xl font-bold text-[#b45309] tabular-nums">
+                      +{defeatGoldEarned}
+                    </div>
+                    <div className="text-xs font-semibold text-[#6b4f3d]">Dracmas de Oro (−50% por derrota)</div>
+                  </div>
+                )}
                 <div className="flex flex-col sm:flex-row gap-3">
                   <button
                     onClick={() => {

@@ -434,6 +434,53 @@ export const SpellGlyph: React.FC<{
       </svg>
     );
   }
+  if (spellId === 'zephir_patada') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M5,19 Q12,6 23,9" stroke="#0d9488" strokeWidth="3.2" strokeLinecap="round" fill="none" />
+        <path d="M7,23 Q15,12 24,14" stroke="#5eead4" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+        <polygon points="21,6 26,10 19,12" fill="#ccfbf1" stroke="#0f766e" strokeWidth="1.3" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'zephir_rebote') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <polyline points="4,22 13,6 20,18 25,7" stroke="#14b8a6" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        <circle cx="13" cy="6" r="2.6" fill="#fde047" stroke="#0f766e" strokeWidth="1.2" />
+        <circle cx="20" cy="18" r="2.6" fill="#fde047" stroke="#0f766e" strokeWidth="1.2" />
+        <polygon points="25,4 27,10 22,8" fill="#ccfbf1" stroke="#0f766e" strokeWidth="1.2" />
+      </svg>
+    );
+  }
+  if (spellId === 'zephir_impulso') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <rect x="3" y="5" width="5" height="18" rx="1.5" fill="#475569" stroke="#0f172a" strokeWidth="1.5" />
+        <path d="M9,18 Q15,8 24,10" stroke="#2dd4bf" strokeWidth="2.8" strokeLinecap="round" fill="none" />
+        <polyline points="19,6 25,10 20,15" stroke="#0f766e" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      </svg>
+    );
+  }
+  if (spellId === 'zephir_torbellino') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <ellipse cx="14" cy="8" rx="9" ry="3.5" fill="#99f6e4" stroke="#0f766e" strokeWidth="1.6" />
+        <ellipse cx="14" cy="14" rx="7" ry="2.8" fill="#2dd4bf" stroke="#0f766e" strokeWidth="1.5" />
+        <ellipse cx="14" cy="20" rx="4.5" ry="2.1" fill="#0d9488" stroke="#115e59" strokeWidth="1.4" />
+        <circle cx="14" cy="24" r="1.8" fill="#ccfbf1" />
+      </svg>
+    );
+  }
+  if (spellId === 'zephir_dragon_viento') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M4,20 C8,8 16,6 24,12 C18,12 14,15 12,21 Z" fill="#14b8a6" stroke="#042f2e" strokeWidth="1.7" strokeLinejoin="round" />
+        <circle cx="18" cy="10.5" r="1.6" fill="#fef08a" />
+        <path d="M4,23 Q11,17 19,20" stroke="#99f6e4" strokeWidth="2" strokeLinecap="round" fill="none" />
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
       <polygon points="14,3 23,14 14,25 5,14" fill={fill} stroke={stroke} strokeWidth="2" strokeLinejoin="round" />

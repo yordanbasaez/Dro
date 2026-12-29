@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { ELEMENT_META, UNICORN_BOSS_PHASES } from '../game/assets';
 import { GRID_COLS, GRID_ROWS } from '../game/data';
-import { computeBombGlyphs, evaluateTimingShot, getActivePortals, getAoeTiles, getExitPortal, getPortalChain, getSweetSpot50Pct, getWavePushTiles, hasLineOfSight, isPortalActive, isTileInSmoke, manhattan, MAX_GLYPH_SPAN, posKey, resolvePortalTarget, TIMING_BAR_SEGMENTS, unitAt } from '../game/tactics';
+import { computeBombGlyphs, computeWindBouncePath, evaluateTimingShot, getActivePortals, getAoeTiles, getExitPortal, getGreatWallTiles, getPortalChain, getSweetSpot50Pct, getWavePushTiles, hasLineOfSight, isPortalActive, isTileInSmoke, manhattan, MAX_GLYPH_SPAN, posKey, resolvePortalTarget, TIMING_BAR_SEGMENTS, unitAt } from '../game/tactics';
 import {
   ActiveVfx,
   BiomeType,
@@ -17,7 +17,7 @@ import {
   TimingShotState,
   Unit,
 } from '../game/types';
-import { DragonSprite, HeroSprite } from './UnitSprites';
+import { DragonSprite, HeroSprite, LightModeAura } from './UnitSprites';
 
 const TILE_W = 86;
 const TILE_H = 44;
@@ -553,6 +553,44 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
       };
     }
 
+    if (selectedSpell.greatWallLine) {
+      const wallTiles = getGreatWallTiles(activeUnit.pos, effectiveHoverPos, 2);
+      return {
+        redirected: false,
+        entry: null as GridPos | null,
+        exit: null as GridPos | null,
+        chain: [] as GridPos[],
+        finalPos: effectiveHoverPos,
+        mult: 1,
+        aoe: wallTiles,
+      };
+    }
+
+    if (selectedSpell.windBounceAction || selectedSpell.windWallJumpAction) {
+      const bounceRes = computeWindBouncePath(
+        activeUnit.pos,
+        effectiveHoverPos,
+        obstacles,
+        spartanWalls,
+        bombs,
+        units,
+        activeUnit.id,
+        selectedSpell.windWallJumpAction ? 4 : 7,
+        selectedSpell.windWallJumpAction ? 2 : 3,
+        Boolean(selectedSpell.windWallJumpAction)
+      );
+      return {
+        redirected: false,
+        entry: null as GridPos | null,
+        exit: null as GridPos | null,
+        chain: [] as GridPos[],
+        finalPos: bounceRes.landingPos,
+        mult: 1,
+        aoe: bounceRes.path,
+        windBounce: bounceRes,
+      };
+    }
+
     return {
       redirected: false,
       entry: null as GridPos | null,
@@ -562,7 +600,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
       mult: 1,
       aoe: getAoeTiles(effectiveHoverPos, selectedSpell.aoe),
     };
-  }, [effectiveHoverPos, selectedSpell, activeUnit, spellTargetSet, portals, units, obstacles, isPlayerTurn]);
+  }, [effectiveHoverPos, selectedSpell, activeUnit, spellTargetSet, portals, units, obstacles, spartanWalls, bombs, isPlayerTurn]);
 
   const activePortals = useMemo(() => getActivePortals(portals, units), [portals, units]);
 
@@ -1389,6 +1427,61 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
           })}
         </g>
 
+        {/* Live hover bounce trajectory for Zephir (Monje del Viento) */}
+        {spellPreview?.windBounce && spellPreview.windBounce.path.length >= 2 && (() => {
+          const wb = spellPreview.windBounce;
+          const pts = wb.path.map((p) => isoToScreen(p.x, p.y));
+          const polyPoints = pts.map((p) => `${p.sx},${p.sy - 4}`).join(' ');
+          const land = pts[pts.length - 1];
+          const remainingCap = Math.max(0, 4 - (activeUnit?.windPmGainedThisTurn ?? 0));
+          const pmGain = Math.min(remainingCap, wb.dodgedTiles);
+          return (
+            <g pointerEvents="none">
+              <polyline
+                points={polyPoints}
+                fill="none"
+                stroke="#0f766e"
+                strokeWidth="7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                opacity="0.55"
+              />
+              <polyline
+                points={polyPoints}
+                fill="none"
+                stroke="#5eead4"
+                strokeWidth="3.5"
+                strokeDasharray="8 5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              {wb.bounces.map((bp, idx) => {
+                const s = isoToScreen(bp.x, bp.y);
+                return (
+                  <g key={`wb-b-${idx}`} transform={`translate(${s.sx}, ${s.sy - 4})`}>
+                    <circle r="9" fill="#fde047" fillOpacity="0.35" stroke="#fde047" strokeWidth="2.2" />
+                    <circle r="3.5" fill="#fef9c3" stroke="#0f766e" strokeWidth="1.2" />
+                  </g>
+                );
+              })}
+              <g transform={`translate(${land.sx}, ${land.sy - 24})`}>
+                <circle cy="20" r="7" fill="#14b8a6" fillOpacity="0.45" stroke="#ccfbf1" strokeWidth="2.2" />
+                <rect x="-46" y="-12" width="92" height="19" rx="9" fill="#042f2e" fillOpacity="0.92" stroke="#5eead4" strokeWidth="1.4" />
+                <text
+                  x="0"
+                  y="1.5"
+                  textAnchor="middle"
+                  fontSize="10"
+                  fontWeight="800"
+                  fill="#ccfbf1"
+                >
+                  {wb.distance}m{pmGain > 0 ? ` · +${pmGain}PM` : ''}{wb.bounces.length > 0 ? ` · ${wb.bounces.length} reb.` : ''}
+                </text>
+              </g>
+            </g>
+          );
+        })()}
+
         {/* Floating clickable 1-4 badges for Prep Formations */}
         {isPrepPhase && prepFormations.length > 0 && (
           <g>
@@ -1721,7 +1814,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                     fontWeight="900"
                     fill="#e9d5ff"
                   >
-                    HUMO · {smokeZone.turnsLeft}t
+                    {smokeZone.turnsLeft >= 90 ? 'HUMO · KATON' : `HUMO · ${smokeZone.turnsLeft}t`}
                   </text>
                 </g>
               );
@@ -2454,6 +2547,32 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                         isActive={isAct}
                         isBeastForm={Boolean(u.beastFormTurns && u.beastFormTurns > 0)}
                       />
+                    ) : u.lightHeroArchetype ? (
+                      <g>
+                        <LightModeAura scale={1.12} />
+                        <g style={{ filter: 'brightness(1.22) saturate(0.72) drop-shadow(0 0 8px rgba(254,240,138,0.92))' }}>
+                          <HeroSprite
+                            archetype={u.lightHeroArchetype}
+                            facing={u.facing}
+                            isActive={isAct}
+                          />
+                        </g>
+                      </g>
+                    ) : u.isLightMode ? (
+                      <g>
+                        <LightModeAura scale={u.isBoss ? 1.48 : 1.06} />
+                        <g style={{ filter: 'brightness(1.18) saturate(0.78) drop-shadow(0 0 7px rgba(253,224,71,0.85))' }}>
+                          <DragonSprite
+                            variant={u.dragonVariant ?? 'fire_drake'}
+                            element={u.element}
+                            facing={u.facing}
+                            isBoss={u.isBoss}
+                            unicornPhaseIndex={u.unicornPhaseIndex}
+                            isRolling={u.portalAnim === 'cabbage_roll'}
+                            isBunnyBeast={u.bunnyBeastMode}
+                          />
+                        </g>
+                      </g>
                     ) : (
                       <DragonSprite
                         variant={u.dragonVariant ?? 'fire_drake'}
@@ -4967,6 +5086,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
 
             if (fx.kind === 'poison_dart') {
               const ang = (Math.atan2(pTo.sy - pFrom.sy, pTo.sx - pFrom.sx) * 180) / Math.PI;
+              const areaTiles = fx.via && fx.via.length > 1 ? fx.via : [];
               return (
                 <g key={fx.id} pointerEvents="none">
                   {/* Vivid emerald & purple toxic stream trail */}
@@ -4992,6 +5112,32 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                     strokeDasharray="10 6"
                     className="animate-beam-fade"
                   />
+                  {/* Ojo de Topo-style AoE toxic mist across all affected tiles */}
+                  {areaTiles.map((t, idx) => {
+                    const pt = isoToScreen(t.x, t.y);
+                    return (
+                      <g key={`${fx.id}-pd-${idx}`} transform={`translate(${pt.sx}, ${pt.sy})`}>
+                        <ellipse
+                          cx="0"
+                          cy="0"
+                          rx="28"
+                          ry="14"
+                          fill="rgba(34, 197, 94, 0.28)"
+                          stroke="#4ade80"
+                          strokeWidth="1.5"
+                          className="animate-beam-fade"
+                        />
+                        <circle
+                          cx={idx % 2 === 0 ? -8 : 7}
+                          cy={-8 - (idx % 3) * 4}
+                          r="3.2"
+                          fill={idx % 2 === 0 ? '#4ade80' : '#c084fc'}
+                          opacity="0.88"
+                          className="animate-portal-pulse"
+                        />
+                      </g>
+                    );
+                  })}
                   {/* Venomous dart body near impact */}
                   <g transform={`translate(${pTo.sx}, ${pTo.sy - 24}) rotate(${ang})`}>
                     <polygon points="18,0 -10,-6 -6,0 -10,6" fill="#22c55e" stroke="#3b0764" strokeWidth="1.6" strokeLinejoin="round" />
@@ -4999,7 +5145,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                   </g>
                   {/* Poison splash cloud on hit */}
                   <g transform={`translate(${pTo.sx}, ${pTo.sy - 14})`}>
-                    <ellipse cx="0" cy="8" rx="30" ry="13" fill="rgba(22,163,74,0.38)" stroke="#c084fc" strokeWidth="2.4" className="animate-molino-ring" />
+                    <ellipse cx="0" cy="8" rx="34" ry="15" fill="rgba(22,163,74,0.38)" stroke="#c084fc" strokeWidth="2.4" className="animate-molino-ring" />
                     <circle cx="-12" cy="-6" r="4" fill="#4ade80" className="animate-portal-pulse" />
                     <circle cx="13" cy="-2" r="3.6" fill="#a855f7" className="animate-portal-pulse" />
                   </g>
@@ -5092,6 +5238,229 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                   ))}
                   <g className="animate-kick-stamp" transform="translate(0, -14)">
                     <polygon points="0,-16 4,-5 15,-4 6,3 9,14 0,7 -9,14 -6,3 -15,-4 -4,-5" fill="#bef264" stroke="#365314" strokeWidth="2" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'reaction_geyser') {
+              const areaTiles = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  {/* Ojo de Topo-style boiling water & steam rings across all affected tiles */}
+                  {areaTiles.map((t, idx) => {
+                    const pt = isoToScreen(t.x, t.y);
+                    return (
+                      <g key={`${fx.id}-gy-${idx}`} transform={`translate(${pt.sx}, ${pt.sy})`}>
+                        <ellipse
+                          cx="0"
+                          cy="0"
+                          rx="32"
+                          ry="16"
+                          fill="rgba(14,165,233,0.32)"
+                          stroke="#bae6fd"
+                          strokeWidth="1.9"
+                          className="animate-molino-ring"
+                        />
+                        <circle
+                          cx={idx % 2 === 0 ? -9 : 9}
+                          cy={-10 - (idx % 3) * 5}
+                          r={idx % 3 === 0 ? 4.4 : 3.2}
+                          fill={idx % 2 === 0 ? '#e0f2fe' : '#fdba74'}
+                          opacity="0.88"
+                          className="animate-portal-pulse"
+                        />
+                      </g>
+                    );
+                  })}
+                  {/* Towering pressurized geyser column bursting from center */}
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 4})`}>
+                    <ellipse cx="0" cy="8" rx="48" ry="20" fill="rgba(56,189,248,0.42)" stroke="#f0f9ff" strokeWidth="3.2" className="animate-burst-ring" />
+                    <path
+                      d="M-16,6 L-10,-86 L10,-86 L16,6 Z"
+                      fill="rgba(14,165,233,0.72)"
+                      stroke="#e0f2fe"
+                      strokeWidth="2.2"
+                      className="animate-magma-erupt"
+                    />
+                    <path
+                      d="M-8,6 L-4,-102 L4,-102 L8,6 Z"
+                      fill="#f0f9ff"
+                      opacity="0.92"
+                      className="animate-beam-fade"
+                    />
+                    {/* Boiling steam crown & warm orange thermal sparks */}
+                    <circle cx="-18" cy="-84" r="11" fill="#e0f2fe" opacity="0.86" className="animate-portal-pulse" />
+                    <circle cx="0" cy="-94" r="15" fill="#ffffff" opacity="0.92" className="animate-portal-pulse" />
+                    <circle cx="19" cy="-82" r="10" fill="#bae6fd" opacity="0.84" className="animate-portal-pulse" />
+                    <circle cx="-26" cy="-42" r="3.6" fill="#fb923c" className="animate-portal-pulse" />
+                    <circle cx="28" cy="-54" r="3.2" fill="#fde047" className="animate-portal-pulse" />
+                    <text
+                      x="0"
+                      y="-108"
+                      textAnchor="middle"
+                      fontSize="21"
+                      fontWeight="900"
+                      fill="#e0f2fe"
+                      stroke="#0c4a6e"
+                      strokeWidth="5"
+                      paintOrder="stroke"
+                    >
+                      ¡GÉISER!
+                    </text>
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'nyx_great_wall') {
+              const wallTiles = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              const sorted = [...wallTiles].sort((a, b) => a.y - b.y || a.x - b.x);
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  {/* Connecting continuous Great Wall masonry core beam */}
+                  {sorted.length >= 2 && (() => {
+                    const pFirst = isoToScreen(sorted[0].x, sorted[0].y);
+                    const pLast = isoToScreen(sorted[sorted.length - 1].x, sorted[sorted.length - 1].y);
+                    return (
+                      <g className="animate-magma-erupt">
+                        <line
+                          x1={pFirst.sx}
+                          y1={pFirst.sy - 18}
+                          x2={pLast.sx}
+                          y2={pLast.sy - 18}
+                          stroke="#5c4028"
+                          strokeWidth="30"
+                          strokeLinecap="square"
+                          opacity="0.92"
+                        />
+                        <line
+                          x1={pFirst.sx}
+                          y1={pFirst.sy - 20}
+                          x2={pLast.sx}
+                          y2={pLast.sy - 20}
+                          stroke="#d6c29f"
+                          strokeWidth="20"
+                          strokeLinecap="square"
+                        />
+                        <line
+                          x1={pFirst.sx}
+                          y1={pFirst.sy - 30}
+                          x2={pLast.sx}
+                          y2={pLast.sy - 30}
+                          stroke="#a88b62"
+                          strokeWidth="6"
+                          strokeDasharray="10 8"
+                        />
+                      </g>
+                    );
+                  })()}
+                  {/* Individual fortified Great Wall rampart towers & crenellations per tile */}
+                  {sorted.map((t, idx) => {
+                    const pt = isoToScreen(t.x, t.y);
+                    const isCenter = idx === Math.floor(sorted.length / 2);
+                    const h = isCenter ? 52 : 38;
+                    return (
+                      <g key={`${fx.id}-gw-${idx}`} transform={`translate(${pt.sx}, ${pt.sy})`}>
+                        {/* Ground shockwave dust ring */}
+                        <ellipse cx="0" cy="4" rx={isCenter ? 42 : 32} ry={isCenter ? 16 : 12} fill="rgba(214,194,159,0.42)" stroke="#fef08a" strokeWidth="1.8" className="animate-molino-ring" />
+                        <g className="animate-magma-erupt" style={{ animationDelay: `${idx * 45}ms` }}>
+                          {/* Main stone wall body */}
+                          <polygon
+                            points={`-22,6 -19,-${h} 19,-${h} 22,6`}
+                            fill="#c9b18a"
+                            stroke="#4a331d"
+                            strokeWidth="2.1"
+                            strokeLinejoin="round"
+                          />
+                          {/* Right shaded masonry face */}
+                          <polygon
+                            points={`2,6 2,-${h} 19,-${h} 22,6`}
+                            fill="#9c8057"
+                            opacity="0.72"
+                          />
+                          {/* Brick course lines */}
+                          <line x1="-19" y1={-Math.round(h * 0.66)} x2="19" y2={-Math.round(h * 0.66)} stroke="#6e5435" strokeWidth="1.2" opacity="0.7" />
+                          <line x1="-20" y1={-Math.round(h * 0.33)} x2="20" y2={-Math.round(h * 0.33)} stroke="#6e5435" strokeWidth="1.2" opacity="0.7" />
+                          {/* Great Wall battlements (almenas) on top */}
+                          <rect x="-19" y={-h - 9} width="9" height="10" rx="1" fill="#e5d5b7" stroke="#4a331d" strokeWidth="1.5" />
+                          <rect x="-4.5" y={-h - 9} width="9" height="10" rx="1" fill="#e5d5b7" stroke="#4a331d" strokeWidth="1.5" />
+                          <rect x="10" y={-h - 9} width="9" height="10" rx="1" fill="#d6c29f" stroke="#4a331d" strokeWidth="1.5" />
+                          {/* Center golden rune seal on main watchtower */}
+                          {isCenter && (
+                            <g transform={`translate(0, ${-Math.round(h * 0.52)})`}>
+                              <polygon points="0,-9 8,0 0,9 -8,0" fill="#a3e635" stroke="#365314" strokeWidth="1.6" />
+                              <polygon points="0,-5 4,0 0,5 -4,0" fill="#fef9c3" />
+                            </g>
+                          )}
+                        </g>
+                      </g>
+                    );
+                  })}
+                  {/* Crisp rising title */}
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 72})`}>
+                    <text
+                      x="0"
+                      y="0"
+                      textAnchor="middle"
+                      fontSize="19"
+                      fontWeight="900"
+                      fill="#fef3c7"
+                      stroke="#4a331d"
+                      strokeWidth="5"
+                      paintOrder="stroke"
+                    >
+                      ¡MURALLA RÚNICA!
+                    </text>
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'wind_bounce_trail') {
+              const pts = (fx.via && fx.via.length > 0 ? fx.via : [fx.from, fx.to]).map((p) => isoToScreen(p.x, p.y));
+              const poly = pts.map((p) => `${p.sx},${p.sy - 10}`).join(' ');
+              const endPt = pts[pts.length - 1];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  <polyline
+                    points={poly}
+                    fill="none"
+                    stroke="#0d9488"
+                    strokeWidth="12"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    opacity="0.42"
+                    className="animate-portal-pulse"
+                  />
+                  <polyline
+                    points={poly}
+                    fill="none"
+                    stroke="#99f6e4"
+                    strokeWidth="4.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  {pts.slice(1, -1).map((p, idx) => (
+                    <g key={`${fx.id}-wb-${idx}`} transform={`translate(${p.sx}, ${p.sy - 10})`}>
+                      <ellipse rx="18" ry="8" fill="rgba(94,234,212,0.3)" stroke="#fde047" strokeWidth="2.2" className="animate-molino-ring" />
+                    </g>
+                  ))}
+                  <g transform={`translate(${endPt.sx}, ${endPt.sy - 10})`}>
+                    <ellipse rx="32" ry="13" fill="rgba(45,212,191,0.35)" stroke="#ccfbf1" strokeWidth="2.6" className="animate-molino-ring" />
+                    <text
+                      x="0"
+                      y="-38"
+                      textAnchor="middle"
+                      fontSize="16"
+                      fontWeight="900"
+                      fill="#ccfbf1"
+                      stroke="#042f2e"
+                      strokeWidth="4"
+                      paintOrder="stroke"
+                    >
+                      ¡REBOTE!
+                    </text>
                   </g>
                 </g>
               );

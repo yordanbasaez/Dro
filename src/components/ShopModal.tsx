@@ -6,7 +6,7 @@ import { ProgressionState, Relic } from '../game/types';
 import { ElementIcon } from './UnitSprites';
 
 type ShopFilter = 'all' | 'helmet' | 'chest' | 'boots' | 'runes_relics';
-type ShopTier = 'unicorn' | 'griffin' | 'dragon';
+type ShopTier = 'light' | 'darkness' | 'unicorn' | 'griffin' | 'dragon';
 
 interface ShopModalProps {
   progression: ProgressionState;
@@ -51,11 +51,15 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   const shopItems = RELICS.filter((item) => {
     if (item.dropOnly) return false;
     const itemTier: ShopTier =
-      item.theme === 'unicorn'
-        ? 'unicorn'
-        : item.theme === 'griffin'
-          ? 'griffin'
-          : 'dragon';
+      item.theme === 'light'
+        ? 'light'
+        : item.theme === 'darkness'
+          ? 'darkness'
+          : item.theme === 'unicorn'
+            ? 'unicorn'
+            : item.theme === 'griffin'
+              ? 'griffin'
+              : 'dragon';
     return itemTier === tier && matchesFilter(item, filter);
   });
 
@@ -79,7 +83,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 Tienda de la Mazmorra
               </h3>
               <p className="text-[11px] text-[#fde68a]">
-                Tu héroe: Niv. {heroLevel} · Dragón 1–5 · Grifo 6–10 · Unicornio 11–15 (Reliquias/Runas Niv. 10 · Poder 16)
+                Tu héroe: Niv. {heroLevel} · Dragón 1–5 · Grifo 6–10 · Unicornio 11–15 · Oscuridad/Luz 16–25
               </p>
             </div>
           </div>
@@ -157,6 +161,28 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
+              onClick={() => setTier('light')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer ${
+                tier === 'light'
+                  ? 'bg-gradient-to-r from-[#fef08a] via-[#f59e0b] to-[#fde047] text-[#451a03] border-[#b45309] shadow-[0_2px_0_#78350f]'
+                  : 'bg-[#fffaf0] text-[#4a3527] border-[#3c2b1f]/30 hover:bg-[#fef9c3]'
+              }`}
+            >
+              Luz · Niv. 16–25
+            </button>
+            <button
+              type="button"
+              onClick={() => setTier('darkness')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer ${
+                tier === 'darkness'
+                  ? 'bg-gradient-to-r from-[#0f172a] via-[#312e81] to-[#581c87] text-[#e9d5ff] border-[#020617] shadow-[0_2px_0_#020617]'
+                  : 'bg-[#fffaf0] text-[#4a3527] border-[#3c2b1f]/30 hover:bg-[#e2e8f0]'
+              }`}
+            >
+              Oscuridad · Niv. 16–25
+            </button>
+            <button
+              type="button"
               onClick={() => setTier('unicorn')}
               className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer ${
                 tier === 'unicorn'
@@ -224,7 +250,13 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             const minLv = item.minLevel ?? 1;
             const maxLv =
               item.maxLevel ??
-              (item.theme === 'unicorn' ? 15 : item.theme === 'griffin' ? 10 : 5);
+              (item.theme === 'light' || item.theme === 'darkness'
+                ? 25
+                : item.theme === 'unicorn'
+                  ? 15
+                  : item.theme === 'griffin'
+                    ? 10
+                    : 5);
             const isLockedLevel = heroLevel < minLv;
             const isUnicornPower16 =
               item.theme === 'unicorn' && (item.slot === 'relic' || item.slot === 'rune');
@@ -233,22 +265,30 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               <div
                 key={item.id}
                 className={`p-3 rounded-xl border-2 flex flex-col justify-between gap-2 ${
-                  item.theme === 'unicorn'
-                    ? 'bg-gradient-to-br from-[#fdf4ff] via-[#eef2ff] to-[#fef9c3]/50 border-[#9333ea]/40'
-                    : item.theme === 'griffin'
-                      ? 'bg-[#faf5ff]/95 border-[#6b21a8]/35'
-                      : 'bg-[#fffaf0]/95 border-[#3c2b1f]/25'
+                  item.theme === 'light'
+                    ? 'bg-gradient-to-br from-[#fffdf0] via-[#fef9c3]/75 to-[#fef3c7] border-[#eab308]/65'
+                    : item.theme === 'darkness'
+                      ? 'bg-gradient-to-br from-[#e2e8f0] via-[#ede9fe] to-[#cbd5e1] border-[#312e81]/60'
+                      : item.theme === 'unicorn'
+                        ? 'bg-gradient-to-br from-[#fdf4ff] via-[#eef2ff] to-[#fef9c3]/50 border-[#9333ea]/40'
+                        : item.theme === 'griffin'
+                          ? 'bg-[#faf5ff]/95 border-[#6b21a8]/35'
+                          : 'bg-[#fffaf0]/95 border-[#3c2b1f]/25'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <div
                       className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
-                        item.theme === 'unicorn'
-                          ? 'bg-[#fae8ff] border-[#a855f7]/45'
-                          : item.theme === 'griffin'
-                            ? 'bg-[#f3e8ff] border-[#7e22ce]/35'
-                            : 'bg-[#fef3c7] border-[#b45309]/30'
+                        item.theme === 'light'
+                          ? 'bg-[#fef9c3] border-[#d97706]/65'
+                          : item.theme === 'darkness'
+                            ? 'bg-[#1e1b4b] border-[#6366f1]/70'
+                            : item.theme === 'unicorn'
+                              ? 'bg-[#fae8ff] border-[#a855f7]/45'
+                              : item.theme === 'griffin'
+                                ? 'bg-[#f3e8ff] border-[#7e22ce]/35'
+                                : 'bg-[#fef3c7] border-[#b45309]/30'
                       }`}
                     >
                       <ElementIcon element={item.element} className="w-5 h-5" />
@@ -260,11 +300,15 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                         <span
                           className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded ${
-                            item.theme === 'unicorn'
-                              ? 'bg-gradient-to-r from-[#4f46e5] to-[#db2777] text-[#fef08a]'
-                              : item.theme === 'griffin'
-                                ? 'bg-[#581c87] text-[#fef08a]'
-                                : 'bg-[#9b2d14] text-[#fef08a]'
+                            item.theme === 'light'
+                              ? 'bg-gradient-to-r from-[#f59e0b] to-[#eab308] text-[#451a03]'
+                              : item.theme === 'darkness'
+                                ? 'bg-gradient-to-r from-[#0f172a] to-[#581c87] text-[#e9d5ff]'
+                                : item.theme === 'unicorn'
+                                  ? 'bg-gradient-to-r from-[#4f46e5] to-[#db2777] text-[#fef08a]'
+                                  : item.theme === 'griffin'
+                                    ? 'bg-[#581c87] text-[#fef08a]'
+                                    : 'bg-[#9b2d14] text-[#fef08a]'
                           }`}
                         >
                           {isUnicornPower16
