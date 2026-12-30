@@ -57,6 +57,7 @@ export const GAME_ASSETS = {
   lightDeityBossPortrait: '/src/assets/images/light_deity_boss_portrait_1798557559549.jpg',
   lightUnicornPortrait: '/assets/aistudio/a4436bcbfee15a7373390905090e3abb_9f8ed90c.jpg',
   windMonkPortrait: '/src/assets/images/zephir_wind_monk_portrait_1798564595267.jpg',
+  sporeNecromancerPortrait: '/src/assets/images/morwen_spore_necromancer_portrait_1798646074674.jpg',
 } as const;
 
 export const ELEMENT_META: Record<

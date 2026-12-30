@@ -15,7 +15,7 @@ import {
   Swords,
   X,
 } from 'lucide-react';
-import { EQUIPMENT_SLOT_META, getRelicById, HEROES, RELICS, sumEquipmentStats } from '../game/data';
+import { EQUIPMENT_SLOT_META, getActiveEquipmentSets, getEquipmentSetById, getRelicById, HEROES, RELICS, sumEquipmentStats } from '../game/data';
 import { DUO_REQUIRED_LEVEL, goldCostForNextLevel, isDuoActive, xpForNextLevel } from '../game/storage';
 import { EquipmentSlot, ProgressionState, Relic } from '../game/types';
 import { ElementIcon, HeroSprite } from './UnitSprites';
@@ -203,6 +203,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
   const heroProg = progression.heroes[hero.id];
   const equip = heroProg.equipment;
   const bonuses = sumEquipmentStats(equip);
+  const activeSets = getActiveEquipmentSets(equip);
   const neededXp = xpForNextLevel(heroProg.level);
   const remainingXp = Math.max(0, neededXp - heroProg.xp);
   const xpPct = Math.min(100, Math.round((heroProg.xp / neededXp) * 100));
@@ -595,6 +596,42 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
               </div>
             </div>
 
+            {activeSets.length > 0 && (
+              <div className="flex flex-col gap-1">
+                {activeSets.map(({ set, count, activeTiers }) => (
+                  <div
+                    key={set.id}
+                    className={`rounded-md px-2 py-1 border text-[10px] ${
+                      set.theme === 'thestral'
+                        ? 'bg-[#1e1b4b]/65 border-[#6366f1]/60 text-[#e0e7ff]'
+                        : 'bg-[#4a044e]/45 border-[#e879f9]/55 text-[#fae8ff]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-extrabold">
+                      <span>{set.name}</span>
+                      <span className="tabular-nums">{count}/{set.totalPieces}</span>
+                    </div>
+                    {activeTiers.length > 0 && (
+                      <div className="text-[9.5px] opacity-90 mt-0.5 tabular-nums">
+                        {activeTiers
+                          .map((t) => {
+                            const parts: string[] = [];
+                            if (t.bonusPa) parts.push(`+${t.bonusPa} PA`);
+                            if (t.bonusPm) parts.push(`+${t.bonusPm} PM`);
+                            if (t.bonusHp) parts.push(`+${t.bonusHp} PV`);
+                            if (t.bonusAtk) parts.push(`+${t.bonusAtk} Pod.`);
+                            if (t.bonusShield) parts.push(`+${t.bonusShield} Esc.`);
+                            if (t.bonusPushDmg) parts.push(`+${t.bonusPushDmg} Emp.`);
+                            return `${t.pieces}p: ${parts.join(', ')}`;
+                          })
+                          .join(' · ')}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* Level Up & Reset Buttons */}
             <div className="flex flex-wrap items-center gap-1.5">
               <button
@@ -706,6 +743,35 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                       <p className="text-[10.5px] text-[#bcbcbc] leading-snug">
                         {selectedItem.description}
                       </p>
+
+                      {selectedItem.setId && (() => {
+                        const eqSet = getEquipmentSetById(selectedItem.setId);
+                        if (!eqSet) return null;
+                        const activeCount = activeSets.find((a) => a.set.id === eqSet.id)?.count ?? 0;
+                        return (
+                          <div className="rounded bg-[#1a1a1a] border border-[#444] p-1.5 text-[9.5px] space-y-0.5">
+                            <div className="font-extrabold text-[#fde047] flex justify-between">
+                              <span>{eqSet.name}</span>
+                              <span className="tabular-nums">{activeCount}/{eqSet.totalPieces} equipadas</span>
+                            </div>
+                            {eqSet.tiers.map((t) => {
+                              const unlocked = activeCount >= t.pieces;
+                              const parts: string[] = [];
+                              if (t.bonusPa) parts.push(`+${t.bonusPa} PA`);
+                              if (t.bonusPm) parts.push(`+${t.bonusPm} PM`);
+                              if (t.bonusHp) parts.push(`+${t.bonusHp} PV`);
+                              if (t.bonusAtk) parts.push(`+${t.bonusAtk} Pod.`);
+                              if (t.bonusShield) parts.push(`+${t.bonusShield} Esc.`);
+                              if (t.bonusPushDmg) parts.push(`+${t.bonusPushDmg} Emp.`);
+                              return (
+                                <div key={t.pieces} className={unlocked ? 'text-[#a3e635] font-bold tabular-nums' : 'text-[#8c8c8c] tabular-nums'}>
+                                  {unlocked ? '✓ ' : '· '}{t.pieces} piezas: {parts.join(', ')}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
 
                       <div className="pt-0.5">
                         {selectedEquippedByThis ? (

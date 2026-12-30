@@ -1323,6 +1323,202 @@ export const HeroSprite: React.FC<{
     );
   }
 
+  if (archetype === 'colt_coffin') {
+    return (
+      <g>
+        <g className="animate-unit-bob">
+          {/* Eerie crimson spectral ground mist */}
+          <ellipse cx="0" cy="4" rx="22" ry="9" fill="#450a0a" opacity="0.72" />
+          <ellipse cx="0" cy="2" rx="18" ry="7" fill="none" stroke="#ef4444" strokeWidth="1.5" strokeDasharray="6 4" className="animate-portal-pulse" />
+          {/* Iron chain shackle rings on sides */}
+          <circle cx="-16" cy="-18" r="4.5" fill="none" stroke="#94a3b8" strokeWidth="2.4" />
+          <circle cx="16" cy="-18" r="4.5" fill="none" stroke="#94a3b8" strokeWidth="2.4" />
+          {/* Gothic hexagonal coffin body */}
+          <polygon
+            points="-9,-46 9,-46 16,-28 11,4 -11,4 -16,-28"
+            fill="#3b2217"
+            stroke="#160c08"
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
+          {/* Inner lid bevel */}
+          <polygon
+            points="-6.5,-42 6.5,-42 12,-27 8,0 -8,0 -12,-27"
+            fill="#573122"
+            stroke="#92400e"
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+          {/* Crossed brass bands & glowing cursed seal */}
+          <line x1="-13" y1="-27" x2="13" y2="-27" stroke="#d9a13c" strokeWidth="2.5" />
+          <line x1="-9" y1="-8" x2="9" y2="-8" stroke="#d9a13c" strokeWidth="2" />
+          <path d="M0,-36 L0,-16 M-5,-30 L5,-30" stroke="#f87171" strokeWidth="2.6" strokeLinecap="round" className="animate-portal-pulse" />
+          <circle cx="0" cy="-30" r="2.6" fill="#fef08a" />
+          {/* Brass corner rivets */}
+          <circle cx="-6" cy="-41" r="1.3" fill="#fbbf24" />
+          <circle cx="6" cy="-41" r="1.3" fill="#fbbf24" />
+          <circle cx="-7" cy="-1" r="1.3" fill="#fbbf24" />
+          <circle cx="7" cy="-1" r="1.3" fill="#fbbf24" />
+        </g>
+      </g>
+    );
+  }
+
+  if (archetype === 'spore_necromancer') {
+    return (
+      <g transform={`scale(${flip}, 1)`}>
+        <g className="animate-hero-float">
+          {/* Drifting toxic green & purple spore aura */}
+          <g className="animate-portal-pulse">
+            <ellipse cx="0" cy="2" rx="22" ry="8" fill="#1a2e05" opacity="0.65" />
+            <ellipse cx="0" cy="-16" rx="21" ry="8" fill="none" stroke="#84cc16" strokeWidth="1.3" strokeDasharray="5 6" opacity="0.72" />
+            <circle cx="-18" cy="-32" r="2.2" fill="#a3e635" />
+            <circle cx="19" cy="-24" r="1.9" fill="#c084fc" />
+            <circle cx="-14" cy="-48" r="1.7" fill="#4ade80" />
+            <circle cx="15" cy="-46" r="2.1" fill="#a3e635" />
+          </g>
+
+          {/* Wooden skull staff */}
+          <path d="M16,4 L18,-48" stroke="#451a03" strokeWidth="3.4" strokeLinecap="round" />
+          <path d="M16,4 L18,-48" stroke="#78350f" strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="18" cy="-50" r="6.2" fill="#e7e5e4" stroke="#292524" strokeWidth="1.5" />
+          <circle cx="16.1" cy="-50.5" r="1.5" fill="#84cc16" />
+          <circle cx="19.9" cy="-50.5" r="1.5" fill="#84cc16" />
+          <path d="M16.5,-46.5 L19.5,-46.5" stroke="#292524" strokeWidth="1.2" />
+
+          {/* Tattered plum & moss necromancer robe */}
+          <path
+            d="M-12,-30 Q0,-34 12,-30 L16,2 L7,-2 L0,4 L-7,-2 L-16,2 Z"
+            fill="#4a1d35"
+            stroke="#1f1119"
+            strokeWidth="2"
+            strokeLinejoin="round"
+            className="animate-cape-sway"
+          />
+          <path
+            d="M-9,-30 Q0,-33 9,-30 L10,-4 Q0,2 -10,-4 Z"
+            fill="#3f6212"
+            stroke="#1a2e05"
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          {/* Thorny emerald vine sash */}
+          <path d="M-11,-14 Q0,-9 11,-14" fill="none" stroke="#4ade80" strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M-8,-28 L4,-12" stroke="#84cc16" strokeWidth="1.6" strokeLinecap="round" />
+
+          {/* Bioluminescent purple mushrooms sprouting on shoulders */}
+          <path d="M-13,-28 L-15,-37" stroke="#e9d5ff" strokeWidth="2.2" strokeLinecap="round" />
+          <ellipse cx="-15" cy="-38" rx="6.2" ry="3.4" fill="#9333ea" stroke="#3b0764" strokeWidth="1.3" />
+          <circle cx="-17" cy="-39" r="1" fill="#f3e8ff" />
+          <circle cx="-13" cy="-38" r="0.9" fill="#d8b4fe" />
+          <path d="M10,-28 L12,-35" stroke="#e9d5ff" strokeWidth="1.8" strokeLinecap="round" />
+          <ellipse cx="12" cy="-36" rx="4.6" ry="2.6" fill="#a855f7" stroke="#3b0764" strokeWidth="1.2" />
+
+          {/* Hood & bone mask with glowing emerald eyes */}
+          <path
+            d="M-11,-34 C-13,-47 -6,-56 0,-57 C7,-56 13,-47 11,-34 C7,-31 -7,-31 -11,-34 Z"
+            fill="#3f6212"
+            stroke="#1a2e05"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          <polygon points="-7,-45 0,-53 7,-45 5,-35 0,-32 -5,-35" fill="#e7e5e4" stroke="#292524" strokeWidth="1.5" strokeLinejoin="round" />
+          <ellipse cx="-2.8" cy="-42.5" rx="1.7" ry="1.3" fill="#84cc16" />
+          <ellipse cx="2.8" cy="-42.5" rx="1.7" ry="1.3" fill="#84cc16" />
+          {/* Crown of thorns */}
+          <path d="M-9,-47 L-4,-52 L0,-48 L4,-53 L9,-47" fill="none" stroke="#4ade80" strokeWidth="2" strokeLinejoin="round" />
+        </g>
+      </g>
+    );
+  }
+
+  if (archetype === 'spore_mushroom') {
+    return (
+      <g>
+        <g className="animate-unit-bob">
+          {/* Toxic glowing spore puddle */}
+          <ellipse cx="0" cy="4" rx="20" ry="8" fill="#1a2e05" opacity="0.7" />
+          <ellipse cx="0" cy="2" rx="16" ry="6" fill="none" stroke="#84cc16" strokeWidth="1.4" strokeDasharray="4 4" className="animate-portal-pulse" />
+          {/* Pale knotted stalk */}
+          <path d="M-6,4 Q-8,-8 -5,-16 L5,-16 Q8,-8 6,4 Z" fill="#d6d3d1" stroke="#292524" strokeWidth="1.8" strokeLinejoin="round" />
+          {/* Tiny eerie glowing eyes on stalk */}
+          <circle cx="-2.2" cy="-7" r="1.2" fill="#84cc16" />
+          <circle cx="2.2" cy="-7" r="1.2" fill="#84cc16" />
+          {/* Big cursed violet-emerald mushroom cap */}
+          <path
+            d="M-19,-14 C-20,-33 20,-33 19,-14 Q0,-9 -19,-14 Z"
+            fill="#7e22ce"
+            stroke="#2e1065"
+            strokeWidth="2.1"
+            strokeLinejoin="round"
+          />
+          {/* Glowing toxic cap spots */}
+          <ellipse cx="-8" cy="-21" rx="3.4" ry="2.2" fill="#a3e635" opacity="0.92" />
+          <ellipse cx="6" cy="-23" rx="3.8" ry="2.4" fill="#a3e635" opacity="0.92" />
+          <ellipse cx="11" cy="-16" rx="2.4" ry="1.6" fill="#bef264" opacity="0.88" />
+          <ellipse cx="-1" cy="-16" rx="2.2" ry="1.5" fill="#d9f99d" opacity="0.85" />
+          {/* Floating spore wisps */}
+          <g className="animate-portal-pulse">
+            <circle cx="-13" cy="-31" r="2.2" fill="#a3e635" />
+            <circle cx="12" cy="-34" r="2.6" fill="#4ade80" />
+            <circle cx="1" cy="-38" r="1.8" fill="#bef264" />
+          </g>
+        </g>
+      </g>
+    );
+  }
+
+  if (archetype === 'spore_living_shroom') {
+    return (
+      <g>
+        <g className="animate-unit-bob">
+          <ellipse cx="0" cy="4" rx="22" ry="9" fill="#1a2e05" opacity="0.72" />
+          <ellipse cx="0" cy="2" rx="19" ry="7" fill="none" stroke="#a3e635" strokeWidth="1.6" strokeDasharray="5 3" className="animate-portal-pulse" />
+          <path d="M-8,4 Q-10,-10 -6,-19 L6,-19 Q10,-10 8,4 Z" fill="#e7e5e4" stroke="#292524" strokeWidth="1.9" strokeLinejoin="round" />
+          <ellipse cx="-3" cy="-9" rx="1.6" ry="2" fill="#84cc16" />
+          <ellipse cx="3" cy="-9" rx="1.6" ry="2" fill="#84cc16" />
+          <path d="M-23,-17 C-24,-39 24,-39 23,-17 Q0,-10 -23,-17 Z" fill="#6d28d9" stroke="#bef264" strokeWidth="2.1" strokeLinejoin="round" />
+          <ellipse cx="-10" cy="-25" rx="4" ry="2.6" fill="#a3e635" />
+          <ellipse cx="8" cy="-27" rx="4.2" ry="2.8" fill="#bef264" />
+          <ellipse cx="0" cy="-19" rx="2.8" ry="1.8" fill="#4ade80" />
+          <circle cx="-16" cy="-36" r="2.4" fill="#a3e635" className="animate-portal-pulse" />
+          <circle cx="15" cy="-39" r="2.8" fill="#c084fc" className="animate-portal-pulse" />
+        </g>
+      </g>
+    );
+  }
+
+  if (archetype === 'giant_mushroom') {
+    return (
+      <g transform="scale(1.52)">
+        <g className="animate-unit-bob">
+          {/* Ancient colossal spore ring */}
+          <ellipse cx="0" cy="4" rx="25" ry="10" fill="#1a2e05" opacity="0.82" />
+          <ellipse cx="0" cy="2" rx="23" ry="9" fill="none" stroke="#facc15" strokeWidth="1.8" strokeDasharray="6 4" className="animate-portal-pulse" />
+          {/* Thick gnarled trunk with skull face */}
+          <path d="M-11,4 Q-14,-11 -9,-23 L9,-23 Q14,-11 11,4 Z" fill="#d6d3d1" stroke="#1c1917" strokeWidth="2.2" strokeLinejoin="round" />
+          <ellipse cx="-4" cy="-12" rx="2.2" ry="2.6" fill="#4ade80" stroke="#14532d" strokeWidth="0.9" />
+          <ellipse cx="4" cy="-12" rx="2.2" ry="2.6" fill="#4ade80" stroke="#14532d" strokeWidth="0.9" />
+          <path d="M-4,-6 L4,-6" stroke="#1c1917" strokeWidth="1.6" strokeLinecap="round" />
+          {/* Colossal golden-violet royal mushroom cap */}
+          <path d="M-27,-20 C-28,-48 28,-48 27,-20 Q0,-12 -27,-20 Z" fill="#581c87" stroke="#facc15" strokeWidth="2.2" strokeLinejoin="round" />
+          {/* Glowing necromantic golden runes & toxic spots */}
+          <ellipse cx="-12" cy="-30" rx="5" ry="3.2" fill="#a3e635" opacity="0.95" />
+          <ellipse cx="11" cy="-32" rx="5.2" ry="3.4" fill="#bef264" opacity="0.95" />
+          <ellipse cx="0" cy="-36" rx="4.2" ry="2.5" fill="#facc15" opacity="0.9" />
+          <ellipse cx="-4" cy="-23" rx="3" ry="2" fill="#4ade80" opacity="0.9" />
+          <ellipse cx="15" cy="-22" rx="3.2" ry="2" fill="#a3e635" opacity="0.9" />
+          {/* Crown of ancient hovering soul wisps */}
+          <g className="animate-portal-pulse">
+            <circle cx="-20" cy="-42" r="2.8" fill="#67e8f9" />
+            <circle cx="0" cy="-49" r="3.2" fill="#fde047" />
+            <circle cx="20" cy="-42" r="2.8" fill="#67e8f9" />
+          </g>
+        </g>
+      </g>
+    );
+  }
+
   // Colt — Fiery Red Skeleton Gunslinger (matches red-fire skeleton cowboy portrait on world map & battle)
   return (
     <g transform={`scale(${flip}, 1)`}>

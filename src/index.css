@@ -1537,6 +1537,212 @@
   transform-origin: center bottom;
 }
 
+/* Bespoke named-skill animations */
+@keyframes kunaiRainDrop {
+  0% { transform: translate(44px, -118px) scale(0.9); opacity: 0; }
+  18% { opacity: 1; }
+  66% { transform: translate(0, 2px) scale(1); opacity: 1; }
+  88% { transform: translate(-2px, 4px) scale(0.96); opacity: 0.9; }
+  100% { transform: translate(-2px, 6px) scale(0.9); opacity: 0; }
+}
+
+@keyframes spearRainSlam {
+  0% { transform: translate(34px, -142px) scale(0.95); opacity: 0; }
+  20% { opacity: 1; }
+  58% { transform: translate(0, 4px) scale(1.04); opacity: 1; }
+  85% { transform: translate(0, 4px) scale(1); opacity: 0.88; }
+  100% { transform: translate(0, 8px) scale(0.95); opacity: 0; }
+}
+
+@keyframes trapJawSnap {
+  0% { transform: scale(1.38) translateY(-10px); opacity: 0; }
+  30% { transform: scale(1.12) translateY(0); opacity: 1; }
+  52% { transform: scale(0.92); opacity: 1; }
+  72% { transform: scale(1.02); opacity: 1; }
+  100% { transform: scale(0.98); opacity: 0; }
+}
+
+@keyframes howlWaveExpand {
+  0% { transform: scale(0.28); opacity: 0.95; }
+  100% { transform: scale(2.25); opacity: 0; }
+}
+
+@keyframes fangChompTop {
+  0% { transform: translateY(-28px) scale(0.8); opacity: 0; }
+  38% { transform: translateY(3px) scale(1.08); opacity: 1; }
+  68% { transform: translateY(1px) scale(1); opacity: 1; }
+  100% { transform: translateY(-6px) scale(0.92); opacity: 0; }
+}
+
+@keyframes fangChompBot {
+  0% { transform: translateY(28px) scale(0.8); opacity: 0; }
+  38% { transform: translateY(-3px) scale(1.08); opacity: 1; }
+  68% { transform: translateY(-1px) scale(1); opacity: 1; }
+  100% { transform: translateY(6px) scale(0.92); opacity: 0; }
+}
+
+@keyframes needleZip {
+  0% { stroke-dashoffset: 180; opacity: 0; }
+  20% { opacity: 1; }
+  72% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: -40; opacity: 0; }
+}
+
+@keyframes shieldShardFly {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
+  100% { transform: translate(var(--tx, 26px), var(--ty, -22px)) rotate(140deg) scale(0.45); opacity: 0; }
+}
+
+@keyframes hourglassSpinFlip {
+  0% { transform: scale(0.5) rotate(-18deg); opacity: 0; }
+  24% { transform: scale(1.08) rotate(0deg); opacity: 1; }
+  62% { transform: scale(1) rotate(180deg); opacity: 1; }
+  100% { transform: scale(1.1) rotate(180deg); opacity: 0; }
+}
+
+@keyframes sandStreamFall {
+  0% { transform: translateY(-14px); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(26px); opacity: 0; }
+}
+
+@keyframes riftCrackOpen {
+  0% { transform: scaleX(0.08) scaleY(0.25); opacity: 0; }
+  26% { transform: scaleX(1.18) scaleY(1.12); opacity: 1; }
+  68% { transform: scaleX(1) scaleY(1); opacity: 0.96; }
+  100% { transform: scaleX(0.06) scaleY(1.25); opacity: 0; }
+}
+
+@keyframes solarBeamDrop {
+  0% { transform: scaleX(0.25) scaleY(0.1); opacity: 0; }
+  20% { transform: scaleX(1.22) scaleY(1); opacity: 1; }
+  70% { transform: scaleX(0.95) scaleY(1); opacity: 0.95; }
+  100% { transform: scaleX(0.12) scaleY(1); opacity: 0; }
+}
+
+@keyframes blizzardSwirlSpin {
+  0% { transform: rotate(0deg) scale(0.55); opacity: 0; }
+  22% { opacity: 1; }
+  72% { transform: rotate(220deg) scale(1.08); opacity: 0.92; }
+  100% { transform: rotate(320deg) scale(1.28); opacity: 0; }
+}
+
+@keyframes spikeEruptUp {
+  0% { transform: translateY(18px) scaleY(0.15); opacity: 0; }
+  30% { transform: translateY(-4px) scaleY(1.12); opacity: 1; }
+  72% { transform: translateY(0) scaleY(1); opacity: 0.94; }
+  100% { transform: translateY(10px) scaleY(0.35); opacity: 0; }
+}
+
+@keyframes magnetPullIn {
+  0% { transform: scale(1.95); opacity: 0; }
+  32% { opacity: 0.95; }
+  100% { transform: scale(0.25); opacity: 0; }
+}
+
+@keyframes domeShimmer {
+  0% { transform: scale(0.55); opacity: 0; }
+  28% { transform: scale(1.06); opacity: 0.96; }
+  72% { transform: scale(1); opacity: 0.88; }
+  100% { transform: scale(1.14); opacity: 0; }
+}
+
+@keyframes sporeDropFall {
+  0% { transform: translate(12px, -96px) scale(0.65); opacity: 0; }
+  24% { opacity: 1; }
+  72% { transform: translate(0, 2px) scale(1.05); opacity: 1; }
+  100% { transform: translate(0, 8px) scale(1.4, 0.45); opacity: 0; }
+}
+
+@keyframes crimsonSlashSweep {
+  0% { transform: translateX(-26px) scaleX(0.35); opacity: 0; }
+  35% { transform: translateX(0) scaleX(1.18); opacity: 1; }
+  72% { transform: translateX(12px) scaleX(1); opacity: 0.9; }
+  100% { transform: translateX(26px) scaleX(0.45); opacity: 0; }
+}
+
+.animate-kunai-drop {
+  animation: kunaiRainDrop 560ms cubic-bezier(0.2, 0.85, 0.35, 1) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.animate-spear-drop {
+  animation: spearRainSlam 640ms cubic-bezier(0.18, 0.88, 0.3, 1) both;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+.animate-trap-snap {
+  animation: trapJawSnap 680ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.animate-howl-wave {
+  animation: howlWaveExpand 860ms cubic-bezier(0.16, 0.84, 0.44, 1) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.animate-fang-top {
+  animation: fangChompTop 620ms cubic-bezier(0.2, 0.95, 0.35, 1) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.animate-fang-bot {
+  animation: fangChompBot 620ms cubic-bezier(0.2, 0.95, 0.35, 1) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.animate-needle-zip {
+  animation: needleZip 520ms cubic-bezier(0.16, 0.9, 0.35, 1) both;
+}
+.animate-hourglass-flip {
+  animation: hourglassSpinFlip 920ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.animate-sand-fall {
+  animation: sandStreamFall 660ms linear both;
+}
+.animate-rift-crack {
+  animation: riftCrackOpen 860ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.animate-solar-beam {
+  animation: solarBeamDrop 780ms cubic-bezier(0.16, 0.9, 0.3, 1) both;
+  transform-box: fill-box;
+  transform-origin: center top;
+}
+.animate-blizzard-swirl {
+  animation: blizzardSwirlSpin 820ms cubic-bezier(0.2, 0.85, 0.35, 1) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.animate-spike-erupt {
+  animation: spikeEruptUp 680ms cubic-bezier(0.16, 0.92, 0.3, 1) both;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+.animate-magnet-pull {
+  animation: magnetPullIn 720ms cubic-bezier(0.32, 0, 0.67, 0) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.animate-dome-shimmer {
+  animation: domeShimmer 840ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.animate-spore-drop {
+  animation: sporeDropFall 680ms cubic-bezier(0.22, 0.05, 0.72, 1) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.animate-crimson-slash {
+  animation: crimsonSlashSweep 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

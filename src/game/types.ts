@@ -1,6 +1,6 @@
 export type ElementType = 'fire' | 'water' | 'earth' | 'air';
 
-export type HeroArchetype = 'rogue' | 'portal_mage' | 'gunslinger' | 'bot' | 'beastmaster' | 'beast_hound' | 'spartan' | 'elemental_mage' | 'ninja_assassin' | 'shadow_clone' | 'blood_dancer' | 'reaction_mage' | 'wind_monk';
+export type HeroArchetype = 'rogue' | 'portal_mage' | 'gunslinger' | 'bot' | 'beastmaster' | 'beast_hound' | 'spartan' | 'elemental_mage' | 'ninja_assassin' | 'shadow_clone' | 'blood_dancer' | 'reaction_mage' | 'wind_monk' | 'colt_coffin' | 'spore_necromancer' | 'spore_mushroom' | 'spore_living_shroom' | 'giant_mushroom';
 
 export type DragonVariant =
   | 'fire_drake'
@@ -205,6 +205,29 @@ export interface Spell {
   windWallJumpAction?: boolean;
   windBounceDashStrike?: boolean;
   windDistanceScalePct?: number;
+  coltReloadAction?: boolean;
+  coltShotgunBlast?: boolean;
+  coltCannonBounce?: boolean;
+  coltRicochetSpell?: boolean;
+  coltToggleModeAction?: boolean;
+  coltSummonCoffinAction?: boolean;
+  sporePlantMushroom?: boolean;
+  sporeContagion?: boolean;
+  sporeSoulHarvest?: boolean;
+  sporeRainAction?: boolean;
+  sporeDetonateMushrooms?: boolean;
+  sporeBoneArmor?: boolean;
+  sporeEpidemicAction?: boolean;
+  sporeBrambleBonus?: boolean;
+  sporeTransformAction?: boolean;
+  mushroomBurstAction?: boolean;
+  mushroomDevourAction?: boolean;
+  mushroomReplantRainAction?: boolean;
+  sporeSummonLivingAction?: boolean;
+  sporeSummonGiantAction?: boolean;
+  giantReviveLastDeadAction?: boolean;
+  giantVitalSacrificeAction?: boolean;
+  sporeInfestZoneAction?: boolean;
   infiniteScalePct?: number;
   maxCastsPerTurn?: number;
   maxCastsPerTarget?: number;
@@ -254,6 +277,25 @@ export interface Relic {
   minLevel?: number;
   maxLevel?: number;
   theme?: 'dragon' | 'griffin' | 'unicorn' | 'darkness' | 'light';
+  setId?: string;
+}
+
+export interface EquipmentSetTier {
+  pieces: number;
+  bonusHp: number;
+  bonusAtk: number;
+  bonusPa: number;
+  bonusPm: number;
+  bonusShield: number;
+  bonusPushDmg: number;
+}
+
+export interface EquipmentSetDefinition {
+  id: string;
+  name: string;
+  theme: 'thestral' | 'unicorn';
+  totalPieces: number;
+  tiers: EquipmentSetTier[];
 }
 
 export type HeroEquipment = Record<EquipmentSlot, string | null>;
@@ -341,6 +383,16 @@ export interface Unit {
   thestralIllusionHits?: number;
   windDistance?: number;
   windPmGainedThisTurn?: number;
+  shotgunAmmo?: number;
+  shotgunUnlocked?: boolean;
+  coltMode?: 'diablo' | 'halcon';
+  isColtCoffin?: boolean;
+  isSporeMushroom?: boolean;
+  isGiantMushroom?: boolean;
+  isRevivedUnit?: boolean;
+  revivedSourceHeroId?: string;
+  sporeFormTurns?: number;
+  fungalGrowth?: number;
 }
 
 export interface PrepFormation {
@@ -474,7 +526,34 @@ export type VfxKind =
   | 'bleed_dagger_burst'
   | 'poison_dart'
   | 'katon_explosion'
-  | 'wind_bounce_trail';
+  | 'wind_bounce_trail'
+  | 'colt_shotgun_blast'
+  | 'colt_cannon_bounce'
+  | 'coffin_chain_transfer'
+  | 'spore_contagion'
+  | 'spore_cloud'
+  | 'kunai_rain'
+  | 'poison_needle'
+  | 'crimson_thrust'
+  | 'spear_rain'
+  | 'bone_trap'
+  | 'wolf_howl'
+  | 'fang_bite'
+  | 'bronze_javelin'
+  | 'spartan_war_cry'
+  | 'shield_shatter'
+  | 'magnet_pull'
+  | 'shrapnel_burst'
+  | 'hourglass_time'
+  | 'astral_rift'
+  | 'blizzard_storm'
+  | 'solar_flare'
+  | 'seismic_spikes'
+  | 'wind_cyclone_slash'
+  | 'kick_arc'
+  | 'aura_shield_dome'
+  | 'cannon_rain'
+  | 'spore_rain';
 
 export interface ActiveVfx {
   id: string;
@@ -483,6 +562,16 @@ export interface ActiveVfx {
   from: GridPos;
   to: GridPos;
   via?: GridPos[];
+}
+
+export interface InfestedZone {
+  id: string;
+  ownerId: string;
+  center: GridPos;
+  tiles: GridPos[];
+  turnsLeft: number;
+  poisonValue: number;
+  tickDamage: number;
 }
 
 export interface CombatLogEntry {

@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { ELEMENT_META, UNICORN_BOSS_PHASES } from '../game/assets';
 import { GRID_COLS, GRID_ROWS } from '../game/data';
-import { computeBombGlyphs, computeWindBouncePath, evaluateTimingShot, getActivePortals, getAoeTiles, getExitPortal, getGreatWallTiles, getPortalChain, getSweetSpot50Pct, getWavePushTiles, hasLineOfSight, isPortalActive, isTileInSmoke, manhattan, MAX_GLYPH_SPAN, posKey, resolvePortalTarget, TIMING_BAR_SEGMENTS, unitAt } from '../game/tactics';
+import { computeBombGlyphs, computeWindBouncePath, evaluateTimingShot, getActivePortals, getAoeTiles, getExitPortal, getGreatWallTiles, getPortalChain, getShotgunBlastTiles, getSweetSpot50Pct, getWavePushTiles, hasLineOfSight, isPortalActive, isTileInSmoke, manhattan, MAX_GLYPH_SPAN, posKey, resolvePortalTarget, TIMING_BAR_SEGMENTS, unitAt } from '../game/tactics';
 import {
   ActiveVfx,
   BiomeType,
   Bomb,
   FloatingPopup,
   GridPos,
+  InfestedZone,
   Portal,
   PrepFormation,
   ShurikenMark,
@@ -155,6 +156,7 @@ interface IsometricBoardProps {
   bombs: Bomb[];
   spartanWalls?: SpartanWall[];
   smokeZone?: SmokeZone | null;
+  infestedZones?: InfestedZone[];
   shurikenMark?: ShurikenMark | null;
   carrots?: GridPos[];
   activeUnitId: string | null;
@@ -354,6 +356,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
   bombs,
   spartanWalls = [],
   smokeZone = null,
+  infestedZones = [],
   shurikenMark = null,
   carrots = [],
   activeUnitId,
@@ -455,9 +458,12 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
   const spellRangeSet = useMemo(() => {
     const s = new Set<string>();
     if (!selectedSpell || !activeUnit || !isPlayerTurn) return s;
+    const hasHalcon = activeUnit.archetype === 'gunslinger' && activeUnit.coltMode === 'halcon';
     const effMaxRange =
-      selectedSpell.targetMode !== 'self' && (activeUnit.eagleEyeTurns ?? 0) > 0
-        ? selectedSpell.maxRange + 3
+      selectedSpell.targetMode !== 'self'
+        ? selectedSpell.maxRange +
+          ((activeUnit.eagleEyeTurns ?? 0) > 0 ? 3 : 0) +
+          (hasHalcon && selectedSpell.maxRange > 0 ? 2 : 0)
         : selectedSpell.maxRange;
     for (let x = 0; x < GRID_COLS; x++) {
       for (let y = 0; y < GRID_ROWS; y++) {
@@ -563,6 +569,57 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
         finalPos: effectiveHoverPos,
         mult: 1,
         aoe: wallTiles,
+      };
+    }
+
+    if (selectedSpell.coltShotgunBlast) {
+      const hasHalcon = activeUnit.archetype === 'gunslinger' && activeUnit.coltMode === 'halcon';
+      const effRange = selectedSpell.maxRange + ((activeUnit.eagleEyeTurns ?? 0) > 0 ? 3 : 0) + (hasHalcon ? 2 : 0);
+      const blast = getShotgunBlastTiles(activeUnit.pos, effectiveHoverPos, units, effRange);
+      return {
+        redirected: false,
+        entry: null as GridPos | null,
+        exit: null as GridPos | null,
+        chain: [] as GridPos[],
+        finalPos: blast.firstHit,
+        mult: 1,
+        aoe: blast.spreadTiles,
+      };
+    }
+
+    if (selectedSpell.coltSummonCoffinAction) {
+      return {
+        redirected: false,
+        entry: null as GridPos | null,
+        exit: null as GridPos | null,
+        chain: [] as GridPos[],
+        finalPos: effectiveHoverPos,
+        mult: 1,
+        aoe: getAoeTiles(effectiveHoverPos, 'diamond3'),
+      };
+    }
+
+    if (selectedSpell.sporePlantMushroom) {
+      return {
+        redirected: false,
+        entry: null as GridPos | null,
+        exit: null as GridPos | null,
+        chain: [] as GridPos[],
+        finalPos: effectiveHoverPos,
+        mult: 1,
+        aoe: getAoeTiles(effectiveHoverPos, 'diamond1'),
+      };
+    }
+
+    if (selectedSpell.mushroomBurstAction) {
+      return {
+        redirected: false,
+        entry: null as GridPos | null,
+        exit: null as GridPos | null,
+        chain: [] as GridPos[],
+        finalPos: activeUnit.pos,
+        mult: 1,
+        aoe: getAoeTiles(activeUnit.pos, 'diamond3'),
       };
     }
 
@@ -1427,6 +1484,163 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
           })}
         </g>
 
+        {/* Morwen's Hongos Malditos: pulsing toxic spore halos (radius 1) */}
+        {units
+          .filter((u) => u.alive && u.isSporeMushroom)
+          .map((mush) => {
+            const sporeTiles = getAoeTiles(mush.pos, 'diamond1');
+            return (
+              <g key={`mush-glyph-${mush.id}`} pointerEvents="none">
+                {sporeTiles.map((gt) => {
+                  const p = isoToScreen(gt.x, gt.y);
+                  const hw = TILE_W / 2;
+                  const hh = TILE_H / 2;
+                  return (
+                    <polygon
+                      key={`mg-${gt.x}-${gt.y}`}
+                      points={`${p.sx},${p.sy - hh + 3} ${p.sx + hw - 5},${p.sy} ${p.sx},${p.sy + hh - 3} ${p.sx - hw + 5},${p.sy}`}
+                      fill="#4d7c0f"
+                      fillOpacity="0.24"
+                      stroke="#a3e635"
+                      strokeWidth="1.3"
+                      strokeOpacity="0.72"
+                      strokeDasharray="3 3"
+                    />
+                  );
+                })}
+              </g>
+            );
+          })}
+
+        {/* Morwen's Zonas Infestadas: bubbling toxic emerald-violet ground hazard */}
+        {infestedZones
+          .filter((z) => z.turnsLeft > 0)
+          .map((zone) => (
+            <g key={`infested-zone-${zone.id}`} pointerEvents="none">
+              {zone.tiles.map((zt) => {
+                const p = isoToScreen(zt.x, zt.y);
+                const hw = TILE_W / 2;
+                const hh = TILE_H / 2;
+                const isCenter = zt.x === zone.center.x && zt.y === zone.center.y;
+                return (
+                  <g key={`iz-${zone.id}-${zt.x}-${zt.y}`}>
+                    <polygon
+                      points={`${p.sx},${p.sy - hh + 2} ${p.sx + hw - 3},${p.sy} ${p.sx},${p.sy + hh - 2} ${p.sx - hw + 3},${p.sy}`}
+                      fill={isCenter ? '#581c87' : '#365314'}
+                      fillOpacity={isCenter ? '0.42' : '0.32'}
+                      stroke={isCenter ? '#c084fc' : '#a3e635'}
+                      strokeWidth={isCenter ? '2' : '1.4'}
+                      strokeOpacity="0.82"
+                      strokeDasharray={isCenter ? undefined : '4 2'}
+                    />
+                    <circle
+                      cx={p.sx - 10}
+                      cy={p.sy + 2}
+                      r="3"
+                      fill="#bef264"
+                      fillOpacity="0.7"
+                      className="animate-portal-pulse"
+                    />
+                    <circle
+                      cx={p.sx + 9}
+                      cy={p.sy - 3}
+                      r="2.2"
+                      fill="#d8b4fe"
+                      fillOpacity="0.72"
+                      className="animate-portal-pulse"
+                    />
+                  </g>
+                );
+              })}
+              {(() => {
+                const cp = isoToScreen(zone.center.x, zone.center.y);
+                return (
+                  <g transform={`translate(${cp.sx}, ${cp.sy - 14})`}>
+                    <rect x="-32" y="-9" width="64" height="16" rx="8" fill="#1e1b4b" fillOpacity="0.88" stroke="#a3e635" strokeWidth="1.2" />
+                    <text x="0" y="2.5" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#bef264">
+                      INFEST. {zone.turnsLeft}t
+                    </text>
+                  </g>
+                );
+              })()}
+            </g>
+          ))}
+
+        {/* Colt's Ataúd Maldito: glowing 3-tile radius glyph + animated iron chains linking up to 4 enemies */}
+        {units
+          .filter((u) => u.alive && u.isColtCoffin)
+          .map((coffin) => {
+            const glyphTiles = getAoeTiles(coffin.pos, 'diamond3');
+            const cPt = isoToScreen(coffin.pos.x, coffin.pos.y);
+            const chained = units
+              .filter((e) => e.alive && e.team === 'enemy' && manhattan(e.pos, coffin.pos) <= 3)
+              .sort((a, b) => manhattan(a.pos, coffin.pos) - manhattan(b.pos, coffin.pos))
+              .slice(0, 4);
+            return (
+              <g key={`coffin-glyph-${coffin.id}`} pointerEvents="none">
+                {glyphTiles.map((gt) => {
+                  const p = isoToScreen(gt.x, gt.y);
+                  const hw = TILE_W / 2;
+                  const hh = TILE_H / 2;
+                  return (
+                    <polygon
+                      key={`cg-${gt.x}-${gt.y}`}
+                      points={`${p.sx},${p.sy - hh + 3} ${p.sx + hw - 5},${p.sy} ${p.sx},${p.sy + hh - 3} ${p.sx - hw + 5},${p.sy}`}
+                      fill="#7f1d1d"
+                      fillOpacity="0.22"
+                      stroke="#ef4444"
+                      strokeWidth="1.4"
+                      strokeOpacity="0.7"
+                      strokeDasharray="4 3"
+                    />
+                  );
+                })}
+                {chained.map((en) => {
+                  const ePt = isoToScreen(en.pos.x, en.pos.y);
+                  return (
+                    <g key={`chain-${coffin.id}-${en.id}`}>
+                      {/* Heavy dark iron chain shadow */}
+                      <line
+                        x1={cPt.sx}
+                        y1={cPt.sy - 20}
+                        x2={ePt.sx}
+                        y2={ePt.sy - 18}
+                        stroke="#0f172a"
+                        strokeWidth="6.5"
+                        strokeDasharray="7 5"
+                        strokeLinecap="round"
+                      />
+                      {/* Metallic iron chain links */}
+                      <line
+                        x1={cPt.sx}
+                        y1={cPt.sy - 20}
+                        x2={ePt.sx}
+                        y2={ePt.sy - 18}
+                        stroke="#cbd5e1"
+                        strokeWidth="3.2"
+                        strokeDasharray="7 5"
+                        strokeLinecap="round"
+                      />
+                      {/* Glowing cursed red core pulse */}
+                      <line
+                        x1={cPt.sx}
+                        y1={cPt.sy - 20}
+                        x2={ePt.sx}
+                        y2={ePt.sy - 18}
+                        stroke="#ef4444"
+                        strokeWidth="1.6"
+                        strokeDasharray="3 9"
+                        strokeLinecap="round"
+                        className="animate-portal-pulse"
+                      />
+                      <circle cx={ePt.sx} cy={ePt.sy - 18} r="5.5" fill="none" stroke="#f87171" strokeWidth="2" />
+                    </g>
+                  );
+                })}
+              </g>
+            );
+          })}
+
         {/* Live hover bounce trajectory for Zephir (Monje del Viento) */}
         {spellPreview?.windBounce && spellPreview.windBounce.path.length >= 2 && (() => {
           const wb = spellPreview.windBounce;
@@ -1550,24 +1764,27 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
               const { sx, sy } = isoToScreen(gt.pos.x, gt.pos.y);
               const hw = TILE_W / 2 - 4;
               const hh = TILE_H / 2 - 2;
-              const isFireGlyph = gt.element === 'fire';
-              const strokeCol = isFireGlyph ? '#fb923c' : '#2dd4bf';
-              const fillCol = isFireGlyph ? '#ea580c' : '#0d9488';
+              const gCol =
+                gt.element === 'fire'
+                  ? { stroke: '#fb923c', fill: '#ea580c', inner: '#fef08a' }
+                  : gt.element === 'earth'
+                    ? { stroke: '#a3e635', fill: '#65a30d', inner: '#ecfccb' }
+                    : { stroke: '#38bdf8', fill: '#0284c7', inner: '#e0f2fe' };
               const isHov = hoverPos && hoverPos.x === gt.pos.x && hoverPos.y === gt.pos.y;
               return (
                 <g key={`glyph-${gt.pos.x}-${gt.pos.y}`}>
                   <polygon
                     points={`${sx},${sy - hh + 2} ${sx + hw - 4},${sy} ${sx},${sy + hh - 2} ${sx - hw + 4},${sy}`}
-                    fill={fillCol}
+                    fill={gCol.fill}
                     fillOpacity={isHov ? 0.46 : 0.34}
-                    stroke={strokeCol}
+                    stroke={gCol.stroke}
                     strokeWidth="2.4"
                   />
                   {/* Inner glowing glyph rune diamond */}
                   <polygon
                     points={`${sx},${sy - 8} ${sx + 15},${sy} ${sx},${sy + 8} ${sx - 15},${sy}`}
                     fill="none"
-                    stroke={isFireGlyph ? '#fef08a' : '#ccfbf1'}
+                    stroke={gCol.inner}
                     strokeWidth="1.5"
                     opacity="0.88"
                     className="animate-portal-pulse"
@@ -1595,7 +1812,12 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
             {activeGlyphs.links.map((lnk, idx) => {
               const a = isoToScreen(lnk.from.pos.x, lnk.from.pos.y);
               const c = isoToScreen(lnk.to.pos.x, lnk.to.pos.y);
-              const isFireGlyph = lnk.element === 'fire';
+              const beamStroke =
+                lnk.element === 'fire'
+                  ? '#fde047'
+                  : lnk.element === 'earth'
+                    ? '#bef264'
+                    : '#7dd3fc';
               return (
                 <line
                   key={`glink-${idx}`}
@@ -1603,7 +1825,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                   y1={a.sy}
                   x2={c.sx}
                   y2={c.sy}
-                  stroke={isFireGlyph ? '#fde047' : '#5eead4'}
+                  stroke={beamStroke}
                   strokeWidth="3"
                   strokeDasharray="7 5"
                   opacity="0.92"
@@ -2306,7 +2528,12 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
             if (ent.kind === 'bomb') {
               const bm = ent.bomb;
               const { sx, sy } = isoToScreen(bm.pos.x, bm.pos.y);
-              const isFireBomb = bm.element === 'fire';
+              const bmPal =
+                bm.element === 'fire'
+                  ? { body: '#2c1d18', rim: '#fde047', eye: '#f97316', glint: '#fef08a', spark: '#fef08a' }
+                  : bm.element === 'earth'
+                    ? { body: '#362712', rim: '#a3e635', eye: '#84cc16', glint: '#ecfccb', spark: '#bef264' }
+                    : { body: '#0c2940', rim: '#38bdf8', eye: '#0ea5e9', glint: '#e0f2fe', spark: '#7dd3fc' };
               const isActionableBomb = Boolean(
                 (selectedSpell?.detonateAction ||
                   selectedSpell?.botPush ||
@@ -2361,9 +2588,9 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                           cx="0"
                           cy="0"
                           r="13.8"
-                          fill={isFireBomb ? '#2c1d18' : '#16282b'}
-                          stroke={charge >= 2 ? (isFireBomb ? '#fde047' : '#5eead4') : '#140f0c'}
-                          strokeWidth={charge >= 2 ? 2.5 : 2.2}
+                          fill={bmPal.body}
+                          stroke={charge >= 2 ? bmPal.rim : bm.element === 'fire' ? '#f97316' : bm.element === 'earth' ? '#84cc16' : '#38bdf8'}
+                          strokeWidth={charge >= 2 ? 2.6 : 2.2}
                         />
                         {/* Crisp bone-white skull face on the bomb */}
                         <path
@@ -2380,18 +2607,18 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                           cx="-3.6"
                           cy="-1.5"
                           r={1.4 + charge * 0.14}
-                          fill={isFireBomb ? '#f97316' : '#14b8a6'}
+                          fill={bmPal.eye}
                           className="animate-portal-pulse"
                         />
                         <circle
                           cx="3.6"
                           cy="-1.5"
                           r={1.4 + charge * 0.14}
-                          fill={isFireBomb ? '#f97316' : '#14b8a6'}
+                          fill={bmPal.eye}
                           className="animate-portal-pulse"
                         />
-                        <circle cx="-3.6" cy="-1.5" r="0.7" fill={isFireBomb ? '#fef08a' : '#ccfbf1'} />
-                        <circle cx="3.6" cy="-1.5" r="0.7" fill={isFireBomb ? '#fef08a' : '#ccfbf1'} />
+                        <circle cx="-3.6" cy="-1.5" r="0.7" fill={bmPal.glint} />
+                        <circle cx="3.6" cy="-1.5" r="0.7" fill={bmPal.glint} />
                         {/* Skull nose cavity */}
                         <polygon points="0,0.6 -1.4,3.1 1.4,3.1" fill="#181210" />
                         {/* Grinning skull teeth slits */}
@@ -2405,7 +2632,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                           cx="9.5"
                           cy="-20"
                           r={3 + charge * 0.35}
-                          fill={isFireBomb ? '#fef08a' : '#a5f3fc'}
+                          fill={bmPal.spark}
                           className="animate-portal-pulse"
                         />
                       </g>
@@ -2540,13 +2767,52 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                                   : ''
                     }
                   >
-                    {u.team === 'player' && u.archetype ? (
-                      <HeroSprite
-                        archetype={u.archetype}
-                        facing={u.facing}
-                        isActive={isAct}
-                        isBeastForm={Boolean(u.beastFormTurns && u.beastFormTurns > 0)}
-                      />
+                    {u.team === 'player' && u.isRevivedUnit && u.dragonVariant && !u.revivedSourceHeroId ? (
+                      <g>
+                        <ellipse cx="0" cy="4" rx={u.isBoss ? 36 : 24} ry={u.isBoss ? 14 : 9} fill="#22d3ee" fillOpacity="0.24" stroke="#67e8f9" strokeWidth="1.4" strokeDasharray="4 3" />
+                        <g style={{ filter: 'brightness(1.12) saturate(0.75) drop-shadow(0 0 8px rgba(34,211,238,0.88))' }}>
+                          <DragonSprite
+                            variant={u.dragonVariant}
+                            element={u.element}
+                            facing={u.facing}
+                            isBoss={u.isBoss}
+                            unicornPhaseIndex={u.unicornPhaseIndex}
+                          />
+                        </g>
+                      </g>
+                    ) : u.team === 'player' && u.archetype ? (
+                      u.archetype === 'spore_living_shroom' ? (
+                        <g transform={`scale(${1 + Math.min(5, u.fungalGrowth ?? 0) * 0.18})`}>
+                          <HeroSprite
+                            archetype="spore_living_shroom"
+                            facing={u.facing}
+                            isActive={isAct}
+                          />
+                        </g>
+                      ) : u.isRevivedUnit ? (
+                        <g style={{ filter: 'drop-shadow(0 0 7px rgba(34,211,238,0.85))' }}>
+                          <HeroSprite
+                            archetype={u.archetype}
+                            facing={u.facing}
+                            isActive={isAct}
+                          />
+                        </g>
+                      ) : u.sporeFormTurns && u.sporeFormTurns > 0 ? (
+                        <g transform={`scale(${1.12 + Math.min(5, u.fungalGrowth ?? 0) * 0.2})`}>
+                          <HeroSprite
+                            archetype="spore_mushroom"
+                            facing={u.facing}
+                            isActive={isAct}
+                          />
+                        </g>
+                      ) : (
+                        <HeroSprite
+                          archetype={u.archetype}
+                          facing={u.facing}
+                          isActive={isAct}
+                          isBeastForm={Boolean(u.beastFormTurns && u.beastFormTurns > 0)}
+                        />
+                      )
                     ) : u.lightHeroArchetype ? (
                       <g>
                         <LightModeAura scale={1.12} />
@@ -2808,6 +3074,66 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                       BESTIA {u.beastFormTurns}t
                     </text>
                   )}
+                  {u.sporeFormTurns && u.sporeFormTurns > 0 && (
+                    <text
+                      x="0"
+                      y={-22 - Math.min(5, u.fungalGrowth ?? 0) * 8}
+                      textAnchor="middle"
+                      fontSize="9"
+                      fontWeight="900"
+                      fill="#bef264"
+                      stroke="#3b0764"
+                      strokeWidth="3.2"
+                      paintOrder="stroke"
+                    >
+                      HONGO {u.sporeFormTurns}t · +{u.fungalGrowth ?? 0}
+                    </text>
+                  )}
+                  {u.archetype === 'spore_living_shroom' && (
+                    <text
+                      x="0"
+                      y={-26 - Math.min(5, u.fungalGrowth ?? 0) * 8}
+                      textAnchor="middle"
+                      fontSize="9"
+                      fontWeight="900"
+                      fill="#bef264"
+                      stroke="#3b0764"
+                      strokeWidth="3.2"
+                      paintOrder="stroke"
+                    >
+                      VIVIENTE · +{u.fungalGrowth ?? 0}
+                    </text>
+                  )}
+                  {u.isGiantMushroom && (
+                    <text
+                      x="0"
+                      y={-64}
+                      textAnchor="middle"
+                      fontSize="9.5"
+                      fontWeight="900"
+                      fill="#e9d5ff"
+                      stroke="#3b0764"
+                      strokeWidth="3.4"
+                      paintOrder="stroke"
+                    >
+                      ANCESTRAL · INMÓVIL
+                    </text>
+                  )}
+                  {u.isRevivedUnit && (
+                    <text
+                      x="0"
+                      y={u.isBoss ? -52 : -36}
+                      textAnchor="middle"
+                      fontSize="8.5"
+                      fontWeight="900"
+                      fill="#67e8f9"
+                      stroke="#083344"
+                      strokeWidth="3"
+                      paintOrder="stroke"
+                    >
+                      REVIVIDO
+                    </text>
+                  )}
                   {u.eagleEyeTurns && u.eagleEyeTurns > 0 && (
                     <g transform="translate(0, -32)" className="animate-portal-pulse">
                       <path
@@ -2819,6 +3145,52 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                       <circle cx="0" cy="0" r="4.2" fill="#dc2626" stroke="#fecaca" strokeWidth="1" />
                       <circle cx="0" cy="0" r="1.9" fill="#1c0905" />
                       <circle cx="-1.1" cy="-1.1" r="0.85" fill="#fef08a" />
+                    </g>
+                  )}
+                  {u.archetype === 'gunslinger' && u.team === 'player' && (
+                    <g transform={`translate(0, ${u.eagleEyeTurns && u.eagleEyeTurns > 0 ? -48 : -34})`} pointerEvents="none">
+                      {/* 4 floating shotgun shells above Colt */}
+                      {[0, 1, 2, 3].map((idx) => {
+                        const loaded = idx < Math.min(4, u.shotgunAmmo ?? 0);
+                        const full = (u.shotgunAmmo ?? 0) >= 4;
+                        const ox = (idx - 1.5) * 10;
+                        return (
+                          <g key={`shell-${idx}`} transform={`translate(${ox}, 0)`}>
+                            <rect
+                              x="-3.2"
+                              y="-6.5"
+                              width="6.4"
+                              height="11"
+                              rx="1.2"
+                              fill={loaded ? (full ? '#fde047' : '#dc2626') : '#1f2937'}
+                              stroke={loaded ? (full ? '#9a3412' : '#fef08a') : '#475569'}
+                              strokeWidth="1.1"
+                            />
+                            <rect
+                              x="-3.2"
+                              y="1.2"
+                              width="6.4"
+                              height="3.3"
+                              rx="0.5"
+                              fill={loaded ? '#f59e0b' : '#334155'}
+                            />
+                          </g>
+                        );
+                      })}
+                      {/* Mode micro-pill */}
+                      <text
+                        x="0"
+                        y="-10"
+                        textAnchor="middle"
+                        fontSize="7.8"
+                        fontWeight="900"
+                        fill={(u.coltMode ?? 'diablo') === 'halcon' ? '#7dd3fc' : '#fca5a5'}
+                        stroke="#111827"
+                        strokeWidth="2.8"
+                        paintOrder="stroke"
+                      >
+                        {(u.coltMode ?? 'diablo') === 'halcon' ? 'HALCÓN +2' : 'DIABLO +15%'}
+                      </text>
                     </g>
                   )}
                   {u.elementalAuras && u.elementalAuras.length > 0 && (
@@ -5462,6 +5834,745 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                       ¡REBOTE!
                     </text>
                   </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'colt_shotgun_blast') {
+              const spread = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  <line
+                    x1={pFrom.sx}
+                    y1={pFrom.sy - 20}
+                    x2={pTo.sx}
+                    y2={pTo.sy - 14}
+                    stroke="#f97316"
+                    strokeWidth="14"
+                    strokeLinecap="round"
+                    opacity="0.72"
+                    className="animate-portal-pulse"
+                  />
+                  <line
+                    x1={pFrom.sx}
+                    y1={pFrom.sy - 20}
+                    x2={pTo.sx}
+                    y2={pTo.sy - 14}
+                    stroke="#fef08a"
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                  />
+                  {spread.map((st, idx) => {
+                    const sp = isoToScreen(st.x, st.y);
+                    return (
+                      <g key={`${fx.id}-sg-${idx}`} transform={`translate(${sp.sx}, ${sp.sy - 6})`}>
+                        <ellipse rx="30" ry="13" fill="rgba(249,115,22,0.45)" stroke="#fef08a" strokeWidth="2.4" className="animate-molino-ring" />
+                        <circle r="10" fill="#fde047" opacity="0.85" />
+                      </g>
+                    );
+                  })}
+                  <text
+                    x={pTo.sx}
+                    y={pTo.sy - 46}
+                    textAnchor="middle"
+                    fontSize="17"
+                    fontWeight="900"
+                    fill="#fef08a"
+                    stroke="#7c2d12"
+                    strokeWidth="4.5"
+                    paintOrder="stroke"
+                  >
+                    ¡ESCOPETA!
+                  </text>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'colt_cannon_bounce') {
+              const pts = (fx.via && fx.via.length > 0 ? fx.via : [fx.to]).map((p) => isoToScreen(p.x, p.y));
+              const first = pts[0];
+              const last = pts[pts.length - 1];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  {/* Shot from Colt to first target */}
+                  <line
+                    x1={pFrom.sx}
+                    y1={pFrom.sy - 20}
+                    x2={first.sx}
+                    y2={first.sy - 16}
+                    stroke="#334155"
+                    strokeWidth="12"
+                    strokeLinecap="round"
+                  />
+                  <line
+                    x1={pFrom.sx}
+                    y1={pFrom.sy - 20}
+                    x2={first.sx}
+                    y2={first.sy - 16}
+                    stroke="#fb923c"
+                    strokeWidth="4"
+                    strokeDasharray="10 6"
+                  />
+                  {/* Giant cannonball on first impact */}
+                  <circle cx={first.sx} cy={first.sy - 16} r="16" fill="#0f172a" stroke="#fbbf24" strokeWidth="3" className="animate-molino-ring" />
+                  {/* Ricochet arc to 2nd target */}
+                  {pts.length >= 2 && (
+                    <g>
+                      <line
+                        x1={first.sx}
+                        y1={first.sy - 16}
+                        x2={last.sx}
+                        y2={last.sy - 16}
+                        stroke="#dc2626"
+                        strokeWidth="8"
+                        strokeLinecap="round"
+                      />
+                      <line
+                        x1={first.sx}
+                        y1={first.sy - 16}
+                        x2={last.sx}
+                        y2={last.sy - 16}
+                        stroke="#fef08a"
+                        strokeWidth="3.5"
+                        strokeDasharray="8 4"
+                      />
+                      <circle cx={last.sx} cy={last.sy - 16} r="22" fill="rgba(239,68,68,0.5)" stroke="#fef08a" strokeWidth="3" className="animate-molino-ring" />
+                      <text
+                        x={last.sx}
+                        y={last.sy - 52}
+                        textAnchor="middle"
+                        fontSize="18"
+                        fontWeight="900"
+                        fill="#fef08a"
+                        stroke="#7f1d1d"
+                        strokeWidth="4.5"
+                        paintOrder="stroke"
+                      >
+                        ¡REBOTE!
+                      </text>
+                    </g>
+                  )}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'coffin_chain_transfer') {
+              const targets = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  <ellipse cx={pFrom.sx} cy={pFrom.sy - 12} rx="34" ry="15" fill="rgba(220,38,38,0.4)" stroke="#fde047" strokeWidth="2.6" className="animate-molino-ring" />
+                  {targets.map((tg, idx) => {
+                    const tp = isoToScreen(tg.x, tg.y);
+                    return (
+                      <g key={`${fx.id}-cf-${idx}`}>
+                        <line
+                          x1={pFrom.sx}
+                          y1={pFrom.sy - 20}
+                          x2={tp.sx}
+                          y2={tp.sy - 18}
+                          stroke="#ef4444"
+                          strokeWidth="7"
+                          strokeDasharray="7 4"
+                          strokeLinecap="round"
+                        />
+                        <line
+                          x1={pFrom.sx}
+                          y1={pFrom.sy - 20}
+                          x2={tp.sx}
+                          y2={tp.sy - 18}
+                          stroke="#fef08a"
+                          strokeWidth="2.6"
+                          strokeDasharray="4 7"
+                          strokeLinecap="round"
+                        />
+                        <circle cx={tp.sx} cy={tp.sy - 18} r="18" fill="rgba(239,68,68,0.38)" stroke="#fef08a" strokeWidth="2.2" className="animate-molino-ring" />
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'spore_contagion') {
+              const targets = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  <ellipse cx={pFrom.sx} cy={pFrom.sy - 10} rx="28" ry="12" fill="rgba(132,204,22,0.38)" stroke="#bef264" strokeWidth="2.2" className="animate-molino-ring" />
+                  {targets.map((tg, idx) => {
+                    const tp = isoToScreen(tg.x, tg.y);
+                    const mx = (pFrom.sx + tp.sx) / 2;
+                    const my = Math.min(pFrom.sy, tp.sy) - 36;
+                    return (
+                      <g key={`${fx.id}-sc-${idx}`}>
+                        <path
+                          d={`M${pFrom.sx},${pFrom.sy - 16} Q${mx},${my} ${tp.sx},${tp.sy - 14}`}
+                          fill="none"
+                          stroke="#4d7c0f"
+                          strokeWidth="6"
+                          strokeLinecap="round"
+                          opacity="0.72"
+                        />
+                        <path
+                          d={`M${pFrom.sx},${pFrom.sy - 16} Q${mx},${my} ${tp.sx},${tp.sy - 14}`}
+                          fill="none"
+                          stroke="#a3e635"
+                          strokeWidth="2.6"
+                          strokeDasharray="6 5"
+                          strokeLinecap="round"
+                        />
+                        <circle cx={tp.sx} cy={tp.sy - 14} r="15" fill="rgba(168,85,247,0.35)" stroke="#bef264" strokeWidth="2" className="animate-molino-ring" />
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'spore_cloud') {
+              const cloudTiles = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  {cloudTiles.map((ct, idx) => {
+                    const cp = isoToScreen(ct.x, ct.y);
+                    return (
+                      <g key={`${fx.id}-sp-${idx}`} transform={`translate(${cp.sx}, ${cp.sy - 8})`}>
+                        <ellipse cx="0" cy="4" rx="28" ry="12" fill="rgba(132,204,22,0.35)" stroke="#a855f7" strokeWidth="1.6" className="animate-molino-ring" />
+                        <circle cx="-8" cy="-8" r="6" fill="rgba(163,230,53,0.45)" />
+                        <circle cx="8" cy="-12" r="5" fill="rgba(168,85,247,0.45)" />
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'kunai_rain') {
+              const rainTiles = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  {/* Atmospheric crimson shadow over impact area */}
+                  <ellipse cx={pTo.sx} cy={pTo.sy} rx="78" ry="34" fill="rgba(15,23,42,0.22)" stroke="#e11d48" strokeWidth="1.6" strokeDasharray="5 5" className="animate-molino-ring" />
+                  {rainTiles.map((t, idx) => {
+                    const tp = isoToScreen(t.x, t.y);
+                    const delay = (idx % 6) * 55;
+                    const offsets = [
+                      { dx: 0, dy: 0, extra: 0 },
+                      { dx: -11, dy: -6, extra: 85 },
+                      { dx: 11, dy: 4, extra: 150 },
+                    ];
+                    return (
+                      <g key={`${fx.id}-kr-${idx}`} transform={`translate(${tp.sx}, ${tp.sy})`}>
+                        <ellipse
+                          cx="0"
+                          cy="2"
+                          rx="16"
+                          ry="7"
+                          fill="rgba(225,29,72,0.28)"
+                          stroke="#fda4af"
+                          strokeWidth="1.5"
+                          className="animate-ring-expand"
+                          style={{ animationDelay: `${delay + 260}ms` }}
+                        />
+                        {offsets.map((off, ki) => (
+                          <g
+                            key={`${fx.id}-k-${idx}-${ki}`}
+                            transform={`translate(${off.dx}, ${off.dy})`}
+                          >
+                            <g
+                              className="animate-kunai-drop"
+                              style={{ animationDelay: `${delay + off.extra}ms` }}
+                            >
+                              {/* Red motion streak */}
+                              <line x1="18" y1="-44" x2="2" y2="-6" stroke="#fb7185" strokeWidth="2.2" strokeLinecap="round" opacity="0.85" />
+                              {/* Kunai blade oriented diagonally downward-left */}
+                              <g transform="rotate(24)">
+                                <polygon points="0,4 -4.5,-10 0,-18 4.5,-10" fill="#e2e8f0" stroke="#0f172a" strokeWidth="1.2" strokeLinejoin="round" />
+                                <polygon points="0,4 0,-18 4.5,-10" fill="#94a3b8" />
+                                {/* Grip & red tassel */}
+                                <rect x="-1.4" y="-26" width="2.8" height="8" rx="0.8" fill="#1e293b" />
+                                <circle cx="0" cy="-28.5" r="2.6" fill="none" stroke="#cbd5e1" strokeWidth="1.5" />
+                                <path d="M1,-30 Q9,-36 14,-32" fill="none" stroke="#e11d48" strokeWidth="2" strokeLinecap="round" />
+                              </g>
+                            </g>
+                            {/* Steel impact spark */}
+                            <g
+                              className="animate-kick-stamp"
+                              style={{ animationDelay: `${delay + off.extra + 290}ms` }}
+                            >
+                              <path d="M-7,2 L7,2 M0,-5 L0,9" stroke="#fef08a" strokeWidth="1.8" strokeLinecap="round" />
+                            </g>
+                          </g>
+                        ))}
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'poison_needle') {
+              const ang = (Math.atan2(pTo.sy - pFrom.sy, pTo.sx - pFrom.sx) * 180) / Math.PI;
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  <line
+                    x1={pFrom.sx}
+                    y1={pFrom.sy - 26}
+                    x2={pTo.sx}
+                    y2={pTo.sy - 24}
+                    stroke="#a855f7"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    strokeDasharray="180"
+                    opacity="0.45"
+                    className="animate-needle-zip"
+                  />
+                  <line
+                    x1={pFrom.sx}
+                    y1={pFrom.sy - 26}
+                    x2={pTo.sx}
+                    y2={pTo.sy - 24}
+                    stroke="#a3e635"
+                    strokeWidth="2.8"
+                    strokeLinecap="round"
+                    strokeDasharray="180"
+                    className="animate-needle-zip"
+                  />
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 24}) rotate(${ang})`}>
+                    <polygon points="14,0 -18,-3.5 -22,0 -18,3.5" fill="#ecfccb" stroke="#4c1d95" strokeWidth="1.4" className="animate-kick-stamp" />
+                  </g>
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 14})`}>
+                    <ellipse cx="0" cy="6" rx="28" ry="12" fill="rgba(163,230,53,0.34)" stroke="#a855f7" strokeWidth="2" className="animate-ring-expand" />
+                    <circle cx="-12" cy="-14" r="4" fill="#a3e635" className="animate-shard-rise" />
+                    <circle cx="10" cy="-18" r="3.5" fill="#c084fc" className="animate-shard-rise" style={{ animationDelay: '70ms' }} />
+                    <circle cx="0" cy="-22" r="3" fill="#bef264" className="animate-shard-rise" style={{ animationDelay: '130ms' }} />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'crimson_thrust') {
+              const ang = (Math.atan2(pTo.sy - pFrom.sy, pTo.sx - pFrom.sx) * 180) / Math.PI;
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  <line x1={pFrom.sx} y1={pFrom.sy - 24} x2={pTo.sx} y2={pTo.sy - 24} stroke="#881337" strokeWidth="14" strokeLinecap="round" opacity="0.55" className="animate-needle-zip" strokeDasharray="180" />
+                  <line x1={pFrom.sx} y1={pFrom.sy - 24} x2={pTo.sx} y2={pTo.sy - 24} stroke="#fb7185" strokeWidth="5" strokeLinecap="round" className="animate-needle-zip" strokeDasharray="180" />
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 22}) rotate(${ang})`}>
+                    <g className="animate-crimson-slash">
+                      <path d="M-28,0 Q10,-16 42,0 Q10,16 -28,0 Z" fill="#e11d48" stroke="#ffe4e6" strokeWidth="1.8" opacity="0.92" />
+                      <path d="M-18,0 L34,0" stroke="#ffffff" strokeWidth="2.8" strokeLinecap="round" />
+                    </g>
+                  </g>
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 10})`}>
+                    <circle cx="-14" cy="-14" r="4.5" fill="#be123c" className="animate-shard-rise" />
+                    <circle cx="12" cy="-20" r="3.5" fill="#fb7185" className="animate-shard-rise" style={{ animationDelay: '60ms' }} />
+                    <ellipse cx="0" cy="6" rx="26" ry="11" fill="none" stroke="#f43f5e" strokeWidth="2.4" className="animate-ring-expand" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'spear_rain') {
+              const rainTiles = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  {rainTiles.map((t, idx) => {
+                    const tp = isoToScreen(t.x, t.y);
+                    const delay = (idx % 5) * 65;
+                    return (
+                      <g key={`${fx.id}-sr-${idx}`} transform={`translate(${tp.sx}, ${tp.sy})`}>
+                        <ellipse
+                          cx="0"
+                          cy="4"
+                          rx="22"
+                          ry="10"
+                          fill="rgba(217,119,6,0.28)"
+                          stroke="#fde68a"
+                          strokeWidth="2"
+                          className="animate-ring-expand"
+                          style={{ animationDelay: `${delay + 280}ms` }}
+                        />
+                        <g className="animate-spear-drop" style={{ animationDelay: `${delay}ms` }}>
+                          <g transform="rotate(14)">
+                            {/* Wooden shaft */}
+                            <line x1="0" y1="-82" x2="0" y2="-4" stroke="#78350f" strokeWidth="4.2" strokeLinecap="round" />
+                            <line x1="-1" y1="-82" x2="-1" y2="-4" stroke="#b45309" strokeWidth="1.5" strokeLinecap="round" />
+                            {/* Feather/leather grip wrap */}
+                            <path d="M-4,-66 L4,-62 M-4,-58 L4,-54" stroke="#fef3c7" strokeWidth="2" />
+                            <polygon points="0,-84 -7,-72 0,-75" fill="#dc2626" />
+                            {/* Bone spearhead */}
+                            <polygon points="0,8 -6.5,-14 0,-22 6.5,-14" fill="#fef3c7" stroke="#451a03" strokeWidth="1.4" strokeLinejoin="round" />
+                          </g>
+                        </g>
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'bone_trap') {
+              const trapTiles = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  {trapTiles.map((t, idx) => {
+                    const tp = isoToScreen(t.x, t.y);
+                    const delay = (idx % 4) * 50;
+                    return (
+                      <g key={`${fx.id}-bt-${idx}`} transform={`translate(${tp.sx}, ${tp.sy - 2})`}>
+                        <ellipse cx="0" cy="4" rx="26" ry="11" fill="rgba(120,53,15,0.28)" stroke="#f59e0b" strokeWidth="1.6" className="animate-ring-expand" style={{ animationDelay: `${delay + 200}ms` }} />
+                        <g className="animate-trap-snap" style={{ animationDelay: `${delay}ms` }}>
+                          {/* Upper jagged bone jaw */}
+                          <path d="M-22,-8 Q0,-22 22,-8 L16,-2 L10,-9 L4,-2 L0,-10 L-4,-2 L-10,-9 L-16,-2 Z" fill="#fef3c7" stroke="#451a03" strokeWidth="1.6" strokeLinejoin="round" />
+                          {/* Lower jagged bone jaw */}
+                          <path d="M-22,8 Q0,20 22,8 L16,2 L10,9 L4,2 L0,10 L-4,2 L-10,9 L-16,2 Z" fill="#fde68a" stroke="#451a03" strokeWidth="1.6" strokeLinejoin="round" />
+                          {/* Snap spark */}
+                          <circle cx="0" cy="0" r="5" fill="#fb923c" opacity="0.9" className="animate-kick-stamp" style={{ animationDelay: `${delay + 210}ms` }} />
+                        </g>
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'wolf_howl') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 22})`} pointerEvents="none">
+                  <ellipse cx="0" cy="20" rx="34" ry="14" fill="none" stroke="#14b8a6" strokeWidth="3.5" className="animate-howl-wave" />
+                  <ellipse cx="0" cy="20" rx="34" ry="14" fill="none" stroke="#fde047" strokeWidth="2.8" className="animate-howl-wave" style={{ animationDelay: '130ms' }} />
+                  <ellipse cx="0" cy="20" rx="34" ry="14" fill="none" stroke="#5eead4" strokeWidth="2.2" className="animate-howl-wave" style={{ animationDelay: '260ms' }} />
+                  {/* Glowing alpha wolf crest */}
+                  <g transform="translate(0, -34)" className="animate-dome-shimmer">
+                    <polygon points="0,-24 -12,-8 -18,-22 -8,-2 -12,12 0,4 12,12 8,-2 18,-22 12,-8" fill="#fef08a" stroke="#0f766e" strokeWidth="2" strokeLinejoin="round" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'fang_bite') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 24})`} pointerEvents="none">
+                  <g className="animate-fang-top">
+                    <path d="M-24,-14 L-16,10 L-8,-12 L0,4 L8,-12 L16,10 L24,-14 Q0,-26 -24,-14 Z" fill="#fef2f2" stroke="#991b1b" strokeWidth="2" strokeLinejoin="round" />
+                  </g>
+                  <g className="animate-fang-bot">
+                    <path d="M-24,14 L-16,-10 L-8,12 L0,-4 L8,12 L16,-10 L24,14 Q0,26 -24,14 Z" fill="#fee2e2" stroke="#991b1b" strokeWidth="2" strokeLinejoin="round" />
+                  </g>
+                  {/* Vampiric crimson burst + green healing wisps */}
+                  <ellipse cx="0" cy="2" rx="28" ry="16" fill="rgba(220,38,38,0.28)" stroke="#fca5a5" strokeWidth="2" className="animate-kick-stamp" style={{ animationDelay: '180ms' }} />
+                  <circle cx="-12" cy="-22" r="4" fill="#34d399" className="animate-shard-rise" style={{ animationDelay: '160ms' }} />
+                  <circle cx="14" cy="-20" r="3.5" fill="#6ee7b7" className="animate-shard-rise" style={{ animationDelay: '210ms' }} />
+                </g>
+              );
+            }
+
+            if (fx.kind === 'bronze_javelin') {
+              const ang = (Math.atan2(pTo.sy - pFrom.sy, pTo.sx - pFrom.sx) * 180) / Math.PI;
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  <line x1={pFrom.sx} y1={pFrom.sy - 28} x2={pTo.sx} y2={pTo.sy - 22} stroke="#f59e0b" strokeWidth="6" strokeLinecap="round" opacity="0.45" strokeDasharray="180" className="animate-needle-zip" />
+                  <line x1={pFrom.sx} y1={pFrom.sy - 28} x2={pTo.sx} y2={pTo.sy - 22} stroke="#fef08a" strokeWidth="2.4" strokeLinecap="round" strokeDasharray="180" className="animate-needle-zip" />
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 22}) rotate(${ang})`}>
+                    <g className="animate-kick-stamp">
+                      <line x1="-42" y1="0" x2="10" y2="0" stroke="#92400e" strokeWidth="4" strokeLinecap="round" />
+                      <polygon points="22,0 4,-6 8,0 4,6" fill="#fde68a" stroke="#78350f" strokeWidth="1.4" strokeLinejoin="round" />
+                    </g>
+                  </g>
+                  <ellipse cx={pTo.sx} cy={pTo.sy - 4} rx="24" ry="10" fill="rgba(245,158,11,0.32)" stroke="#fef08a" strokeWidth="2.2" className="animate-ring-expand" />
+                </g>
+              );
+            }
+
+            if (fx.kind === 'spartan_war_cry') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 20})`} pointerEvents="none">
+                  <ellipse cx="0" cy="20" rx="38" ry="15" fill="rgba(220,38,38,0.16)" stroke="#ef4444" strokeWidth="4" className="animate-howl-wave" />
+                  <ellipse cx="0" cy="20" rx="38" ry="15" fill="none" stroke="#facc15" strokeWidth="3" className="animate-howl-wave" style={{ animationDelay: '120ms' }} />
+                  <ellipse cx="0" cy="20" rx="38" ry="15" fill="none" stroke="#fef08a" strokeWidth="2.2" className="animate-howl-wave" style={{ animationDelay: '240ms' }} />
+                  {/* Spartan Lambda emblem */}
+                  <g transform="translate(0, -34)" className="animate-dome-shimmer">
+                    <circle cx="0" cy="0" r="21" fill="rgba(127,29,29,0.82)" stroke="#fbbf24" strokeWidth="3" />
+                    <path d="M-9,11 L0,-11 L9,11" fill="none" stroke="#fef08a" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'shield_shatter') {
+              const tiles = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  {tiles.map((t, idx) => {
+                    const tp = isoToScreen(t.x, t.y);
+                    const delay = (idx % 4) * 45;
+                    return (
+                      <g key={`${fx.id}-ss-${idx}`} transform={`translate(${tp.sx}, ${tp.sy - 18})`}>
+                        <ellipse cx="0" cy="18" rx="28" ry="12" fill="rgba(217,119,6,0.28)" stroke="#fef08a" strokeWidth="2.2" className="animate-ring-expand" style={{ animationDelay: `${delay}ms` }} />
+                        {/* Cracking bronze shield split into flying halves */}
+                        <g className="animate-kick-stamp" style={{ animationDelay: `${delay}ms` }}>
+                          <path d="M-16,-14 A18,18 0 0,0 -16,14 L-3,6 L-6,-4 Z" fill="#b45309" stroke="#fde68a" strokeWidth="1.8" />
+                          <path d="M16,-14 A18,18 0 0,1 16,14 L3,6 L6,-4 Z" fill="#d97706" stroke="#fde68a" strokeWidth="1.8" />
+                          <path d="M-2,-18 L3,-6 L-4,2 L2,16" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
+                        </g>
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'magnet_pull') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 16})`} pointerEvents="none">
+                  <ellipse cx="0" cy="14" rx="46" ry="20" fill="none" stroke="#38bdf8" strokeWidth="3.2" strokeDasharray="8 6" className="animate-magnet-pull" />
+                  <ellipse cx="0" cy="14" rx="46" ry="20" fill="none" stroke="#f87171" strokeWidth="2.8" className="animate-magnet-pull" style={{ animationDelay: '120ms' }} />
+                  {/* Horseshoe magnet icon floating over target */}
+                  <g transform="translate(0, -28)" className="animate-dome-shimmer">
+                    <path d="M-14,-12 L-14,4 A14,14 0 0,0 14,4 L14,-12 L7,-12 L7,4 A7,7 0 0,1 -7,4 L-7,-12 Z" fill="#ef4444" stroke="#1e293b" strokeWidth="2" />
+                    <rect x="-14" y="-16" width="7" height="6" fill="#e2e8f0" stroke="#1e293b" strokeWidth="1.4" />
+                    <rect x="7" y="-16" width="7" height="6" fill="#e2e8f0" stroke="#1e293b" strokeWidth="1.4" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'shrapnel_burst') {
+              const tiles = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  <circle cx={pTo.sx} cy={pTo.sy - 16} r="28" fill="rgba(249,115,22,0.45)" className="animate-kick-stamp" />
+                  {tiles.map((t, idx) => {
+                    const tp = isoToScreen(t.x, t.y);
+                    const delay = (idx % 5) * 50;
+                    return (
+                      <g key={`${fx.id}-sh-${idx}`} transform={`translate(${tp.sx}, ${tp.sy - 6})`}>
+                        <ellipse cx="0" cy="8" rx="22" ry="9" fill="rgba(234,88,12,0.34)" stroke="#fde047" strokeWidth="1.8" className="animate-ring-expand" style={{ animationDelay: `${delay}ms` }} />
+                        <g className="animate-kunai-drop" style={{ animationDelay: `${delay}ms` }}>
+                          <polygon points="0,-4 -5,-14 3,-18 7,-9" fill="#475569" stroke="#f97316" strokeWidth="1.5" strokeLinejoin="round" />
+                          <polygon points="-9,-10 -14,-18 -6,-22 -3,-15" fill="#1e293b" stroke="#fbbf24" strokeWidth="1.2" strokeLinejoin="round" />
+                        </g>
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'hourglass_time') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 20})`} pointerEvents="none">
+                  <ellipse cx="0" cy="20" rx="34" ry="14" fill="rgba(250,204,21,0.22)" stroke="#38bdf8" strokeWidth="2.6" strokeDasharray="6 4" className="animate-ring-expand" />
+                  <g transform="translate(0, -18)" className="animate-hourglass-flip">
+                    {/* Brass caps */}
+                    <rect x="-15" y="-22" width="30" height="4.5" rx="2" fill="#f59e0b" stroke="#451a03" strokeWidth="1.6" />
+                    <rect x="-15" y="17.5" width="30" height="4.5" rx="2" fill="#f59e0b" stroke="#451a03" strokeWidth="1.6" />
+                    {/* Glass bulbs */}
+                    <path d="M-12,-17.5 L12,-17.5 L2,0 L12,17.5 L-12,17.5 L-2,0 Z" fill="rgba(56,189,248,0.32)" stroke="#fef08a" strokeWidth="2" strokeLinejoin="round" />
+                    {/* Glowing amber sand */}
+                    <polygon points="-8,-14 8,-14 0,-3" fill="#fbbf24" />
+                    <polygon points="-8,15 8,15 0,6" fill="#f59e0b" />
+                  </g>
+                  {/* Falling golden sand motes */}
+                  <circle cx="-4" cy="-6" r="2.6" fill="#fef08a" className="animate-sand-fall" />
+                  <circle cx="4" cy="-10" r="2.2" fill="#fbbf24" className="animate-sand-fall" style={{ animationDelay: '140ms' }} />
+                  <circle cx="0" cy="-14" r="2.8" fill="#38bdf8" className="animate-sand-fall" style={{ animationDelay: '260ms' }} />
+                </g>
+              );
+            }
+
+            if (fx.kind === 'astral_rift') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 20})`} pointerEvents="none">
+                  <ellipse cx="0" cy="20" rx="40" ry="16" fill="rgba(14,165,233,0.22)" stroke="#a855f7" strokeWidth="2.8" className="animate-molino-ring" />
+                  {/* Jagged dimensional tear */}
+                  <g className="animate-rift-crack">
+                    <polygon points="0,-54 -14,-18 -6,2 -18,22 0,44 16,14 6,-4 18,-26" fill="#0f172a" stroke="#38bdf8" strokeWidth="3.2" strokeLinejoin="round" />
+                    <polygon points="0,-42 -7,-16 -2,2 -8,18 0,32 8,12 2,-4 9,-22" fill="#a855f7" opacity="0.72" />
+                    <line x1="0" y1="-44" x2="0" y2="34" stroke="#e0f2fe" strokeWidth="2.8" strokeLinecap="round" />
+                  </g>
+                  <circle cx="0" cy="-8" r="28" fill="none" stroke="#38bdf8" strokeWidth="2" strokeDasharray="8 6" className="animate-blizzard-swirl" />
+                </g>
+              );
+            }
+
+            if (fx.kind === 'blizzard_storm') {
+              const tiles = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              const isAlch = fx.element === 'water';
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  {tiles.map((t, idx) => {
+                    const tp = isoToScreen(t.x, t.y);
+                    const delay = (idx % 5) * 45;
+                    return (
+                      <g key={`${fx.id}-bz-${idx}`} transform={`translate(${tp.sx}, ${tp.sy - 10})`}>
+                        <ellipse cx="0" cy="10" rx="28" ry="12" fill={isAlch ? 'rgba(14,165,233,0.3)' : 'rgba(186,230,253,0.32)'} stroke="#e0f2fe" strokeWidth="1.8" className="animate-ring-expand" style={{ animationDelay: `${delay}ms` }} />
+                        <g className="animate-blizzard-swirl" style={{ animationDelay: `${delay}ms` }}>
+                          <path d="M-16,0 Q0,-16 16,0 Q0,16 -16,0" fill="none" stroke="#e0f2fe" strokeWidth="2.6" strokeLinecap="round" />
+                          {/* Snowflake star */}
+                          <path d="M0,-12 L0,12 M-12,0 L12,0 M-8,-8 L8,8 M8,-8 L-8,8" stroke="#7dd3fc" strokeWidth="2" strokeLinecap="round" />
+                          <circle cx="-12" cy="-14" r="3" fill="#ffffff" />
+                          <circle cx="13" cy="10" r="2.6" fill="#38bdf8" />
+                        </g>
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'solar_flare') {
+              const tiles = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  {tiles.map((t, idx) => {
+                    const tp = isoToScreen(t.x, t.y);
+                    const delay = (idx % 4) * 55;
+                    return (
+                      <g key={`${fx.id}-sf-${idx}`} transform={`translate(${tp.sx}, ${tp.sy})`}>
+                        {/* Descending solar beam */}
+                        <g transform="translate(0, -148)" className="animate-solar-beam" style={{ animationDelay: `${delay}ms` }}>
+                          <rect x="-18" y="0" width="36" height="154" rx="10" fill="rgba(251,146,60,0.42)" />
+                          <rect x="-8" y="0" width="16" height="154" rx="6" fill="#fef08a" opacity="0.95" />
+                        </g>
+                        {/* Solar corona ring */}
+                        <ellipse cx="0" cy="2" rx="30" ry="12" fill="rgba(245,158,11,0.36)" stroke="#fef08a" strokeWidth="2.6" className="animate-ring-expand" style={{ animationDelay: `${delay + 80}ms` }} />
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'seismic_spikes') {
+              const tiles = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  {tiles.map((t, idx) => {
+                    const tp = isoToScreen(t.x, t.y);
+                    const delay = (idx % 5) * 45;
+                    return (
+                      <g key={`${fx.id}-sp-${idx}`} transform={`translate(${tp.sx}, ${tp.sy + 2})`}>
+                        <ellipse cx="0" cy="2" rx="24" ry="10" fill="rgba(120,53,15,0.36)" stroke="#fbbf24" strokeWidth="1.8" className="animate-ring-expand" style={{ animationDelay: `${delay}ms` }} />
+                        <g className="animate-spike-erupt" style={{ animationDelay: `${delay}ms` }}>
+                          <polygon points="-16,2 -9,-26 -1,2" fill="#92400e" stroke="#fde68a" strokeWidth="1.4" strokeLinejoin="round" />
+                          <polygon points="-8,4 0,-42 10,4" fill="#b45309" stroke="#fef08a" strokeWidth="1.6" strokeLinejoin="round" />
+                          <polygon points="4,2 11,-24 18,2" fill="#78350f" stroke="#fde68a" strokeWidth="1.4" strokeLinejoin="round" />
+                        </g>
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'wind_cyclone_slash') {
+              const tiles = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  {tiles.map((t, idx) => {
+                    const tp = isoToScreen(t.x, t.y);
+                    const delay = (idx % 5) * 40;
+                    return (
+                      <g key={`${fx.id}-wc-${idx}`} transform={`translate(${tp.sx}, ${tp.sy - 14})`}>
+                        <ellipse cx="0" cy="14" rx="30" ry="12" fill="rgba(16,185,129,0.22)" stroke="#a7f3d0" strokeWidth="2.4" className="animate-molino-ring" style={{ animationDelay: `${delay}ms` }} />
+                        <g className="animate-blizzard-swirl" style={{ animationDelay: `${delay}ms` }}>
+                          <path d="M-24,-6 Q0,-22 24,-2" fill="none" stroke="#ecfdf5" strokeWidth="3.6" strokeLinecap="round" />
+                          <path d="M-20,6 Q0,20 22,2" fill="none" stroke="#34d399" strokeWidth="3" strokeLinecap="round" />
+                          <path d="M-12,-14 Q6,-6 14,12" fill="none" stroke="#6ee7b7" strokeWidth="2.2" strokeLinecap="round" />
+                        </g>
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'kick_arc') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 18})`} pointerEvents="none">
+                  <ellipse cx="0" cy="16" rx="34" ry="14" fill="rgba(225,29,72,0.24)" stroke="#fda4af" strokeWidth="2.6" className="animate-molino-ring" />
+                  <g className="animate-blizzard-swirl">
+                    <path d="M-30,-8 A30,30 0 0,1 26,-12" fill="none" stroke="#e11d48" strokeWidth="8" strokeLinecap="round" />
+                    <path d="M-30,-8 A30,30 0 0,1 26,-12" fill="none" stroke="#fef08a" strokeWidth="3" strokeLinecap="round" />
+                    <path d="M28,10 A30,30 0 0,1 -26,12" fill="none" stroke="#fb7185" strokeWidth="6.5" strokeLinecap="round" />
+                  </g>
+                  <circle cx="0" cy="-2" r="14" fill="none" stroke="#ffffff" strokeWidth="2.2" className="animate-kick-stamp" />
+                </g>
+              );
+            }
+
+            if (fx.kind === 'aura_shield_dome') {
+              const strokeCol =
+                fx.element === 'fire'
+                  ? '#fb7185'
+                  : fx.element === 'water'
+                    ? '#38bdf8'
+                    : fx.element === 'earth'
+                      ? '#a3e635'
+                      : '#6ee7b7';
+              const fillCol =
+                fx.element === 'fire'
+                  ? 'rgba(225,29,72,0.2)'
+                  : fx.element === 'water'
+                    ? 'rgba(14,165,233,0.22)'
+                    : fx.element === 'earth'
+                      ? 'rgba(132,204,22,0.2)'
+                      : 'rgba(16,185,129,0.2)';
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 20})`} pointerEvents="none">
+                  <g className="animate-dome-shimmer">
+                    <circle cx="0" cy="0" r="32" fill={fillCol} stroke={strokeCol} strokeWidth="3.2" />
+                    <ellipse cx="0" cy="0" rx="32" ry="12" fill="none" stroke="#ffffff" strokeWidth="1.8" opacity="0.7" />
+                    <ellipse cx="0" cy="20" rx="34" ry="13" fill="none" stroke={strokeCol} strokeWidth="2.4" className="animate-ring-expand" />
+                    {/* Top crest sparkle */}
+                    <path d="M0,-38 L3,-32 L9,-29 L3,-26 L0,-20 L-3,-26 L-9,-29 L-3,-32 Z" fill="#fef08a" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'cannon_rain') {
+              const tiles = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  {tiles.map((t, idx) => {
+                    const tp = isoToScreen(t.x, t.y);
+                    const delay = (idx % 5) * 60;
+                    return (
+                      <g key={`${fx.id}-cr-${idx}`} transform={`translate(${tp.sx}, ${tp.sy})`}>
+                        <ellipse cx="0" cy="4" rx="22" ry="9" fill="rgba(15,23,42,0.34)" stroke="#f97316" strokeWidth="2" className="animate-ring-expand" style={{ animationDelay: `${delay + 260}ms` }} />
+                        <g className="animate-spear-drop" style={{ animationDelay: `${delay}ms` }}>
+                          {/* Fiery smoke trail */}
+                          <line x1="0" y1="-64" x2="0" y2="-10" stroke="#fb923c" strokeWidth="6" strokeLinecap="round" opacity="0.55" />
+                          {/* Heavy lead cannonball */}
+                          <circle cx="0" cy="-6" r="10.5" fill="#1e293b" stroke="#94a3b8" strokeWidth="2" />
+                          <circle cx="-3.5" cy="-9.5" r="3" fill="#e2e8f0" opacity="0.7" />
+                        </g>
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'spore_rain') {
+              const tiles = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  {tiles.map((t, idx) => {
+                    const tp = isoToScreen(t.x, t.y);
+                    const delay = (idx % 6) * 48;
+                    return (
+                      <g key={`${fx.id}-spr-${idx}`} transform={`translate(${tp.sx}, ${tp.sy})`}>
+                        <ellipse cx="0" cy="4" rx="24" ry="10" fill="rgba(132,204,22,0.3)" stroke="#a855f7" strokeWidth="1.8" className="animate-ring-expand" style={{ animationDelay: `${delay + 280}ms` }} />
+                        <g className="animate-spore-drop" style={{ animationDelay: `${delay}ms` }}>
+                          <circle cx="0" cy="-14" r="6" fill="#a3e635" stroke="#581c87" strokeWidth="1.4" />
+                          <circle cx="-8" cy="-26" r="4.5" fill="#c084fc" />
+                          <circle cx="8" cy="-22" r="3.8" fill="#bef264" />
+                        </g>
+                      </g>
+                    );
+                  })}
                 </g>
               );
             }

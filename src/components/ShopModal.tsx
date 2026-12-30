@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowUpCircle, Check, Coins, RotateCcw, ShoppingBag, X } from 'lucide-react';
-import { RELICS } from '../game/data';
+import { getEquipmentSetById, RELICS } from '../game/data';
 import { goldCostForNextLevel } from '../game/storage';
 import { ProgressionState, Relic } from '../game/types';
 import { ElementIcon } from './UnitSprites';
@@ -337,6 +337,33 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   {stats.join(' · ')}
                 </div>
                 <p className="text-[10.5px] text-[#5c4536] leading-snug">{item.description}</p>
+                {item.setId && (() => {
+                  const eqSet = getEquipmentSetById(item.setId);
+                  if (!eqSet) return null;
+                  return (
+                    <div
+                      className={`rounded-md px-2 py-1 border text-[9.5px] font-bold tabular-nums ${
+                        eqSet.theme === 'thestral'
+                          ? 'bg-[#1e1b4b]/10 border-[#4338ca]/40 text-[#312e81]'
+                          : 'bg-[#a21caf]/10 border-[#c026d3]/40 text-[#701a75]'
+                      }`}
+                    >
+                      <span className="font-extrabold">{eqSet.name} (5p): </span>
+                      {eqSet.tiers
+                        .map((t) => {
+                          const p: string[] = [];
+                          if (t.bonusPa) p.push(`+${t.bonusPa} PA`);
+                          if (t.bonusPm) p.push(`+${t.bonusPm} PM`);
+                          if (t.bonusHp) p.push(`+${t.bonusHp} PV`);
+                          if (t.bonusAtk) p.push(`+${t.bonusAtk} Pod.`);
+                          if (t.bonusShield) p.push(`+${t.bonusShield} Esc.`);
+                          if (t.bonusPushDmg) p.push(`+${t.bonusPushDmg} Emp.`);
+                          return `${t.pieces}p [${p.join(', ')}]`;
+                        })
+                        .join(' · ')}
+                    </div>
+                  );
+                })()}
 
                 <div className="flex items-center justify-between gap-2 pt-1">
                   {isLockedLevel ? (

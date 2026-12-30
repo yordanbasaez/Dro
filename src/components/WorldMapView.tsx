@@ -787,12 +787,16 @@ function clampToZone(
     x = b.cx + nx * s * b.rx;
     y = b.cy + ny * s * b.ry;
   }
-  if (vis) {
-    const padX = Math.min(62, vis.width * 0.12);
-    const padTop = 128;
-    const padBot = 102;
-    x = Math.max(vis.left + padX, Math.min(vis.right - padX, x));
-    y = Math.max(vis.top + padTop, Math.min(vis.bottom - padBot, y));
+  if (vis && vis.width > 120 && vis.height > 160) {
+    const padX = Math.min(54, vis.width * 0.1);
+    const padTop = Math.min(92, vis.height * 0.15);
+    const padBot = Math.min(82, vis.height * 0.14);
+    const minX = vis.left + padX;
+    const maxX = vis.right - padX;
+    const minY = vis.top + padTop;
+    const maxY = vis.bottom - padBot;
+    if (minX <= maxX) x = Math.max(minX, Math.min(maxX, x));
+    if (minY <= maxY) y = Math.max(minY, Math.min(maxY, y));
   }
   return { x, y };
 }
@@ -876,6 +880,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   const pendingEncRef = useRef<string | null>(pendingEncounterId);
   const lastStepSoundRef = useRef(0);
   const engagingRef = useRef(false);
+  const engagingAtRef = useRef(0);
   const lockTimerRef = useRef<number | null>(null);
   const zoneRef = useRef(zone);
   const visibleRectRef = useRef(visibleRect);
@@ -898,6 +903,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
       visibleRectRef.current
     );
     engagingRef.current = false;
+    engagingAtRef.current = 0;
     setPos(startPos);
     posRef.current = startPos;
     setTarget(null);
@@ -909,6 +915,20 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
     setIsWalking(false);
     setLockNotice(null);
   }, [zoneId]);
+
+  // Safety: never allow walking to stay locked when returning from focus/tab switch
+  useEffect(() => {
+    const resetWalkLock = () => {
+      engagingRef.current = false;
+      engagingAtRef.current = 0;
+    };
+    window.addEventListener('focus', resetWalkLock);
+    document.addEventListener('visibilitychange', resetWalkLock);
+    return () => {
+      window.removeEventListener('focus', resetWalkLock);
+      document.removeEventListener('visibilitychange', resetWalkLock);
+    };
+  }, []);
 
   // Keep player hero inside visible frame when viewport resizes (e.g., mobile rotation)
   useEffect(() => {
@@ -1122,6 +1142,12 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
       const cur = posRef.current;
       const tgt = targetRef.current;
 
+      // Auto-release engagement lock if still on the map after 1s so walking never freezes
+      if (engagingRef.current && engagingAtRef.current > 0 && now - engagingAtRef.current > 1000) {
+        engagingRef.current = false;
+        engagingAtRef.current = 0;
+      }
+
       if (tgt && !engagingRef.current) {
         const dx = tgt.x - cur.x;
         const dy = tgt.y - cur.y;
@@ -1143,12 +1169,15 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
             lockTimerRef.current = window.setTimeout(() => setLockNotice(null), 3200);
           } else {
             engagingRef.current = true;
+            engagingAtRef.current = now;
             setIsWalking(false);
             setTarget(null);
+            setPendingEncounterId(null);
             onPlayerPosChange(cur);
             if (enc.isBoss) sfx.dragonRoar();
             else sfx.selectSpell();
             setTimeout(() => onStartEncounter(enc), 180);
+            rafId = requestAnimationFrame(tick);
             return;
           }
         }
@@ -1226,7 +1255,11 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   };
 
   const handleGroundClick = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (engagingRef.current) return;
+    if (engagingRef.current) {
+      if (performance.now() - engagingAtRef.current < 1000) return;
+      engagingRef.current = false;
+      engagingAtRef.current = 0;
+    }
     const raw = toWorldCoords(e.clientX, e.clientY);
     if (!raw) return;
 
@@ -1267,8 +1300,10 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
     const dist = Math.hypot(enc.x - posRef.current.x, enc.y - posRef.current.y);
     if (dist <= ENGAGE_DIST) {
       engagingRef.current = true;
+      engagingAtRef.current = performance.now();
       setIsWalking(false);
       setTarget(null);
+      setPendingEncounterId(null);
       if (enc.isBoss) sfx.dragonRoar();
       else sfx.selectSpell();
       setTimeout(() => onStartEncounter(enc), 160);

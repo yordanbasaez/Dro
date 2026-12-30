@@ -22,7 +22,7 @@ import { ElementIcon } from './components/UnitSprites';
 import { VictoryCelebration } from './components/VictoryCelebration';
 import { WorldEncounter, WorldMapView, WorldZoneId } from './components/WorldMapView';
 import { ELEMENT_META, GAME_ASSETS, UNICORN_BOSS_PHASES } from './game/assets';
-import { BEAST_HOUND_DEF, DARKNESS_BOSS_DROP_IDS, DARKNESS_GEAR_DROP_IDS, DRAGON_BOSS_DROP_IDS, DRAGON_GEAR_DROP_IDS, DUNGEONS, getDungeonById, getHeroDef, getRelicById, GRID_COLS, GRID_ROWS, HEROES, LIGHT_BOSS_DROP_IDS, LIGHT_GEAR_DROP_IDS, RELICS, SHADOW_CLONE_DEF, SPARTAN_BONUS_LEAP_SPELL, sumEquipmentStats, TORIN_BEAST_FORM_SPELLS, TYMABOT_DEF } from './game/data';
+import { BEAST_HOUND_DEF, DARKNESS_BOSS_DROP_IDS, DARKNESS_GEAR_DROP_IDS, DRAGON_BOSS_DROP_IDS, DRAGON_GEAR_DROP_IDS, DUNGEONS, getDungeonById, getHeroDef, getRelicById, GIANT_MUSHROOM_DEF, GRID_COLS, GRID_ROWS, HEROES, LIGHT_BOSS_DROP_IDS, LIGHT_GEAR_DROP_IDS, LIVING_SHROOM_DEF, MORWEN_MUSHROOM_FORM_SPELLS, RELICS, REVIVED_ENEMY_SPELLS, SHADOW_CLONE_DEF, SPARTAN_BONUS_LEAP_SPELL, sumEquipmentStats, TORIN_BEAST_FORM_SPELLS, TYMABOT_DEF, UNICORN_BOSS_DROP_IDS, UNICORN_GEAR_DROP_IDS } from './game/data';
 import { setSoundMuted, sfx } from './game/sound';
 import { DUO_REQUIRED_LEVEL, getActivePartyHeroIds, goldCostForNextLevel, isDuoActive, loadProgression, saveProgression, xpForNextLevel } from './game/storage';
 import {
@@ -41,6 +41,7 @@ import {
   getActivePortals,
   getAoeTiles,
   getGreatWallTiles,
+  getShotgunBlastTiles,
   getWavePushTiles,
   inBounds,
   isObstacle,
@@ -68,6 +69,7 @@ import {
   FloatingPopup,
   GameScreen,
   GridPos,
+  InfestedZone,
   ObstacleLayout,
   Portal,
   PrepFormation,
@@ -89,16 +91,39 @@ const nextId = (prefix: string) => `${prefix}_${uidCounter++}`;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function applyGlyphWeaken(statuses: StatusEffect[]): StatusEffect[] {
-  const idx = statuses.findIndex((s) => s.type === 'frost');
+function applyBombElementDebuff(statuses: StatusEffect[], element?: 'fire' | 'water' | 'earth' | 'air'): StatusEffect[] {
+  if (element === 'earth') {
+    const idx = statuses.findIndex((s) => s.type === 'root');
+    if (idx >= 0) {
+      const copy = [...statuses];
+      copy[idx] = { type: 'root', turns: Math.max(copy[idx].turns, 2), value: copy[idx].value + 1 };
+      return copy;
+    }
+    return [...statuses, { type: 'root', turns: 2, value: 1 }];
+  }
+  if (element === 'water') {
+    const idx = statuses.findIndex((s) => s.type === 'pa_loss');
+    if (idx >= 0) {
+      const copy = [...statuses];
+      copy[idx] = { type: 'pa_loss', turns: Math.max(copy[idx].turns, 2), value: copy[idx].value + 1 };
+      return copy;
+    }
+    return [...statuses, { type: 'pa_loss', turns: 2, value: 1 }];
+  }
+  return statuses;
+}
+
+function applyGlyphWeaken(statuses: StatusEffect[], element?: 'fire' | 'water' | 'earth' | 'air'): StatusEffect[] {
+  const withEl = applyBombElementDebuff(statuses, element);
+  const idx = withEl.findIndex((s) => s.type === 'frost');
   const next: StatusEffect = { type: 'frost', turns: 2, value: 15 };
   if (idx >= 0) {
-    if (statuses[idx].value > 15) return statuses;
-    const copy = [...statuses];
+    if (withEl[idx].value > 15) return withEl;
+    const copy = [...withEl];
     copy[idx] = next;
     return copy;
   }
-  return [...statuses, next];
+  return [...withEl, next];
 }
 
 function applyCabbageWeaken(statuses: StatusEffect[]): { next: StatusEffect[]; appliedVal: number } {
@@ -210,6 +235,9 @@ function buildHeroUnits(progression: ProgressionState, spawns: GridPos[]): Unit[
       cooldowns: {},
       spellStacks: {},
       alive: true,
+      ...(def.archetype === 'gunslinger'
+        ? { coltMode: 'diablo' as const, shotgunAmmo: 0, shotgunUnlocked: false }
+        : {}),
     };
   });
 }
@@ -379,6 +407,7 @@ export default function App() {
   const [bombs, setBombs] = useState<Bomb[]>([]);
   const [spartanWalls, setSpartanWalls] = useState<SpartanWall[]>([]);
   const [smokeZone, setSmokeZone] = useState<SmokeZone | null>(null);
+  const [infestedZones, setInfestedZones] = useState<InfestedZone[]>([]);
   const [shurikenMark, setShurikenMark] = useState<ShurikenMark | null>(null);
   const [carrots, setCarrots] = useState<GridPos[]>([]);
   const [phase, setPhase] = useState<BattlePhase>('player_turn');
@@ -474,6 +503,9 @@ export default function App() {
   const bombsRef = useRef<Bomb[]>(bombs);
   const spartanWallsRef = useRef<SpartanWall[]>(spartanWalls);
   const smokeZoneRef = useRef<SmokeZone | null>(smokeZone);
+  const infestedZonesRef = useRef<InfestedZone[]>(infestedZones);
+  const lastDeadUnitRef = useRef<Unit | null>(null);
+  const prevAliveUnitsRef = useRef<Map<string, Unit>>(new Map());
   const carrotsRef = useRef<GridPos[]>(carrots);
   const shurikenMarkRef = useRef<ShurikenMark | null>(shurikenMark);
   const turnOrderRef = useRef<string[]>(turnOrder);
@@ -497,6 +529,19 @@ export default function App() {
   useEffect(() => { bombsRef.current = bombs; }, [bombs]);
   useEffect(() => { spartanWallsRef.current = spartanWalls; }, [spartanWalls]);
   useEffect(() => { smokeZoneRef.current = smokeZone; }, [smokeZone]);
+  useEffect(() => { infestedZonesRef.current = infestedZones; }, [infestedZones]);
+  useEffect(() => {
+    const prev = prevAliveUnitsRef.current;
+    const currentAlive = new Map<string, Unit>();
+    for (const u of units) {
+      if (u.alive && !u.isSummon) {
+        currentAlive.set(u.id, u);
+      } else if (!u.alive && !u.isSummon && prev.has(u.id)) {
+        lastDeadUnitRef.current = { ...(prev.get(u.id) as Unit) };
+      }
+    }
+    prevAliveUnitsRef.current = currentAlive;
+  }, [units]);
   useEffect(() => { carrotsRef.current = carrots; }, [carrots]);
   useEffect(() => { shurikenMarkRef.current = shurikenMark; }, [shurikenMark]);
   useEffect(() => { turnOrderRef.current = turnOrder; }, [turnOrder]);
@@ -575,7 +620,71 @@ export default function App() {
           ],
         };
       }
+      if (activeUnit.archetype === 'spore_living_shroom') {
+        const growth = Math.min(5, activeUnit.fungalGrowth ?? 0);
+        return {
+          ...LIVING_SHROOM_DEF,
+          spells: MORWEN_MUSHROOM_FORM_SPELLS.map((sp) =>
+            sp.mushroomBurstAction
+              ? {
+                  ...sp,
+                  shortTag: `r3 · ${65 + growth * 40} + ${20 + growth * 14}/t`,
+                  description: `Estalla esparciendo veneno en radio 3. Inflige ${65 + growth * 40} de daño y veneno de ${20 + growth * 14}/turno (3t) gracias a +${growth} crecimiento.`,
+                }
+              : sp
+          ),
+        };
+      }
+      if (activeUnit.archetype === 'giant_mushroom') {
+        const deadName = lastDeadUnitRef.current?.name;
+        return {
+          ...GIANT_MUSHROOM_DEF,
+          spells: GIANT_MUSHROOM_DEF.spells.map((sp) => {
+            if (sp.giantReviveLastDeadAction) {
+              return {
+                ...sp,
+                shortTag: deadName ? `Revive: ${deadName}` : 'Sin caídos aún',
+                description: deadName
+                  ? `Sacrifica el Hongo Ancestral para revivir a ${deadName} en tu bando con sus mismos PA, PM, daño, nivel y equipamiento.`
+                  : 'Este Hongo Gigante desaparece y se transforma en el último enemigo o aliado que murió en el combate, conservando sus PA, PM, daño, nivel y equipamiento.',
+              };
+            }
+            if (sp.giantVitalSacrificeAction) {
+              const halfHp = Math.max(1, Math.round(activeUnit.hp * 0.5));
+              return {
+                ...sp,
+                shortTag: `Muere · ${halfHp} PV r3`,
+                description: `El Hongo Ancestral muere y libera ${halfHp} PV (la mitad de su vida actual) en radio 3: cura a los aliados cercanos e inflige ${halfHp} de daño a los enemigos cercanos.`,
+              };
+            }
+            return sp;
+          }),
+        };
+      }
       return activeUnit.archetype === 'beast_hound' ? BEAST_HOUND_DEF : TYMABOT_DEF;
+    }
+    if (activeUnit.isRevivedUnit) {
+      if (activeUnit.revivedSourceHeroId) {
+        return getHeroDef(activeUnit.revivedSourceHeroId);
+      }
+      return {
+        id: activeUnit.id,
+        archetype: activeUnit.archetype ?? 'mage',
+        name: activeUnit.name,
+        title: activeUnit.title,
+        role: 'Revivido · Espectro',
+        passiveName: 'Alma Atada',
+        passiveDesc: 'Revivido por el Hongo Ancestral con sus estadísticas originales.',
+        portrait: activeUnit.portrait ?? GAME_ASSETS.sporeNecromancerPortrait,
+        accent: '#06b6d4',
+        baseHp: activeUnit.maxHp,
+        hpPerLevel: 0,
+        baseAtk: activeUnit.atk,
+        atkPerLevel: 0,
+        basePa: activeUnit.maxPa,
+        basePm: activeUnit.maxPm,
+        spells: REVIVED_ENEMY_SPELLS,
+      };
     }
     const baseDef = getHeroDef(activeUnit.id);
     if (activeUnit.archetype === 'beastmaster' && activeUnit.beastFormTurns && activeUnit.beastFormTurns > 0) {
@@ -589,10 +698,74 @@ export default function App() {
         ],
       };
     }
+    if (activeUnit.archetype === 'spore_necromancer' && activeUnit.sporeFormTurns && activeUnit.sporeFormTurns > 0) {
+      const growth = Math.min(5, activeUnit.fungalGrowth ?? 0);
+      return {
+        ...baseDef,
+        spells: MORWEN_MUSHROOM_FORM_SPELLS.map((sp) =>
+          sp.mushroomBurstAction
+            ? {
+                ...sp,
+                shortTag: `r3 · ${65 + growth * 40} + ${20 + growth * 14}/t`,
+                description: `Estallas esparciendo veneno en radio 3. Inflige ${65 + growth * 40} de daño y veneno de ${20 + growth * 14}/turno (3t) gracias a +${growth} crecimiento. Vuelves a tu forma normal.`,
+              }
+            : sp
+        ),
+      };
+    }
     if (activeUnit.archetype === 'spartan' && (activeUnit.bonusLeapCharges ?? 0) > 0) {
       return {
         ...baseDef,
         spells: [...baseDef.spells, SPARTAN_BONUS_LEAP_SPELL],
+      };
+    }
+    if (activeUnit.archetype === 'gunslinger') {
+      const mode = activeUnit.coltMode ?? 'diablo';
+      const ammo = Math.min(4, Math.max(0, activeUnit.shotgunAmmo ?? 0));
+      const shotgunReady = Boolean(activeUnit.shotgunUnlocked) && ammo > 0;
+      return {
+        ...baseDef,
+        spells: baseDef.spells.map((sp) => {
+          if (sp.id === 'recarga_escopeta') {
+            if (!shotgunReady) {
+              return {
+                ...sp,
+                shortTag: `${ammo}/4 Cart. · +1 PM`,
+              };
+            }
+            return {
+              ...sp,
+              id: 'escopeta_colt',
+              name: 'Escopeta',
+              element: 'fire' as const,
+              paCost: 2,
+              minRange: 1,
+              maxRange: 3,
+              linear: true,
+              requiresLos: true,
+              targetMode: 'any' as const,
+              aoe: 'single' as const,
+              baseDamage: 68,
+              maxCastsPerTurn: undefined,
+              coltReloadAction: false,
+              coltShotgunBlast: true,
+              shortTag: `Alc 3 · 1+3 · ${ammo} cart.`,
+              description: `Dispara en línea recta (alcance 3): golpea 1 casilla delante y las 3 de atrás. Cuanto más cerca estés, más daño inflige (hasta ×1.75). Gasta 1 cartucho por disparo (${ammo} restante${ammo === 1 ? '' : 's'}).`,
+            };
+          }
+          if (sp.id === 'cambio_modo_colt') {
+            return {
+              ...sp,
+              name: mode === 'halcon' ? 'Ojo de Halcón' : 'Modo: Diablo',
+              shortTag: mode === 'halcon' ? '+2 Alcance' : '+15% Daño',
+              description:
+                mode === 'halcon'
+                  ? 'Activo: Ojo de Halcón (+2 de alcance). Pulsa para cambiar a Modo Diablo (+15% de daño a todos los hechizos). 1 PA · 2/turno.'
+                  : 'Activo: Modo Diablo (+15% de daño a todos los hechizos). Pulsa para cambiar a Ojo de Halcón (+2 de alcance). 1 PA · 2/turno.',
+            };
+          }
+          return sp;
+        }),
       };
     }
     if (activeUnit.archetype === 'ninja_assassin') {
@@ -802,7 +975,25 @@ export default function App() {
                                     ? 1220
                                     : kind === 'wind_bounce_trail'
                                       ? 960
-                                      : kind === 'bleed_dagger_burst'
+                                      : kind === 'colt_shotgun_blast'
+                                        ? 760
+                                        : kind === 'colt_cannon_bounce'
+                                          ? 960
+                                          : kind === 'coffin_chain_transfer'
+                                            ? 820
+                                            : kind === 'spore_contagion'
+                                              ? 920
+                                              : kind === 'spore_cloud'
+                                                ? 960
+                                                : kind === 'kunai_rain' || kind === 'spear_rain' || kind === 'cannon_rain' || kind === 'spore_rain'
+                                                  ? 1120
+                                                  : kind === 'hourglass_time' || kind === 'astral_rift' || kind === 'wolf_howl' || kind === 'spartan_war_cry' || kind === 'solar_flare' || kind === 'blizzard_storm' || kind === 'seismic_spikes' || kind === 'wind_cyclone_slash'
+                                                    ? 980
+                                                    : kind === 'bone_trap' || kind === 'shield_shatter' || kind === 'magnet_pull' || kind === 'shrapnel_burst' || kind === 'aura_shield_dome'
+                                                      ? 900
+                                                      : kind === 'poison_needle' || kind === 'crimson_thrust' || kind === 'fang_bite' || kind === 'bronze_javelin' || kind === 'kick_arc'
+                                                        ? 760
+                                                        : kind === 'bleed_dagger_burst'
                                   ? 1050
                                   : kind === 'poison_dart'
                                     ? 780
@@ -921,15 +1112,21 @@ export default function App() {
         completedDungeon.id.startsWith('pasillos_luz_') ||
         completedDungeon.id === 'mazmorra_cielo_luz';
 
+      const isUnicornDungeon =
+        completedDungeon.id.startsWith('claro_unicornio_') ||
+        completedDungeon.id === 'mazmorra_unicornio_celestial';
+
       for (const enemy of defeatedEnemies) {
         if (enemy.isBoss) {
           // 10% boss drop chance: dragon relic (Escama / Diente) or Runa de Dragón
           if (Math.random() < 0.1) {
             const bossDropPool = isLightDungeon
               ? LIGHT_BOSS_DROP_IDS
-              : completedDungeon.recommendedLevel >= 16
-                ? DARKNESS_BOSS_DROP_IDS
-                : DRAGON_BOSS_DROP_IDS;
+              : isUnicornDungeon
+                ? UNICORN_BOSS_DROP_IDS
+                : completedDungeon.recommendedLevel >= 16
+                  ? DARKNESS_BOSS_DROP_IDS
+                  : DRAGON_BOSS_DROP_IDS;
             const unownedBossDrops = bossDropPool.filter((id) => !nextOwned.includes(id));
             if (unownedBossDrops.length > 0) {
               const pickedId = unownedBossDrops[Math.floor(Math.random() * unownedBossDrops.length)];
@@ -947,13 +1144,15 @@ export default function App() {
             }
           }
         } else {
-          // 25% non-boss equipment drop chance: Light gear in Heaven zone, Darkness gear in Shadow zone, Dragon gear otherwise
+          // 25% non-boss equipment drop chance: Light gear in Heaven zone, Unicorn gear in Unicorn zone, Darkness gear in Shadow zone, Dragon gear otherwise
           if (Math.random() < 0.25) {
             const gearDropPool = isLightDungeon
               ? LIGHT_GEAR_DROP_IDS
-              : completedDungeon.recommendedLevel >= 16
-                ? DARKNESS_GEAR_DROP_IDS
-                : DRAGON_GEAR_DROP_IDS;
+              : isUnicornDungeon
+                ? UNICORN_GEAR_DROP_IDS
+                : completedDungeon.recommendedLevel >= 16
+                  ? DARKNESS_GEAR_DROP_IDS
+                  : DRAGON_GEAR_DROP_IDS;
             const unownedGear = gearDropPool.filter((id) => !nextOwned.includes(id));
             if (unownedGear.length > 0) {
               const matchingElementGear = unownedGear.filter(
@@ -1182,6 +1381,10 @@ export default function App() {
       setSpartanWalls([]);
       setSmokeZone(null);
       smokeZoneRef.current = null;
+      setInfestedZones([]);
+      infestedZonesRef.current = [];
+      lastDeadUnitRef.current = null;
+      prevAliveUnitsRef.current = new Map();
       defeatRewardGrantedRef.current = false;
       setDefeatGoldEarned(0);
       setShurikenMark(null);
@@ -1666,7 +1869,7 @@ export default function App() {
                             hp: nextHp,
                             shield: curDragon.shield - shieldAbs,
                             alive: nextHp > 0,
-                            statuses: applyGlyphWeaken(u.statuses),
+                            statuses: applyGlyphWeaken(u.statuses, gTile.element),
                           }
                         : u
                     );
@@ -1879,7 +2082,7 @@ export default function App() {
                         hp: nextHp,
                         shield: curElk.shield - shieldAbs,
                         alive: nextHp > 0,
-                        statuses: applyGlyphWeaken(u.statuses),
+                        statuses: applyGlyphWeaken(u.statuses, gTile.element),
                         elkChargeBonus: nextHp <= 0 ? 0 : u.elkChargeBonus,
                       }
                     : u
@@ -2093,7 +2296,7 @@ export default function App() {
                             hp: nextHp,
                             shield: curDragon.shield - shieldAbs,
                             alive: nextHp > 0,
-                            statuses: applyGlyphWeaken(u.statuses),
+                            statuses: applyGlyphWeaken(u.statuses, gTile.element),
                           }
                         : u
                     );
@@ -2300,7 +2503,7 @@ export default function App() {
                           hp: nextHp,
                           shield: curDragon.shield - shieldAbs,
                           alive: nextHp > 0,
-                          statuses: applyGlyphWeaken(u.statuses),
+                          statuses: applyGlyphWeaken(u.statuses, gTile.element),
                         }
                       : u
                   );
@@ -2575,7 +2778,7 @@ export default function App() {
                   const nHp = Math.max(0, curF.hp - (gTile.damage - sAbs));
                   localUnits = localUnits.map((u) =>
                     u.id === dragonId
-                      ? { ...u, hp: nHp, shield: curF.shield - sAbs, alive: nHp > 0, statuses: applyGlyphWeaken(u.statuses) }
+                      ? { ...u, hp: nHp, shield: curF.shield - sAbs, alive: nHp > 0, statuses: applyGlyphWeaken(u.statuses, gTile.element) }
                       : u
                   );
                   setUnits(localUnits);
@@ -2789,7 +2992,7 @@ export default function App() {
                         hp: nextHp,
                         shield: curUnit.shield - shieldAbs,
                         alive: nextHp > 0,
-                        statuses: applyGlyphWeaken(u.statuses),
+                        statuses: applyGlyphWeaken(u.statuses, gTile.element),
                       }
                     : u
                 );
@@ -3577,7 +3780,7 @@ export default function App() {
                       hp: nextHp,
                       shield: curDragon.shield - shieldAbs,
                       alive: nextHp > 0,
-                      statuses: applyGlyphWeaken(u.statuses),
+                      statuses: applyGlyphWeaken(u.statuses, gTile.element),
                     }
                   : u
               );
@@ -4245,6 +4448,85 @@ export default function App() {
       });
     }
 
+    // Giant Ancestral Mushroom passive: every time it ends its turn, auto-cast Epidemia (2 hits) on all poisoned enemies!
+    if (prevUnit && prevUnit.alive && prevUnit.isGiantMushroom) {
+      const poisonedSources = localUnits.filter(
+        (u) => u.alive && u.team === 'enemy' && u.statuses.some((s) => s.type === 'poison')
+      );
+      if (poisonedSources.length > 0) {
+        const spreadTargets = new Set<string>();
+        const instantDmgMap = new Map<string, number>();
+        poisonedSources.forEach((src) => {
+          const pSt = src.statuses.find((s) => s.type === 'poison');
+          const hitTick = Math.max(14, pSt?.value ?? 14) * 2;
+          instantDmgMap.set(src.id, hitTick);
+          const near = localUnits.filter(
+            (e) => e.alive && e.team === 'enemy' && e.id !== src.id && manhattan(e.pos, src.pos) <= 2
+          );
+          if (near.length > 0) {
+            spawnVfx('spore_contagion', 'air', src.pos, src.pos, near.map((n) => n.pos));
+            near.forEach((n) => spreadTargets.add(n.id));
+          } else {
+            spawnVfx('spore_cloud', 'air', src.pos, src.pos, getAoeTiles(src.pos, 'diamond1'));
+          }
+        });
+        localUnits = localUnits.map((u) => {
+          if (!u.alive || u.team !== 'enemy') return u;
+          const singleHit = instantDmgMap.get(u.id) ?? 0;
+          const getsSpread = spreadTargets.has(u.id);
+          if (singleHit === 0 && !getsSpread) return u;
+          let curShield = u.shield;
+          let curHp = u.hp;
+          if (singleHit > 0) {
+            // Hit 1
+            const s1 = Math.min(curShield, singleHit);
+            curShield -= s1;
+            curHp = Math.max(0, curHp - (singleHit - s1));
+            // Hit 2
+            if (curHp > 0) {
+              const s2 = Math.min(curShield, singleHit);
+              curShield -= s2;
+              curHp = Math.max(0, curHp - (singleHit - s2));
+            }
+          }
+          const nextSt = getsSpread && curHp > 0
+            ? [...u.statuses.filter((s) => s.type !== 'poison'), { type: 'poison' as const, turns: 3, value: 16 }]
+            : u.statuses;
+          return { ...u, hp: curHp, shield: curShield, alive: curHp > 0, statuses: nextSt };
+        });
+        setUnits(localUnits);
+        sfx.water();
+        triggerHeavyShake();
+        spawnPopup(prevUnit.pos, '¡EPIDEMIA AUTO!', 'portal');
+        instantDmgMap.forEach((hitDmg, enId) => {
+          const en = localUnits.find((u) => u.id === enId);
+          if (en) spawnPopup(en.pos, `EPIDEMIA 2× -${hitDmg}`, 'crit');
+        });
+        spreadTargets.forEach((enId) => {
+          if (instantDmgMap.has(enId)) return;
+          const en = localUnits.find((u) => u.id === enId);
+          if (en) spawnPopup(en.pos, '¡CONTAGIO 16/t!', 'status');
+        });
+        addLog(
+          `¡El Hongo Ancestral pasa turno y activa Epidemia (×2) en ${poisonedSources.length} enemigo(s) envenenado(s)!`,
+          'player',
+          'air'
+        );
+        const autoOut = checkBattleOutcome(localUnits, dungeon, stageIdx);
+        if (autoOut === 'stage_clear') {
+          sfx.victory();
+          setPhase('stage_clear');
+          return;
+        }
+        if (autoOut === 'victory') {
+          sfx.victory();
+          applyVictoryRewards(dungeon);
+          setPhase('victory');
+          return;
+        }
+      }
+    }
+
     let cursor = turnCursorRef.current;
     let nextRound = roundRef.current;
     let nextUnit: Unit | undefined;
@@ -4349,6 +4631,15 @@ export default function App() {
       }
     }
 
+    // Tick Morwen's Infested Zones duration at the start of Morwen's turn
+    if (nextUnit.archetype === 'spore_necromancer' && infestedZonesRef.current.length > 0) {
+      const nextZones = infestedZonesRef.current
+        .map((z) => (z.ownerId === nextUnit.id ? { ...z, turnsLeft: z.turnsLeft - 1 } : z))
+        .filter((z) => z.turnsLeft > 0);
+      infestedZonesRef.current = nextZones;
+      setInfestedZones(nextZones);
+    }
+
     // Golden Griffin boss reactivates invulnerability every 3 turns
     let reactivatedGoldInvuln = false;
     if (nextUnit.dragonVariant === 'griffin_gold_boss' && !updatedCooldowns.gold_invuln) {
@@ -4385,8 +4676,21 @@ export default function App() {
       }
     }
 
-    const totalStartDmg = burnDmg + glyphDmg;
-    const shieldAbsorbStart = glyphDmg > 0 ? Math.min(nextUnit.shield, glyphDmg) : 0;
+    // Check start-of-turn Infested Zone damage & poison refresh for enemies
+    let infestedDmg = 0;
+    let infestedPoisonVal = 18;
+    if (nextUnit.team === 'enemy' && infestedZonesRef.current.length > 0) {
+      const hitZone = infestedZonesRef.current.find(
+        (z) => z.turnsLeft > 0 && z.tiles.some((t) => t.x === nextUnit!.pos.x && t.y === nextUnit!.pos.y)
+      );
+      if (hitZone) {
+        infestedDmg = hitZone.tickDamage;
+        infestedPoisonVal = hitZone.poisonValue;
+      }
+    }
+
+    const totalStartDmg = burnDmg + glyphDmg + infestedDmg;
+    const shieldAbsorbStart = glyphDmg + infestedDmg > 0 ? Math.min(nextUnit.shield, glyphDmg + infestedDmg) : 0;
     const hpLostStart = Math.max(0, totalStartDmg - shieldAbsorbStart);
     const newHp = Math.max(0, nextUnit.hp - hpLostStart);
     const newShieldStart = nextUnit.shield - shieldAbsorbStart;
@@ -4397,6 +4701,13 @@ export default function App() {
     if (nextBeastTurns > 0) {
       nextBeastTurns -= 1;
       if (nextBeastTurns === 0) revertedFromBeast = true;
+    }
+
+    let nextSporeFormTurns = nextUnit.sporeFormTurns ?? 0;
+    let nextFungalGrowth = nextUnit.fungalGrowth ?? 0;
+    if (nextSporeFormTurns > 0) {
+      nextSporeFormTurns -= 1;
+      if (nextSporeFormTurns === 0) nextFungalGrowth = 0;
     }
 
     let nextBuffTurns = nextUnit.beastBuffTurns ?? 0;
@@ -4414,7 +4725,13 @@ export default function App() {
     const activeBuffPa = keepBeastBuff ? Math.min(2, nextUnit.beastBuffPa ?? 0) : 0;
     const activeBuffPm = keepBeastBuff ? Math.min(2, nextUnit.beastBuffPm ?? 0) : 0;
     const nextEagleEyeTurns = Math.max(0, (nextUnit.eagleEyeTurns ?? 0) - 1);
-    let nextStatusesStart = glyphDmg > 0 ? applyGlyphWeaken(updatedStatuses) : updatedStatuses;
+    let nextStatusesStart = glyphDmg > 0 ? applyGlyphWeaken(updatedStatuses, glyphEl) : updatedStatuses;
+    if (infestedDmg > 0) {
+      nextStatusesStart = [
+        ...nextStatusesStart.filter((s) => s.type !== 'poison'),
+        { type: 'poison', turns: 3, value: infestedPoisonVal },
+      ];
+    }
     if (reactivatedGoldInvuln) {
       nextStatusesStart = [
         ...nextStatusesStart.filter((s) => s.type !== 'invulnerable'),
@@ -4452,6 +4769,8 @@ export default function App() {
             statuses: nextStatusesStart,
             cooldowns: updatedCooldowns,
             beastFormTurns: nextBeastTurns,
+            sporeFormTurns: nextSporeFormTurns,
+            fungalGrowth: nextFungalGrowth,
             beastBuffPa: activeBuffPa,
             beastBuffPm: activeBuffPm,
             beastBuffTurns: nextBuffTurns,
@@ -4471,6 +4790,39 @@ export default function App() {
         : u
     );
     setUnits(localUnits);
+
+    // Morwen's Hongos Malditos pulse toxic spores at the start of Morwen's turn (diamond1 poison!)
+    if (nextUnit.archetype === 'spore_necromancer' && nextUnit.team === 'player') {
+      const mushrooms = localUnits.filter((u) => u.alive && u.isSporeMushroom && u.ownerId === nextUnit.id);
+      if (mushrooms.length > 0) {
+        const poisonedNow = new Set<string>();
+        mushrooms.forEach((mush) => {
+          const sporeTiles = getAoeTiles(mush.pos, 'diamond1');
+          spawnVfx('spore_cloud', 'earth', mush.pos, mush.pos, sporeTiles);
+          localUnits.forEach((en) => {
+            if (en.alive && en.team === 'enemy' && manhattan(en.pos, mush.pos) <= 1) {
+              poisonedNow.add(en.id);
+            }
+          });
+        });
+        if (poisonedNow.size > 0) {
+          localUnits = localUnits.map((u) => {
+            if (!poisonedNow.has(u.id)) return u;
+            const filtered = u.statuses.filter((s) => s.type !== 'poison');
+            return { ...u, statuses: [...filtered, { type: 'poison', turns: 3, value: 14 }] };
+          });
+          setUnits(localUnits);
+          localUnits
+            .filter((u) => poisonedNow.has(u.id))
+            .forEach((en) => spawnPopup(en.pos, 'ESPORAS 14/t', 'status'));
+          addLog(
+            `Los Hongos Malditos de ${nextUnit.name} esparcen esporas venenosas en ${poisonedNow.size} enemigo(s).`,
+            'player',
+            'earth'
+          );
+        }
+      }
+    }
 
     if (prevInvisibleTurns > 0 && nextInvisibleTurns === 0) {
       spawnPopup(nextUnit.pos, 'VISIBLE DE NUEVO', 'status');
@@ -4554,10 +4906,18 @@ export default function App() {
     }
     if (glyphDmg > 0) {
       if (glyphEl === 'fire') sfx.fire();
-      else sfx.air();
-      spawnVfx(glyphEl === 'fire' ? 'explosion' : 'storm', glyphEl, nextUnit.pos, nextUnit.pos);
-      spawnPopup(nextUnit.pos, `GLIFO -${glyphDmg}`, 'crit');
-      addLog(`${nextUnit.name} inicia turno en un Glifo y sufre ${glyphDmg} de daño.`, 'player', glyphEl);
+      else if (glyphEl === 'earth') sfx.earth();
+      else sfx.water();
+      const extraTag = glyphEl === 'earth' ? ' · -1 PM' : glyphEl === 'water' ? ' · -1 PA' : '';
+      spawnVfx(glyphEl === 'fire' ? 'explosion' : glyphEl === 'earth' ? 'quake' : 'storm', glyphEl, nextUnit.pos, nextUnit.pos);
+      spawnPopup(nextUnit.pos, `GLIFO -${glyphDmg}${extraTag}`, 'crit');
+      addLog(`${nextUnit.name} inicia turno en un Glifo de ${glyphEl === 'earth' ? 'Tierra (-1 PM acum.)' : glyphEl === 'water' ? 'Agua (-1 PA acum.)' : 'Fuego'} y sufre ${glyphDmg} de daño.`, 'player', glyphEl);
+    }
+    if (infestedDmg > 0) {
+      sfx.earth();
+      spawnVfx('spore_cloud', 'water', nextUnit.pos, nextUnit.pos, getAoeTiles(nextUnit.pos, 'diamond1'));
+      spawnPopup(nextUnit.pos, `INFESTADO -${infestedDmg}`, 'crit');
+      addLog(`${nextUnit.name} inicia turno en Zona Infestada: -${infestedDmg} y Veneno (${infestedPoisonVal}/t).`, 'player', 'water');
     }
     if (pmPenalty > 0) {
       spawnPopup(nextUnit.pos, `-${pmPenalty} PM`, 'status');
@@ -4887,7 +5247,7 @@ export default function App() {
                 const nextHp = Math.max(0, occ.hp - (gTile.damage - shieldAbs));
                 localUnits = localUnits.map((u) =>
                   u.id === occ.id
-                    ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses) }
+                    ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses, gTile.element) }
                     : u
                 );
                 flashUnit(occ.id);
@@ -5792,7 +6152,7 @@ export default function App() {
                 const nextHp = Math.max(0, occ.hp - (gTile.damage - shieldAbs));
                 localUnits = localUnits.map((u) =>
                   u.id === occ.id
-                    ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses) }
+                    ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses, gTile.element) }
                     : u
                 );
                 flashUnit(occ.id);
@@ -5938,7 +6298,7 @@ export default function App() {
                 const nextHp = Math.max(0, occ.hp - (gTile.damage - shieldAbs));
                 localUnits = localUnits.map((u) =>
                   u.id === occ.id
-                    ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses) }
+                    ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses, gTile.element) }
                     : u
                 );
                 flashUnit(occ.id);
@@ -5999,7 +6359,7 @@ export default function App() {
               const nextHp = Math.max(0, curT.hp - (gTile.damage - shieldAbs));
               localUnits = localUnits.map((u) =>
                 u.id === hitUnit.id
-                  ? { ...u, hp: nextHp, shield: curT.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses) }
+                  ? { ...u, hp: nextHp, shield: curT.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses, gTile.element) }
                   : u
               );
               flashUnit(hitUnit.id);
@@ -6122,12 +6482,14 @@ export default function App() {
             });
             const shieldAbs = Math.min(occ.shield, calc.amount);
             const nextHp = Math.max(0, occ.hp - (calc.amount - shieldAbs));
+            const nextStatuses = nextHp > 0 ? applyBombElementDebuff(occ.statuses, bm.element) : occ.statuses;
+            const debuffTag = bm.element === 'earth' ? ' · -1 PM' : bm.element === 'water' ? ' · -1 PA' : '';
             localUnits = localUnits.map((u) =>
-              u.id === occ.id ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0 } : u
+              u.id === occ.id ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0, statuses: nextStatuses } : u
             );
             flashUnit(occ.id);
-            spawnPopup(occ.pos, `-${calc.amount}${calc.isCrit ? '!' : ''}`, 'crit');
-            addLog(`Detonación en ${occ.name} (-${calc.amount}${detonatedBombs.length > 1 ? `, cadena de ${detonatedBombs.length}` : ''}).`, 'player', bm.element);
+            spawnPopup(occ.pos, `-${calc.amount}${calc.isCrit ? '!' : ''}${debuffTag}`, 'crit');
+            addLog(`Detonación en ${occ.name} (-${calc.amount}${debuffTag}${detonatedBombs.length > 1 ? `, cadena de ${detonatedBombs.length}` : ''}).`, 'player', bm.element);
           }
         }
 
@@ -6210,6 +6572,743 @@ export default function App() {
         return;
       }
 
+      // 3c. Colt: Recargar Escopeta (+1 cartucho máx. 4, +1 PM, +5% escudo, 2/turno)
+      if (spell.coltReloadAction) {
+        const nextAmmo = Math.min(4, (caster.shotgunAmmo ?? 0) + 1);
+        const nextUnlocked = nextAmmo >= 4 ? true : Boolean(caster.shotgunUnlocked);
+        const shieldGain = Math.max(10, Math.round(caster.maxHp * 0.05));
+        localUnits = localUnits.map((u) =>
+          u.id === caster.id
+            ? {
+                ...u,
+                shotgunAmmo: nextAmmo,
+                shotgunUnlocked: nextUnlocked,
+                shield: u.shield + shieldGain,
+                pm: u.pm + 1,
+              }
+            : u
+        );
+        setUnits(localUnits);
+        sfx.shield();
+        spawnVfx('shield', 'fire', caster.pos, caster.pos);
+        const readyText =
+          nextAmmo >= 4
+            ? '¡4/4! ESCOPETA +1 PM'
+            : `CART. ${nextAmmo}/4 · +1 PM · +${shieldGain} ESC.`;
+        spawnPopup(caster.pos, readyText, nextAmmo >= 4 ? 'crit' : 'shield');
+        addLog(
+          `${caster.name} recarga un cartucho (${nextAmmo}/4), gana +1 PM y +${shieldGain} de escudo (5%).${nextAmmo >= 4 ? ' ¡Escopeta lista!' : ''}`,
+          'player',
+          'fire'
+        );
+        await sleep(240);
+        setPhase('player_turn');
+        return;
+      }
+
+      // 3d. Colt: Cambio de Modo (Modo Diablo +15% daño / Ojo de Halcón +2 alcance)
+      if (spell.coltToggleModeAction) {
+        const nextMode: 'diablo' | 'halcon' =
+          (caster.coltMode ?? 'diablo') === 'halcon' ? 'diablo' : 'halcon';
+        localUnits = localUnits.map((u) =>
+          u.id === caster.id ? { ...u, coltMode: nextMode } : u
+        );
+        setUnits(localUnits);
+        sfx.portalWarp();
+        spawnVfx(nextMode === 'halcon' ? 'hawk_eye' : 'shield', nextMode === 'halcon' ? 'air' : 'fire', caster.pos, caster.pos);
+        spawnPopup(
+          caster.pos,
+          nextMode === 'halcon' ? 'OJO DE HALCÓN (+2 ALC.)' : 'MODO DIABLO (+15% DAÑO)',
+          'portal'
+        );
+        addLog(
+          nextMode === 'halcon'
+            ? `${caster.name} activa Ojo de Halcón: +2 de alcance en sus hechizos.`
+            : `${caster.name} activa Modo Diablo: +15% de daño en todos sus hechizos.`,
+          'player',
+          nextMode === 'halcon' ? 'air' : 'fire'
+        );
+        await sleep(220);
+        setPhase('player_turn');
+        return;
+      }
+
+      // 3e. Colt: Ataúd Maldito (invoca ataúd con glifo radio 3 que repite daño a hasta 4 enemigos encadenados)
+      if (spell.coltSummonCoffinAction) {
+        const coffinHp = Math.max(120, Math.round(caster.maxHp * 0.65));
+        const newCoffin: Unit = {
+          id: nextId('coffin'),
+          name: 'Ataúd Maldito',
+          title: 'Glifo · 4 Cadenas',
+          team: 'player',
+          archetype: 'colt_coffin',
+          isSummon: true,
+          isColtCoffin: true,
+          ownerId: caster.id,
+          element: 'earth',
+          pos: { ...finalPos },
+          facing: 'right',
+          hp: coffinHp,
+          maxHp: coffinHp,
+          shield: 0,
+          pa: 0,
+          maxPa: 0,
+          pm: 0,
+          maxPm: 0,
+          atk: 0,
+          level: caster.level,
+          portrait: GAME_ASSETS.gunslingerPortrait,
+          statuses: [],
+          cooldowns: {},
+          alive: true,
+        };
+        // Replace any previous coffin owned by Colt
+        localUnits = [...localUnits.filter((u) => !(u.isColtCoffin && u.ownerId === caster.id)), newCoffin];
+        setUnits(localUnits);
+        sfx.earth();
+        triggerHeavyShake();
+        spawnVfx('quake', 'earth', finalPos, finalPos);
+        spawnPopup(finalPos, '¡ATAÚD MALDITO!', 'portal');
+        addLog(
+          `${caster.name} invoca el Ataúd Maldito (glifo radio 3): todo daño que reciba se repite hasta en 4 enemigos encadenados.`,
+          'player',
+          'earth'
+        );
+        await sleep(260);
+        setPhase('player_turn');
+        return;
+      }
+
+      // 3f. Morwen: Hongo Maldito (max 4, poisons enemies in diamond1 immediately & each turn!)
+      if (spell.sporePlantMushroom) {
+        const mushHp = Math.max(85, Math.round(caster.maxHp * 0.4));
+        const newMush: Unit = {
+          id: nextId('mush'),
+          name: 'Hongo Maldito',
+          title: 'Esporas · Veneno r1',
+          team: 'player',
+          archetype: 'spore_mushroom',
+          isSummon: true,
+          isSporeMushroom: true,
+          ownerId: caster.id,
+          element: 'earth',
+          pos: { ...finalPos },
+          facing: 'right',
+          hp: mushHp,
+          maxHp: mushHp,
+          shield: 0,
+          pa: 0,
+          maxPa: 0,
+          pm: 0,
+          maxPm: 0,
+          atk: 0,
+          level: caster.level,
+          portrait: GAME_ASSETS.sporeNecromancerPortrait,
+          statuses: [],
+          cooldowns: {},
+          alive: true,
+        };
+        const existingMush = localUnits.filter((u) => u.alive && u.isSporeMushroom && u.ownerId === caster.id);
+        const keptMushIds = new Set(existingMush.slice(-14).map((m) => m.id));
+        localUnits = [
+          ...localUnits.filter((u) => !(u.isSporeMushroom && u.ownerId === caster.id) || keptMushIds.has(u.id)),
+          newMush,
+        ];
+        const sporeTiles = getAoeTiles(finalPos, 'diamond1');
+        let poisonedCount = 0;
+        localUnits = localUnits.map((u) => {
+          if (!u.alive || u.team !== 'enemy' || manhattan(u.pos, finalPos) > 1) return u;
+          poisonedCount += 1;
+          const filtered = u.statuses.filter((s) => s.type !== 'poison');
+          return { ...u, statuses: [...filtered, { type: 'poison', turns: 3, value: 14 }] };
+        });
+        setUnits(localUnits);
+        sfx.earth();
+        spawnVfx('spore_cloud', 'earth', finalPos, finalPos, sporeTiles);
+        spawnPopup(finalPos, poisonedCount > 0 ? `¡HONGO! (${poisonedCount} ven.)` : '¡HONGO PLANTADO!', 'portal');
+        addLog(
+          `${caster.name} planta un Hongo Maldito${poisonedCount > 0 ? ` y sus esporas envenenan a ${poisonedCount} enemigo(s)` : ''}.`,
+          'player',
+          'earth'
+        );
+        await sleep(240);
+        setPhase('player_turn');
+        return;
+      }
+
+      // 3g. Morwen: Coraza de Raíces (+25% shield + +10% per active mushroom)
+      if (spell.sporeBoneArmor) {
+        const mushCount = localUnits.filter((u) => u.alive && u.isSporeMushroom && u.ownerId === caster.id).length;
+        const pct = 0.25 + mushCount * 0.1;
+        const shieldGain = Math.round(caster.maxHp * pct);
+        localUnits = localUnits.map((u) =>
+          u.id === caster.id ? { ...u, shield: u.shield + shieldGain } : u
+        );
+        setUnits(localUnits);
+        sfx.shield();
+        spawnVfx('shield', 'earth', caster.pos, caster.pos);
+        spawnPopup(caster.pos, `+${shieldGain} ESC. (${Math.round(pct * 100)}%)`, 'shield');
+        addLog(
+          `${caster.name} invoca Coraza de Raíces: +${shieldGain} de escudo (${mushCount} hongo(s) activo(s)).`,
+          'player',
+          'earth'
+        );
+        await sleep(240);
+        setPhase('player_turn');
+        return;
+      }
+
+      // 3h. Morwen: Estallido Fúngico (detonates ALL planted mushrooms in diamond2 for 42 dmg + poison 18/t 3t)
+      if (spell.sporeDetonateMushrooms) {
+        const mushrooms = localUnits.filter((u) => u.alive && u.isSporeMushroom && u.ownerId === caster.id);
+        if (mushrooms.length === 0) {
+          spawnPopup(caster.pos, '¡SIN HONGOS!', 'status');
+          addLog(`${caster.name} no tiene Hongos Malditos plantados para detonar.`, 'player', 'earth');
+          await sleep(180);
+          setPhase('player_turn');
+          return;
+        }
+        const dmgByEnemy = new Map<string, number>();
+        mushrooms.forEach((mush) => {
+          const tiles = getAoeTiles(mush.pos, 'diamond2');
+          spawnVfx('spore_cloud', 'fire', mush.pos, mush.pos, tiles);
+          spawnVfx('explosion', 'fire', mush.pos, mush.pos);
+          localUnits.forEach((en) => {
+            if (en.alive && en.team === 'enemy' && manhattan(en.pos, mush.pos) <= 2) {
+              dmgByEnemy.set(en.id, (dmgByEnemy.get(en.id) ?? 0) + 42);
+            }
+          });
+        });
+        const mushIds = new Set(mushrooms.map((m) => m.id));
+        localUnits = localUnits
+          .filter((u) => !mushIds.has(u.id))
+          .map((u) => {
+            const totalDmg = dmgByEnemy.get(u.id);
+            if (!totalDmg) return u;
+            const sAbs = Math.min(u.shield, totalDmg);
+            const hDmg = totalDmg - sAbs;
+            const nHp = Math.max(0, u.hp - hDmg);
+            const filtered = u.statuses.filter((s) => s.type !== 'poison');
+            return {
+              ...u,
+              hp: nHp,
+              shield: u.shield - sAbs,
+              alive: nHp > 0,
+              statuses: nHp > 0 ? [...filtered, { type: 'poison', turns: 3, value: 18 }] : filtered,
+            };
+          });
+        setUnits(localUnits);
+        sfx.fire();
+        triggerHeavyShake();
+        dmgByEnemy.forEach((dmg, enId) => {
+          const en = localUnits.find((u) => u.id === enId);
+          if (en) spawnPopup(en.pos, `-${dmg} · VENENO 18/t`, 'crit');
+        });
+        addLog(
+          `¡${caster.name} detona ${mushrooms.length} Hongo(s) Maldito(s) propagando esporas tóxicas a ${dmgByEnemy.size} enemigo(s)!`,
+          'player',
+          'fire'
+        );
+        await sleep(320);
+        const out = checkBattleOutcome(localUnits, dungeon, stageIdx);
+        if (out === 'stage_clear') { sfx.victory(); setPhase('stage_clear'); return; }
+        if (out === 'victory') { sfx.victory(); applyVictoryRewards(dungeon); setPhase('victory'); return; }
+        setPhase('player_turn');
+        return;
+      }
+
+      // 3i. Morwen: Epidemia (hits EVERY poisoned enemy TWICE + spreads poison radius 2)
+      if (spell.sporeEpidemicAction) {
+        const poisonedSources = localUnits.filter(
+          (u) => u.alive && u.team === 'enemy' && u.statuses.some((s) => s.type === 'poison')
+        );
+        if (poisonedSources.length === 0) {
+          spawnPopup(caster.pos, '¡SIN ENVENENADOS!', 'status');
+          addLog('No hay enemigos envenenados para desatar la Epidemia.', 'player', 'air');
+          await sleep(180);
+          setPhase('player_turn');
+          return;
+        }
+        const spreadTargets = new Set<string>();
+        const instantDmgMap = new Map<string, number>();
+        poisonedSources.forEach((src) => {
+          const pSt = src.statuses.find((s) => s.type === 'poison');
+          const tick = Math.max(14, pSt?.value ?? 14) * 2;
+          instantDmgMap.set(src.id, tick);
+          const near = localUnits.filter(
+            (e) => e.alive && e.team === 'enemy' && e.id !== src.id && manhattan(e.pos, src.pos) <= 2
+          );
+          if (near.length > 0) {
+            spawnVfx('spore_contagion', 'air', src.pos, src.pos, near.map((n) => n.pos));
+            near.forEach((n) => spreadTargets.add(n.id));
+          } else {
+            spawnVfx('spore_cloud', 'air', src.pos, src.pos, getAoeTiles(src.pos, 'diamond1'));
+          }
+        });
+        // Hit 1
+        localUnits = localUnits.map((u) => {
+          if (!u.alive || u.team !== 'enemy') return u;
+          const dmg = instantDmgMap.get(u.id) ?? 0;
+          if (dmg === 0) return u;
+          const sAbs = Math.min(u.shield, dmg);
+          const hDmg = dmg - sAbs;
+          const nHp = Math.max(0, u.hp - hDmg);
+          return { ...u, hp: nHp, shield: u.shield - sAbs, alive: nHp > 0 };
+        });
+        setUnits(localUnits);
+        sfx.water();
+        triggerShake();
+        instantDmgMap.forEach((dmg, enId) => {
+          const en = localUnits.find((u) => u.id === enId);
+          if (en) spawnPopup(en.pos, `EPIDEMIA 1/2 -${dmg}`, 'crit');
+        });
+        await sleep(240);
+        // Hit 2 + Contagion spread
+        localUnits = localUnits.map((u) => {
+          if (!u.alive || u.team !== 'enemy') return u;
+          const dmg = instantDmgMap.get(u.id) ?? 0;
+          const getsSpread = spreadTargets.has(u.id);
+          if (dmg === 0 && !getsSpread) return u;
+          const sAbs = Math.min(u.shield, dmg);
+          const hDmg = dmg - sAbs;
+          const nHp = Math.max(0, u.hp - hDmg);
+          const nextSt = getsSpread && nHp > 0
+            ? [...u.statuses.filter((s) => s.type !== 'poison'), { type: 'poison' as const, turns: 3, value: 16 }]
+            : u.statuses;
+          return { ...u, hp: nHp, shield: u.shield - sAbs, alive: nHp > 0, statuses: nextSt };
+        });
+        setUnits(localUnits);
+        sfx.water();
+        triggerHeavyShake();
+        instantDmgMap.forEach((dmg, enId) => {
+          const en = localUnits.find((u) => u.id === enId);
+          if (en) spawnPopup(en.pos, `EPIDEMIA 2/2 -${dmg}`, 'crit');
+        });
+        spreadTargets.forEach((enId) => {
+          if (instantDmgMap.has(enId)) return;
+          const en = localUnits.find((u) => u.id === enId);
+          if (en) spawnPopup(en.pos, '¡CONTAGIO 16/t!', 'status');
+        });
+        addLog(
+          `¡Epidemia golpea 2 VECES a ${poisonedSources.length} enemigo(s) envenenado(s) y contagia a ${spreadTargets.size} más!`,
+          'player',
+          'air'
+        );
+        await sleep(340);
+        const out = checkBattleOutcome(localUnits, dungeon, stageIdx);
+        if (out === 'stage_clear') { sfx.victory(); setPhase('stage_clear'); return; }
+        if (out === 'victory') { sfx.victory(); applyVictoryRewards(dungeon); setPhase('victory'); return; }
+        setPhase('player_turn');
+        return;
+      }
+
+      // 3j. Morwen: Invocar Espora (summons playable Hongo Viviente with its own turn!)
+      if (spell.sporeSummonLivingAction) {
+        const livingId = nextId('espora');
+        const prevOrder = [...turnOrderRef.current].filter((id) => {
+          const u = localUnits.find((x) => x.id === id);
+          return !(u && u.isSummon && u.archetype === 'spore_living_shroom' && u.ownerId === caster.id);
+        });
+        localUnits = localUnits.filter(
+          (u) => !(u.isSummon && u.archetype === 'spore_living_shroom' && u.ownerId === caster.id)
+        );
+        const livingHp = LIVING_SHROOM_DEF.baseHp + caster.level * LIVING_SHROOM_DEF.hpPerLevel;
+        const livingShroom: Unit = {
+          id: livingId,
+          name: LIVING_SHROOM_DEF.name,
+          title: LIVING_SHROOM_DEF.title,
+          team: 'player',
+          archetype: 'spore_living_shroom',
+          isSummon: true,
+          ownerId: caster.id,
+          element: 'earth',
+          pos: { ...finalPos },
+          facing: finalPos.x >= caster.pos.x ? 'right' : 'left',
+          hp: livingHp,
+          maxHp: livingHp,
+          shield: 0,
+          pa: LIVING_SHROOM_DEF.basePa,
+          maxPa: LIVING_SHROOM_DEF.basePa,
+          pm: LIVING_SHROOM_DEF.basePm,
+          maxPm: LIVING_SHROOM_DEF.basePm,
+          atk: LIVING_SHROOM_DEF.baseAtk + caster.level * LIVING_SHROOM_DEF.atkPerLevel,
+          level: caster.level,
+          fungalGrowth: 0,
+          portrait: LIVING_SHROOM_DEF.portrait,
+          statuses: [],
+          cooldowns: {},
+          alive: true,
+        };
+        localUnits.push(livingShroom);
+        const casterIdxInOrder = prevOrder.indexOf(caster.id);
+        const nextOrder = [...prevOrder];
+        if (casterIdxInOrder >= 0) nextOrder.splice(casterIdxInOrder + 1, 0, livingId);
+        else nextOrder.push(livingId);
+        setUnits(localUnits);
+        setTurnOrder(nextOrder);
+        sfx.portalWarp();
+        spawnVfx('spore_cloud', 'earth', finalPos, finalPos, getAoeTiles(finalPos, 'diamond2'));
+        spawnPopup(finalPos, '¡HONGO VIVIENTE!', 'portal');
+        addLog(
+          `¡${caster.name} invoca un Hongo Viviente (${livingHp} PV · 6 PA · 3 PM) con turno propio!`,
+          'player',
+          'earth'
+        );
+        await sleep(260);
+        setPhase('player_turn');
+        return;
+      }
+
+      // 3j2. Morwen: Hongo Ancestral (5 PA, immobile giant mushroom with its own turn!)
+      if (spell.sporeSummonGiantAction) {
+        const giantId = nextId('ancestral');
+        const prevOrder = [...turnOrderRef.current].filter((id) => {
+          const u = localUnits.find((x) => x.id === id);
+          return !(u && u.isSummon && u.isGiantMushroom && u.ownerId === caster.id);
+        });
+        localUnits = localUnits.filter(
+          (u) => !(u.isSummon && u.isGiantMushroom && u.ownerId === caster.id)
+        );
+        const giantHp = GIANT_MUSHROOM_DEF.baseHp + caster.level * GIANT_MUSHROOM_DEF.hpPerLevel;
+        const giantShroom: Unit = {
+          id: giantId,
+          name: GIANT_MUSHROOM_DEF.name,
+          title: GIANT_MUSHROOM_DEF.title,
+          team: 'player',
+          archetype: 'giant_mushroom',
+          isSummon: true,
+          isGiantMushroom: true,
+          ownerId: caster.id,
+          element: 'earth',
+          pos: { ...finalPos },
+          facing: 'right',
+          hp: giantHp,
+          maxHp: giantHp,
+          shield: 0,
+          pa: GIANT_MUSHROOM_DEF.basePa,
+          maxPa: GIANT_MUSHROOM_DEF.basePa,
+          pm: 0,
+          maxPm: 0,
+          atk: 0,
+          level: caster.level,
+          portrait: GIANT_MUSHROOM_DEF.portrait,
+          statuses: [],
+          cooldowns: {},
+          alive: true,
+        };
+        localUnits.push(giantShroom);
+        const casterIdxInOrder = prevOrder.indexOf(caster.id);
+        const nextOrder = [...prevOrder];
+        if (casterIdxInOrder >= 0) nextOrder.splice(casterIdxInOrder + 1, 0, giantId);
+        else nextOrder.push(giantId);
+        setUnits(localUnits);
+        setTurnOrder(nextOrder);
+        sfx.earth();
+        triggerHeavyShake();
+        spawnVfx('spore_cloud', 'earth', finalPos, finalPos, getAoeTiles(finalPos, 'diamond2'));
+        spawnPopup(finalPos, '¡HONGO ANCESTRAL!', 'portal');
+        addLog(
+          `¡${caster.name} invoca un Hongo Ancestral gigante (${giantHp} PV · 5 PA · 0 PM)! Usa Revivir Alma en su turno.`,
+          'player',
+          'earth'
+        );
+        await sleep(280);
+        setPhase('player_turn');
+        return;
+      }
+
+      // 3j3. Hongo Ancestral: Revivir Alma (5 PA, sacrifices itself to transform into the last dead enemy OR ally!)
+      if (spell.giantReviveLastDeadAction) {
+        const deadSnap = lastDeadUnitRef.current;
+        if (!deadSnap) {
+          // Refund PA so player doesn't waste the turn
+          localUnits = localUnits.map((u) =>
+            u.id === caster.id ? { ...u, pa: u.pa + spell.paCost } : u
+          );
+          setUnits(localUnits);
+          spawnPopup(caster.pos, '¡NADIE HA MUERTO AÚN!', 'status');
+          addLog('El Hongo Ancestral aún no siente ningún alma caída para revivir.', 'player', 'air');
+          await sleep(200);
+          setPhase('player_turn');
+          return;
+        }
+        const isHeroSnap = deadSnap.team === 'player' && !deadSnap.isSummon;
+        const revivedUnit: Unit = {
+          ...deadSnap,
+          id: caster.id,
+          team: 'player',
+          pos: { ...caster.pos },
+          facing: caster.facing,
+          hp: deadSnap.maxHp,
+          shield: 0,
+          pa: deadSnap.maxPa,
+          maxPa: deadSnap.maxPa,
+          pm: deadSnap.maxPm,
+          maxPm: deadSnap.maxPm,
+          alive: true,
+          isSummon: false,
+          isGiantMushroom: false,
+          isRevivedUnit: true,
+          ownerId: caster.ownerId,
+          revivedSourceHeroId: isHeroSnap ? deadSnap.id : undefined,
+          statuses: [],
+          cooldowns: {},
+          castsThisTurn: 0,
+          spellCastsThisTurn: {},
+          hitsByTarget: {},
+        };
+        localUnits = localUnits.map((u) => (u.id === caster.id ? revivedUnit : u));
+        setUnits(localUnits);
+        sfx.portalWarp();
+        triggerHeavyShake();
+        spawnVfx('portal_burst', 'air', caster.pos, caster.pos);
+        spawnVfx('spore_cloud', 'water', caster.pos, caster.pos, getAoeTiles(caster.pos, 'diamond2'));
+        spawnPopup(caster.pos, `¡REVIVE: ${deadSnap.name.toUpperCase()}!`, 'portal');
+        addLog(
+          `¡El Hongo Ancestral se sacrifica y se transforma en ${deadSnap.name} (${deadSnap.maxHp} PV · ${deadSnap.maxPa} PA · ${deadSnap.maxPm} PM · ATK ${deadSnap.atk + (deadSnap.equipBonusAtk ?? 0)}) en tu bando!`,
+          'player',
+          'air'
+        );
+        await sleep(320);
+        setPhase('player_turn');
+        return;
+      }
+
+      // 3j4. Hongo Ancestral: Sacrificio Vital (dies, releasing 50% of current HP in diamond3: heals allies / damages enemies)
+      if (spell.giantVitalSacrificeAction) {
+        const halfHp = Math.max(1, Math.round(caster.hp * 0.5));
+        const blastTiles = getAoeTiles(caster.pos, 'diamond3');
+        let healedCount = 0;
+        let damagedCount = 0;
+        const popupsToSpawn: Array<{ pos: GridPos; text: string; tone: FloatingPopup['kind'] }> = [];
+        localUnits = localUnits.map((u) => {
+          if (u.id === caster.id) {
+            return { ...u, hp: 0, alive: false };
+          }
+          if (!u.alive || u.isSporeMushroom) return u;
+          if (manhattan(u.pos, caster.pos) > 3) return u;
+          if (u.team === 'player') {
+            const nextHp = Math.min(u.maxHp, u.hp + halfHp);
+            const actualHeal = nextHp - u.hp;
+            healedCount += 1;
+            popupsToSpawn.push({ pos: u.pos, text: `+${actualHeal} PV`, tone: 'heal' });
+            return { ...u, hp: nextHp };
+          }
+          const sAbs = Math.min(u.shield, halfHp);
+          const hDmg = halfHp - sAbs;
+          const nHp = Math.max(0, u.hp - hDmg);
+          damagedCount += 1;
+          popupsToSpawn.push({ pos: u.pos, text: `-${halfHp}`, tone: 'crit' });
+          return { ...u, hp: nHp, shield: u.shield - sAbs, alive: nHp > 0 };
+        });
+        setUnits(localUnits);
+        sfx.heal();
+        triggerHeavyShake();
+        spawnVfx('spore_cloud', 'earth', caster.pos, caster.pos, blastTiles);
+        spawnVfx('explosion', 'earth', caster.pos, caster.pos);
+        spawnPopup(caster.pos, `¡SACRIFICIO (${halfHp} PV)!`, 'portal');
+        popupsToSpawn.forEach((p) => spawnPopup(p.pos, p.text, p.tone));
+        addLog(
+          `¡El Hongo Ancestral se sacrifica y libera ${halfHp} PV en radio 3: cura a ${healedCount} aliado(s) e inflige ${halfHp} daño a ${damagedCount} enemigo(s)!`,
+          'player',
+          'earth'
+        );
+        await sleep(340);
+        const out = checkBattleOutcome(localUnits, dungeon, stageIdx);
+        if (out === 'stage_clear') { sfx.victory(); setPhase('stage_clear'); return; }
+        if (out === 'victory') { sfx.victory(); applyVictoryRewards(dungeon); setPhase('victory'); return; }
+        advanceTurnRef.current();
+        return;
+      }
+
+      // 3k. Hongo Viviente: Devorar Hongos (eats ALL other mushrooms, grows bigger, heals +15% each, boosts burst!)
+      if (spell.mushroomDevourAction) {
+        const mushOwner = caster.ownerId ?? caster.id;
+        const otherMush = localUnits.filter((u) => u.alive && u.isSporeMushroom && u.ownerId === mushOwner);
+        if (otherMush.length === 0) {
+          spawnPopup(caster.pos, '¡NO HAY MÁS HONGOS!', 'status');
+          addLog('No hay otros Hongos Malditos en el mapa para devorar.', 'player', 'earth');
+          await sleep(180);
+          setPhase('player_turn');
+          return;
+        }
+        const eatenCount = otherMush.length;
+        const eatenIds = new Set(otherMush.map((m) => m.id));
+        const nextGrowth = (caster.fungalGrowth ?? 0) + eatenCount;
+        const healGain = Math.round(caster.maxHp * 0.15 * eatenCount);
+        spawnVfx(
+          'spore_contagion',
+          'earth',
+          caster.pos,
+          caster.pos,
+          otherMush.map((m) => m.pos)
+        );
+        localUnits = localUnits
+          .filter((u) => !eatenIds.has(u.id))
+          .map((u) =>
+            u.id === caster.id
+              ? {
+                  ...u,
+                  hp: Math.min(u.maxHp, u.hp + healGain),
+                  fungalGrowth: nextGrowth,
+                  sporeFormTurns: Math.max(u.sporeFormTurns ?? 1, 2),
+                }
+              : u
+          );
+        setUnits(localUnits);
+        sfx.heal();
+        triggerHeavyShake();
+        spawnPopup(caster.pos, `¡CRECE +${eatenCount}! +${healGain} PV`, 'crit');
+        addLog(
+          `¡${caster.name} devora ${eatenCount} Hongo(s) Maldito(s)! Crece (+${nextGrowth} total), recupera +${healGain} PV y potencia el estallido y veneno.`,
+          'player',
+          'earth'
+        );
+        await sleep(260);
+        setPhase('player_turn');
+        return;
+      }
+
+      // 3l. Hongo Viviente: Estallar Esporas (massive diamond3 poison burst scaled by fungalGrowth!)
+      if (spell.mushroomBurstAction) {
+        const growth = caster.fungalGrowth ?? 0;
+        const blastDmg = 65 + growth * 40;
+        const poisonVal = 20 + growth * 14;
+        const blastTiles = getAoeTiles(caster.pos, 'diamond3');
+        spawnVfx('spore_cloud', 'fire', caster.pos, caster.pos, blastTiles);
+        spawnVfx('explosion', 'fire', caster.pos, caster.pos);
+        const hitEnemies = localUnits.filter(
+          (u) => u.alive && u.team === 'enemy' && manhattan(u.pos, caster.pos) <= 3
+        );
+        const hitIds = new Set(hitEnemies.map((e) => e.id));
+        const isLivingSummon = caster.archetype === 'spore_living_shroom';
+        localUnits = localUnits.map((u) => {
+          if (u.id === caster.id) {
+            return { ...u, sporeFormTurns: 0, fungalGrowth: 0, alive: isLivingSummon ? false : u.alive };
+          }
+          if (!hitIds.has(u.id)) return u;
+          const sAbs = Math.min(u.shield, blastDmg);
+          const hDmg = blastDmg - sAbs;
+          const nHp = Math.max(0, u.hp - hDmg);
+          const filtered = u.statuses.filter((s) => s.type !== 'poison');
+          return {
+            ...u,
+            hp: nHp,
+            shield: u.shield - sAbs,
+            alive: nHp > 0,
+            statuses: nHp > 0 ? [...filtered, { type: 'poison', turns: 3, value: poisonVal }] : filtered,
+          };
+        });
+        setUnits(localUnits);
+        sfx.fire();
+        triggerHeavyShake();
+        spawnPopup(caster.pos, `¡ESTALLIDO +${growth}!`, 'crit');
+        hitEnemies.forEach((en) => spawnPopup(en.pos, `-${blastDmg} · VEN ${poisonVal}/t`, 'crit'));
+        addLog(
+          `¡${caster.name} estalla (+${growth}): ${blastDmg} daño y veneno ${poisonVal}/t (3t) en ${hitEnemies.length} enemigo(s)!`,
+          'player',
+          'fire'
+        );
+        await sleep(340);
+        const out = checkBattleOutcome(localUnits, dungeon, stageIdx);
+        if (out === 'stage_clear') { sfx.victory(); setPhase('stage_clear'); return; }
+        if (out === 'victory') { sfx.victory(); applyVictoryRewards(dungeon); setPhase('victory'); return; }
+        if (isLivingSummon) {
+          advanceTurnRef.current();
+          return;
+        }
+        setPhase('player_turn');
+        return;
+      }
+
+      // 3m. Forma Hongo: Replantar Lluvia (leaves a fresh mushroom, activates Lluvia de Esporas diamond2 + spawns 2 mushrooms, reverts Morwen)
+      if (spell.mushroomReplantRainAction) {
+        const rainCenter = { ...finalPos };
+        const rainTiles = getAoeTiles(rainCenter, 'diamond2');
+        spawnVfx('spore_rain', 'air', rainCenter, rainCenter, rainTiles);
+        const dmgVal = 26;
+        const hitEnemies = localUnits.filter(
+          (u) => u.alive && u.team === 'enemy' && manhattan(u.pos, rainCenter) <= 2
+        );
+        const hitIds = new Set(hitEnemies.map((e) => e.id));
+        localUnits = localUnits.map((u) => {
+          if (u.id === caster.id) {
+            return { ...u, sporeFormTurns: 0, fungalGrowth: 0 };
+          }
+          if (!hitIds.has(u.id)) return u;
+          const sAbs = Math.min(u.shield, dmgVal);
+          const hDmg = dmgVal - sAbs;
+          const nHp = Math.max(0, u.hp - hDmg);
+          const filtered = u.statuses.filter((s) => s.type !== 'poison');
+          return {
+            ...u,
+            hp: nHp,
+            shield: u.shield - sAbs,
+            alive: nHp > 0,
+            statuses: nHp > 0 ? [...filtered, { type: 'poison', turns: 2, value: 12 }] : filtered,
+          };
+        });
+        const freeRainTiles = rainTiles.filter(
+          (t) =>
+            !obstacles.some((o) => o.x === t.x && o.y === t.y) &&
+            !unitAt(t, localUnits)
+        );
+        const toSpawn = freeRainTiles.slice(0, 2);
+        if (toSpawn.length > 0) {
+          const mushOwner = caster.ownerId ?? caster.id;
+          const existingMush = localUnits.filter((u) => u.alive && u.isSporeMushroom && u.ownerId === mushOwner);
+          const mushHp = Math.max(85, Math.round(caster.maxHp * 0.4));
+          const created = toSpawn.map((pos) => ({
+            id: nextId('mush'),
+            name: 'Hongo Maldito',
+            title: 'Esporas · Veneno r1',
+            team: 'player' as const,
+            archetype: 'spore_mushroom' as const,
+            isSummon: true,
+            isSporeMushroom: true,
+            ownerId: mushOwner,
+            element: 'earth' as const,
+            pos: { ...pos },
+            facing: 'right' as const,
+            hp: mushHp,
+            maxHp: mushHp,
+            shield: 0,
+            pa: 0,
+            maxPa: 0,
+            pm: 0,
+            maxPm: 0,
+            atk: 0,
+            level: caster.level,
+            portrait: GAME_ASSETS.sporeNecromancerPortrait,
+            statuses: [],
+            cooldowns: {},
+            alive: true,
+          }));
+          const combined = [...existingMush, ...created];
+          const keepIds = new Set(combined.slice(-15).map((m) => m.id));
+          localUnits = [
+            ...localUnits.filter((u) => !(u.isSporeMushroom && u.ownerId === mushOwner)),
+            ...combined.filter((m) => keepIds.has(m.id)),
+          ];
+          created.forEach((m) => spawnPopup(m.pos, '¡HONGO BROTA!', 'portal'));
+        }
+        setUnits(localUnits);
+        sfx.water();
+        triggerShake();
+        hitEnemies.forEach((en) => spawnPopup(en.pos, `-${dmgVal} · VEN 12/t`, 'status'));
+        addLog(
+          `¡${caster.name} se replanta y desata Lluvia de Esporas (radio 2): ${hitEnemies.length} enemigo(s) envenenados y brotan ${toSpawn.length} hongo(s)!`,
+          'player',
+          'air'
+        );
+        await sleep(320);
+        const out = checkBattleOutcome(localUnits, dungeon, stageIdx);
+        if (out === 'stage_clear') { sfx.victory(); setPhase('stage_clear'); return; }
+        if (out === 'victory') { sfx.victory(); applyVictoryRewards(dungeon); setPhase('victory'); return; }
+        setPhase('player_turn');
+        return;
+      }
+
       // 4. Shield gain for caster (flat or % of max HP) + optional cardinal knockback (Leonidas's Guardia de Escudo)
       if (spell.shieldGain || spell.shieldSelfPercent) {
         const gain = spell.shieldSelfPercent
@@ -6222,6 +7321,27 @@ export default function App() {
           sfx.spartanGuard();
           spawnVfx('spartan_guard', 'earth', caster.pos, caster.pos);
           triggerHeavyShake();
+        } else if (spell.id === 'grito_esparta') {
+          sfx.spartanGuard();
+          spawnVfx('spartan_war_cry', 'fire', caster.pos, caster.pos);
+          triggerHeavyShake();
+        } else if (spell.id === 'aullido_manada') {
+          sfx.beastRoarLeap();
+          spawnVfx('wolf_howl', 'air', caster.pos, caster.pos);
+          triggerShake();
+        } else if (
+          spell.id === 'coraza_hollin' ||
+          spell.id === 'estasis_crono' ||
+          spell.id === 'infusion_arcana' ||
+          spell.id === 'velo_escarlata' ||
+          spell.id === 'pacto_ritmo' ||
+          spell.id === 'ginga_esquiva' ||
+          spell.id === 'escudo_prisma' ||
+          spell.id === 'respiro_viento' ||
+          spell.id === 'morwen_coraza'
+        ) {
+          sfx.shield();
+          spawnVfx('aura_shield_dome', spell.element, caster.pos, caster.pos);
         } else {
           sfx.shield();
           spawnVfx('shield', 'water', caster.pos, caster.pos);
@@ -6233,6 +7353,60 @@ export default function App() {
             'player',
             'earth'
           );
+        }
+      }
+
+      if (!spell.teleport && spell.targetMode === 'self') {
+        if (spell.healSelfPercent) {
+          const selfCaster = localUnits.find((u) => u.id === caster.id);
+          if (selfCaster && selfCaster.alive) {
+            const healAmt = Math.max(1, Math.round(selfCaster.maxHp * spell.healSelfPercent));
+            const nextHp = Math.min(selfCaster.maxHp, selfCaster.hp + healAmt);
+            const actualHeal = nextHp - selfCaster.hp;
+            localUnits = localUnits.map((u) =>
+              u.id === caster.id ? { ...u, hp: nextHp } : u
+            );
+            sfx.heal();
+            spawnVfx('heal', 'water', caster.pos, caster.pos);
+            spawnPopup(caster.pos, `+${actualHeal > 0 ? actualHeal : healAmt} PV`, 'heal');
+            addLog(`${caster.name} se cura +${healAmt} PV (${Math.round(spell.healSelfPercent * 100)}%) con ${spell.name}.`, 'player', 'water');
+          }
+        }
+        if (spell.applyStatus) {
+          const st = spell.applyStatus;
+          localUnits = localUnits.map((u) =>
+            u.id === caster.id
+              ? {
+                  ...u,
+                  statuses: [...u.statuses.filter((s) => s.type !== st.type), { ...st }],
+                }
+              : u
+          );
+          if (!spell.shieldGain && !spell.shieldSelfPercent) {
+            if (spell.id === 'grito_esparta') {
+              sfx.spartanGuard();
+              spawnVfx('spartan_war_cry', 'fire', caster.pos, caster.pos);
+              triggerHeavyShake();
+            } else if (spell.id === 'aullido_manada') {
+              sfx.beastRoarLeap();
+              spawnVfx('wolf_howl', 'air', caster.pos, caster.pos);
+              triggerShake();
+            } else {
+              spawnVfx('aura_shield_dome', spell.element, caster.pos, caster.pos);
+            }
+          }
+          spawnPopup(caster.pos, `${st.type === 'fury' ? `FURIA +${st.value}%` : st.type.toUpperCase()}`, 'crit');
+          addLog(`${caster.name} activa ${spell.name}: ${st.type === 'fury' ? `+${st.value}% daño (${st.turns}t)` : `${st.type} (${st.turns}t)`}.`, 'player', spell.element);
+        }
+        if (spell.gainsStylePoint) {
+          const curU = localUnits.find((u) => u.id === caster.id);
+          if (curU) {
+            const nextSt = Math.min(3, (curU.stylePoints ?? 0) + 1);
+            localUnits = localUnits.map((u) =>
+              u.id === caster.id ? { ...u, stylePoints: nextSt } : u
+            );
+            spawnPopup(caster.pos, `ESTILO ${nextSt}/3`, 'portal');
+          }
         }
       }
 
@@ -6353,7 +7527,7 @@ export default function App() {
                 const nextHp = Math.max(0, occ.hp - (gTile.damage - shieldAbs));
                 localUnits = localUnits.map((u) =>
                   u.id === occ.id
-                    ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses) }
+                    ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses, gTile.element) }
                     : u
                 );
                 flashUnit(occ.id);
@@ -6804,6 +7978,111 @@ export default function App() {
           sfx.air();
           spawnVfx('storm', spell.element, caster.pos, finalPos, via);
         }
+      } else if (spell.id === 'lluvia_kunais') {
+        const kunaiTiles = spell.aoe === 'single' ? [finalPos] : getAoeTiles(finalPos, spell.aoe);
+        sfx.slash();
+        sfx.air();
+        spawnVfx('kunai_rain', 'fire', caster.pos, finalPos, kunaiTiles);
+        triggerHeavyShake();
+      } else if (spell.id === 'dardo_venenoso_akane') {
+        sfx.slash();
+        sfx.water();
+        spawnVfx('poison_needle', 'earth', caster.pos, finalPos);
+        triggerShake();
+      } else if (spell.id === 'estocada_carmesi') {
+        sfx.slash();
+        spawnVfx('crimson_thrust', 'fire', caster.pos, finalPos);
+        triggerHeavyShake();
+      } else if (spell.id === 'lluvia_lanzas') {
+        const spearTiles = spell.aoe === 'single' ? [finalPos] : getAoeTiles(finalPos, spell.aoe);
+        sfx.slash();
+        sfx.earth();
+        spawnVfx('spear_rain', 'earth', caster.pos, finalPos, spearTiles);
+        triggerHeavyShake();
+      } else if (spell.id === 'trampa_cazador') {
+        const trapTiles = spell.aoe === 'single' ? [finalPos] : getAoeTiles(finalPos, spell.aoe);
+        sfx.earth();
+        spawnVfx('bone_trap', 'earth', caster.pos, finalPos, trapTiles);
+        triggerShake();
+      } else if (spell.id === 'mordida_vampirica') {
+        sfx.beastBite();
+        spawnVfx('fang_bite', 'fire', caster.pos, finalPos);
+        triggerHeavyShake();
+      } else if (spell.id === 'jabalina_bronce') {
+        sfx.spartanThrust();
+        spawnVfx('bronze_javelin', 'earth', caster.pos, finalPos);
+        triggerShake();
+      } else if (spell.id === 'carga_falange') {
+        sfx.spartanFireCharge();
+        spawnVfx('spartan_fire_charge', 'fire', caster.pos, finalPos);
+        triggerHeavyShake();
+      } else if (spell.id === 'rompe_escudos') {
+        const shatterTiles = spell.aoe === 'single' ? [finalPos] : getAoeTiles(finalPos, spell.aoe);
+        sfx.spartanGuard();
+        sfx.earth();
+        spawnVfx('shield_shatter', 'earth', caster.pos, finalPos, shatterTiles);
+        triggerHeavyShake();
+      } else if (spell.id === 'imantacion_polvora') {
+        sfx.air();
+        spawnVfx('magnet_pull', 'water', caster.pos, finalPos);
+        triggerShake();
+      } else if (spell.id === 'metralla_humo') {
+        const shardTiles = spell.aoe === 'single' ? [finalPos] : getAoeTiles(finalPos, spell.aoe);
+        sfx.fire();
+        spawnVfx('shrapnel_burst', 'fire', caster.pos, finalPos, shardTiles);
+        triggerHeavyShake();
+      } else if (spell.id === 'reloj_arena') {
+        sfx.air();
+        spawnVfx('hourglass_time', 'air', caster.pos, finalPos);
+        triggerShake();
+      } else if (spell.id === 'fisura_astral' || spell.id === 'paradoja_wakfu') {
+        sfx.dimensionalTornado();
+        spawnVfx('astral_rift', spell.element, caster.pos, finalPos);
+        triggerHeavyShake();
+      } else if (spell.id === 'ojo_plomo_colt') {
+        const rainTiles = spell.aoe === 'single' ? [finalPos] : getAoeTiles(finalPos, spell.aoe);
+        sfx.gunshot('yellow');
+        sfx.fire();
+        spawnVfx('cannon_rain', 'earth', caster.pos, finalPos, rainTiles);
+        triggerHeavyShake();
+      } else if (spell.id === 'rayo_ignea' || spell.id === 'erupcion_ceniza') {
+        const solarTiles = spell.aoe === 'single' ? [finalPos] : getAoeTiles(finalPos, spell.aoe);
+        sfx.fire();
+        spawnVfx('solar_flare', 'fire', caster.pos, finalPos, solarTiles);
+        triggerHeavyShake();
+      } else if (spell.id === 'ventisca_glacial' || spell.id === 'oleada_alquimica') {
+        const frostTiles = spell.aoe === 'single' ? [finalPos] : getAoeTiles(finalPos, spell.aoe);
+        sfx.water();
+        spawnVfx('blizzard_storm', spell.element, caster.pos, finalPos, frostTiles);
+        triggerShake();
+      } else if (spell.id === 'terremoto_runico' || spell.id === 'temblor_mineral') {
+        const spikeTiles = spell.aoe === 'single' ? [finalPos] : getAoeTiles(finalPos, spell.aoe);
+        sfx.earth();
+        spawnVfx('seismic_spikes', 'earth', caster.pos, finalPos, spikeTiles);
+        triggerHeavyShake();
+      } else if (spell.id === 'headspin_carmesi') {
+        localUnits = localUnits.map((u) =>
+          u.id === caster.id ? { ...u, portalAnim: 'spin' } : u
+        );
+        setUnits(localUnits);
+        sfx.slash();
+        sfx.fire();
+        spawnVfx('kick_arc', 'fire', caster.pos, finalPos);
+        triggerHeavyShake();
+      } else if (spell.id === 'armada_dupla' || spell.id === 'chapa_vampirica') {
+        sfx.slash();
+        spawnVfx('kick_arc', 'fire', caster.pos, finalPos);
+        triggerShake();
+      } else if (
+        spell.id === 'patada_ciclonica' ||
+        spell.id === 'rafaga_circular' ||
+        spell.id === 'danza_tempestad' ||
+        spell.id === 'remolino_etereo'
+      ) {
+        const windTiles = spell.aoe === 'single' ? [finalPos] : getAoeTiles(finalPos, spell.aoe);
+        sfx.air();
+        spawnVfx('wind_cyclone_slash', 'air', caster.pos, finalPos, windTiles);
+        triggerHeavyShake();
       } else if (spell.id.includes('rayo')) {
         if (spell.element === 'water') sfx.water();
         else sfx.air();
@@ -6975,7 +8254,8 @@ export default function App() {
         spell.windBounceDashStrike ||
         spell.id === 'meia_lua_sangre' ||
         spell.id === 'martelo_sangriento' ||
-        spell.id === 'giro_flare'
+        spell.id === 'giro_flare' ||
+        spell.id === 'headspin_carmesi'
       ) {
         localUnits = localUnits.map((u) =>
           u.id === caster.id ? { ...u, portalAnim: undefined } : u
@@ -6983,13 +8263,43 @@ export default function App() {
         setUnits(localUnits);
       }
 
-      // 8. Resolve damage, lifesteal, status effects, and push/pull across AoE tiles (or 3-tile Spartan wavePush)
-      const freshCaster = localUnits.find((u) => u.id === caster.id)!;
-      const waveEntries = spell.wavePush
-        ? getWavePushTiles(freshCaster.pos, finalPos)
-        : spell.greatWallLine
-          ? getGreatWallTiles(freshCaster.pos, finalPos, 2).map((pos) => ({ pos, push: spell.pushDistance ?? 0 }))
-          : getAoeTiles(finalPos, spell.aoe).map((pos) => ({ pos, push: spell.pushDistance ?? 0 }));
+      // 8. Resolve damage, lifesteal, status effects, and push/pull across AoE tiles (or 3-tile Spartan wavePush / Colt shotgun)
+      let freshCaster = localUnits.find((u) => u.id === caster.id)!;
+      let shotgunDistMult = 1;
+      let waveEntries: Array<{ pos: GridPos; push: number }>;
+
+      if (spell.coltShotgunBlast) {
+        const effRange =
+          spell.maxRange +
+          ((freshCaster.eagleEyeTurns ?? 0) > 0 ? 3 : 0) +
+          (freshCaster.coltMode === 'halcon' ? 2 : 0);
+        const blast = getShotgunBlastTiles(freshCaster.pos, finalPos, localUnits, effRange);
+        shotgunDistMult = blast.distance <= 1 ? 1.75 : blast.distance === 2 ? 1.45 : 1.15;
+        const nextAmmo = Math.max(0, (freshCaster.shotgunAmmo ?? 0) - 1);
+        localUnits = localUnits.map((u) =>
+          u.id === freshCaster.id ? { ...u, shotgunAmmo: nextAmmo, shotgunUnlocked: nextAmmo > 0 } : u
+        );
+        setUnits(localUnits);
+        freshCaster = localUnits.find((u) => u.id === caster.id)!;
+        sfx.gunshot('yellow');
+        triggerHeavyShake();
+        spawnVfx('colt_shotgun_blast', 'fire', freshCaster.pos, blast.firstHit, blast.spreadTiles);
+        spawnPopup(blast.firstHit, `ESCOPETA ×${shotgunDistMult.toFixed(2)} (${nextAmmo}/4)`, 'crit');
+        waveEntries = blast.spreadTiles.map((pos) => ({ pos, push: 0 }));
+      } else if (spell.coltCannonBounce) {
+        localUnits = localUnits.map((u) =>
+          u.id === freshCaster.id ? { ...u, shotgunAmmo: 0, shotgunUnlocked: false } : u
+        );
+        setUnits(localUnits);
+        freshCaster = localUnits.find((u) => u.id === caster.id)!;
+        waveEntries = [{ pos: finalPos, push: 0 }];
+      } else if (spell.wavePush) {
+        waveEntries = getWavePushTiles(freshCaster.pos, finalPos);
+      } else if (spell.greatWallLine) {
+        waveEntries = getGreatWallTiles(freshCaster.pos, finalPos, 2).map((pos) => ({ pos, push: spell.pushDistance ?? 0 }));
+      } else {
+        waveEntries = getAoeTiles(finalPos, spell.aoe).map((pos) => ({ pos, push: spell.pushDistance ?? 0 }));
+      }
       let totalLifesteal = 0;
 
       let hitAnyEnemy = false;
@@ -7036,7 +8346,7 @@ export default function App() {
         }
 
         const target = unitAt(tile, localUnits);
-        if (!target || target.team === caster.team || hitUnitIds.has(target.id)) continue;
+        if (!target || (target.team === caster.team && !target.isColtCoffin) || hitUnitIds.has(target.id)) continue;
         hitUnitIds.add(target.id);
         hitAnyEnemy = true;
 
@@ -7174,12 +8484,51 @@ export default function App() {
                       : 1) *
                     (spell.windDistanceScalePct && (freshCaster.windDistance ?? 0) > 0
                       ? 1 + (freshCaster.windDistance ?? 0) * spell.windDistanceScalePct
+                      : 1) *
+                    shotgunDistMult *
+                    (freshCaster.archetype === 'gunslinger' && (freshCaster.coltMode ?? 'diablo') === 'diablo'
+                      ? 1.15
+                      : 1) *
+                    (spell.sporeBrambleBonus && target.statuses.some((s) => s.type === 'poison')
+                      ? 1.3
+                      : 1) *
+                    (spell.sporeSoulHarvest
+                      ? Math.min(
+                          2,
+                          1 +
+                            localUnits.filter(
+                              (e) => e.alive && e.team === 'enemy' && e.statuses.some((s) => s.type === 'poison')
+                            ).length *
+                              0.25
+                        )
                       : 1),
                   timingMultiplier: timingOutcome?.multiplier ?? 1,
                   distanceBonus: spell.distanceBonus,
                   missingHpBonus: spell.missingHpBonus,
                   sweetSpot50HpBonus: spell.sweetSpot50HpBonus,
                 });
+
+          // Leonidas: Embate de Escudo & Carga de Falange consume 20% of current shield on each hit and add it as bonus damage
+          let shieldBonusDmg = 0;
+          if (
+            (spell.id === 'embate_escudo' || spell.id === 'carga_falange') &&
+            caster.archetype === 'spartan'
+          ) {
+            const curLeonidas = localUnits.find((u) => u.id === caster.id);
+            if (curLeonidas && curLeonidas.shield > 0) {
+              shieldBonusDmg = Math.max(1, Math.round(curLeonidas.shield * 0.2));
+              calc.amount += shieldBonusDmg;
+              localUnits = localUnits.map((u) =>
+                u.id === caster.id ? { ...u, shield: Math.max(0, u.shield - shieldBonusDmg) } : u
+              );
+              spawnPopup(curLeonidas.pos, `-${shieldBonusDmg} ESC → +${shieldBonusDmg}`, 'shield');
+              addLog(
+                `${caster.name} consume ${shieldBonusDmg} de escudo (20%) para sumar +${shieldBonusDmg} de daño adicional con ${spell.name}.`,
+                'player',
+                'fire'
+              );
+            }
+          }
 
           const shieldAbs = Math.min(target.shield, calc.amount);
           const hpDmg = calc.amount - shieldAbs;
@@ -7362,6 +8711,127 @@ export default function App() {
           });
 
           flashUnit(target.id);
+
+          // Colt's Ataúd Maldito: mirror 100% of damage dealt to the coffin to up to 4 enemies inside its 3-tile glyph!
+          if (target.isColtCoffin && calc.amount > 0) {
+            const chainedEnemies = localUnits
+              .filter(
+                (u) =>
+                  u.alive &&
+                  u.team === 'enemy' &&
+                  manhattan(u.pos, target.pos) <= 3
+              )
+              .sort((a, b) => manhattan(a.pos, target.pos) - manhattan(b.pos, target.pos))
+              .slice(0, 4);
+            if (chainedEnemies.length > 0) {
+              const chainSet = new Set(chainedEnemies.map((c) => c.id));
+              spawnVfx(
+                'coffin_chain_transfer',
+                'fire',
+                target.pos,
+                chainedEnemies[0].pos,
+                chainedEnemies.map((c) => c.pos)
+              );
+              triggerHeavyShake();
+              sfx.fire();
+              localUnits = localUnits.map((u) => {
+                if (!chainSet.has(u.id)) return u;
+                const cShield = Math.min(u.shield, calc.amount);
+                const cHpDmg = calc.amount - cShield;
+                const cNextHp = Math.max(0, u.hp - cHpDmg);
+                return { ...u, hp: cNextHp, shield: u.shield - cShield, alive: cNextHp > 0 };
+              });
+              chainedEnemies.forEach((ce) => {
+                flashUnit(ce.id);
+                spawnPopup(ce.pos, `-${calc.amount} CADENA`, 'crit');
+              });
+              addLog(
+                `¡Las cadenas del Ataúd Maldito transmiten ${calc.amount} de daño a ${chainedEnemies.length} enemigo(s)!`,
+                'player',
+                'fire'
+              );
+            }
+          }
+
+          // Colt's Tiro Rebote (or legacy Bala de Cañón): bounce to nearest other enemy
+          // With shotgun bullets (>0): +125% more damage (x2.25). Without bullets (0): same damage as first target.
+          if ((spell.coltCannonBounce || spell.coltRicochetSpell) && calc.amount > 0) {
+            const bounceTarget = localUnits
+              .filter((u) => u.alive && u.team === 'enemy' && u.id !== target.id)
+              .sort((a, b) => manhattan(a.pos, target.pos) - manhattan(b.pos, target.pos))[0];
+            if (bounceTarget) {
+              const hasBullets = (freshCaster.shotgunAmmo ?? 0) > 0;
+              const bounceDmg = spell.coltRicochetSpell
+                ? hasBullets
+                  ? Math.round(calc.amount * 2.25)
+                  : calc.amount
+                : calc.amount * 2;
+              spawnVfx('colt_cannon_bounce', 'fire', freshCaster.pos, bounceTarget.pos, [target.pos, bounceTarget.pos]);
+              triggerHeavyShake();
+              sfx.gunshot('yellow');
+              localUnits = localUnits.map((u) => {
+                if (u.id !== bounceTarget.id) return u;
+                const bShield = Math.min(u.shield, bounceDmg);
+                const bHpDmg = bounceDmg - bShield;
+                const bNextHp = Math.max(0, u.hp - bHpDmg);
+                return { ...u, hp: bNextHp, shield: u.shield - bShield, alive: bNextHp > 0 };
+              });
+              flashUnit(bounceTarget.id);
+              const bouncePopup = spell.coltRicochetSpell
+                ? hasBullets
+                  ? `¡REBOTE +125%! -${bounceDmg}`
+                  : `¡REBOTE! -${bounceDmg}`
+                : `¡REBOTE ×2! -${bounceDmg}`;
+              spawnPopup(bounceTarget.pos, bouncePopup, 'crit');
+              addLog(
+                spell.coltRicochetSpell
+                  ? hasBullets
+                    ? `¡Tiro Rebote golpea a ${bounceTarget.name} con ${bounceDmg} de daño (+125% por balas de escopeta)!`
+                    : `¡Tiro Rebote golpea a ${bounceTarget.name} con ${bounceDmg} de daño (mismo daño, sin balas)!`
+                  : `¡Bala de Cañón rebota en ${bounceTarget.name} infligiendo ${bounceDmg} de daño (+100%)!`,
+                'player',
+                'fire'
+              );
+            } else {
+              spawnVfx('colt_cannon_bounce', 'fire', freshCaster.pos, target.pos, [target.pos]);
+            }
+          }
+
+          // Morwen's Contagio: spread poison up to 3 other enemies within radius 3!
+          if (spell.sporeContagion && target.team === 'enemy') {
+            const spreadTargets = localUnits
+              .filter(
+                (u) =>
+                  u.alive &&
+                  u.team === 'enemy' &&
+                  u.id !== target.id &&
+                  manhattan(u.pos, target.pos) <= 3
+              )
+              .sort((a, b) => manhattan(a.pos, target.pos) - manhattan(b.pos, target.pos))
+              .slice(0, 3);
+            if (spreadTargets.length > 0) {
+              const spreadIds = new Set(spreadTargets.map((s) => s.id));
+              spawnVfx(
+                'spore_contagion',
+                'earth',
+                target.pos,
+                target.pos,
+                spreadTargets.map((s) => s.pos)
+              );
+              localUnits = localUnits.map((u) => {
+                if (!spreadIds.has(u.id)) return u;
+                const filtered = u.statuses.filter((s) => s.type !== 'poison');
+                return { ...u, statuses: [...filtered, { type: 'poison', turns: 3, value: 16 }] };
+              });
+              spreadTargets.forEach((st) => spawnPopup(st.pos, '¡CONTAGIO 16/t!', 'status'));
+              addLog(
+                `¡Contagio propaga veneno desde ${target.name} a ${spreadTargets.length} enemigo(s) cercano(s)!`,
+                'player',
+                'earth'
+              );
+            }
+          }
+
           if (calc.isCrit || usedPortal || reactionVfx || spell.aoe !== 'single' || spell.wavePush || timingOutcome?.zone === 'yellow' || timingOutcome?.zone === 'green') {
             triggerShake();
           }
@@ -7621,7 +9091,7 @@ export default function App() {
                   const nextHp = Math.max(0, curT.hp - (gTile.damage - shieldAbs));
                   localUnits = localUnits.map((u) =>
                     u.id === movedTarget.id
-                      ? { ...u, hp: nextHp, shield: curT.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses) }
+                      ? { ...u, hp: nextHp, shield: curT.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses, gTile.element) }
                       : u
                   );
                   triggerShake();
@@ -7853,7 +9323,7 @@ export default function App() {
               const nextHp = Math.max(0, occ.hp - (gTile.damage - shieldAbs));
               localUnits = localUnits.map((u) =>
                 u.id === occ.id
-                  ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses) }
+                  ? { ...u, hp: nextHp, shield: occ.shield - shieldAbs, alive: nextHp > 0, statuses: applyGlyphWeaken(u.statuses, gTile.element) }
                   : u
               );
               flashUnit(occ.id);
@@ -7882,6 +9352,78 @@ export default function App() {
             spawnPopup(caster.pos, `+${healed} PV`, 'heal');
           }
         }
+      }
+
+      if (spell.sporeRainAction) {
+        const rainTiles = getAoeTiles(finalPos, 'diamond2').filter(
+          (t) =>
+            !obstacles.some((o) => o.x === t.x && o.y === t.y) &&
+            !unitAt(t, localUnits)
+        );
+        spawnVfx('spore_rain', 'air', finalPos, finalPos, getAoeTiles(finalPos, 'diamond2'));
+        const toSpawn = rainTiles.slice(0, 2);
+        if (toSpawn.length > 0) {
+          const existingMush = localUnits.filter((u) => u.alive && u.isSporeMushroom && u.ownerId === caster.id);
+          const mushHp = Math.max(85, Math.round(caster.maxHp * 0.4));
+          const created = toSpawn.map((pos) => ({
+            id: nextId('mush'),
+            name: 'Hongo Maldito',
+            title: 'Esporas · Veneno r1',
+            team: 'player' as const,
+            archetype: 'spore_mushroom' as const,
+            isSummon: true,
+            isSporeMushroom: true,
+            ownerId: caster.id,
+            element: 'earth' as const,
+            pos: { ...pos },
+            facing: 'right' as const,
+            hp: mushHp,
+            maxHp: mushHp,
+            shield: 0,
+            pa: 0,
+            maxPa: 0,
+            pm: 0,
+            maxPm: 0,
+            atk: 0,
+            level: caster.level,
+            portrait: GAME_ASSETS.sporeNecromancerPortrait,
+            statuses: [],
+            cooldowns: {},
+            alive: true,
+          }));
+          const combined = [...existingMush, ...created];
+          const keepIds = new Set(combined.slice(-15).map((m) => m.id));
+          localUnits = [
+            ...localUnits.filter((u) => !(u.isSporeMushroom && u.ownerId === caster.id)),
+            ...combined.filter((m) => keepIds.has(m.id)),
+          ];
+          created.forEach((m) => spawnPopup(m.pos, '¡HONGO BROTA!', 'portal'));
+          addLog(`Lluvia de Esporas hace brotar ${created.length} Hongo(s) Maldito(s).`, 'player', 'earth');
+        }
+      }
+
+      if (spell.sporeInfestZoneAction) {
+        const zoneTiles = getAoeTiles(finalPos, 'diamond2');
+        const newZone: InfestedZone = {
+          id: nextId('infest'),
+          ownerId: caster.id,
+          center: { ...finalPos },
+          tiles: zoneTiles,
+          turnsLeft: 3,
+          poisonValue: 18,
+          tickDamage: 22,
+        };
+        const nextZones = [...infestedZonesRef.current, newZone];
+        infestedZonesRef.current = nextZones;
+        setInfestedZones(nextZones);
+        sfx.water();
+        spawnVfx('spore_cloud', 'water', finalPos, finalPos, zoneTiles);
+        spawnPopup(finalPos, '¡ZONA INFESTADA (3t)!', 'portal');
+        addLog(
+          `${caster.name} infesta el área (radio 2) durante 3 turnos: cada enemigo dentro sufre 22 daño y Veneno (18/t).`,
+          'player',
+          'water'
+        );
       }
 
       setUnits(localUnits);
@@ -8650,6 +10192,7 @@ export default function App() {
               bombs={bombs}
               spartanWalls={spartanWalls}
               smokeZone={smokeZone}
+              infestedZones={infestedZones}
               shurikenMark={shurikenMark}
               carrots={carrots}
               activeUnitId={activeUnitId}
@@ -9096,7 +10639,9 @@ export default function App() {
                                 : 'Invocación · 4 PA'
                             : activeUnit.beastFormTurns && activeUnit.beastFormTurns > 0
                               ? `Hombre Bestia · ${activeUnit.beastFormTurns}t (+50%)`
-                              : activeUnit.eagleEyeTurns && activeUnit.eagleEyeTurns > 0
+                              : activeUnit.sporeFormTurns && activeUnit.sporeFormTurns > 0
+                                ? `Forma Hongo · ${activeUnit.sporeFormTurns}t (+${activeUnit.fungalGrowth ?? 0} crec.)`
+                                : activeUnit.eagleEyeTurns && activeUnit.eagleEyeTurns > 0
                                 ? `Ojo de Halcón · ${activeUnit.eagleEyeTurns}t (+3 Alc)`
                                 : activeUnit.archetype === 'elemental_mage'
                                   ? `Auras: ${activeUnit.elementalAuras?.length ?? 0}/4 (+${(activeUnit.elementalAuras?.length ?? 0) * 20}% Conv.)${activeUnit.lastElementCast ? ` · ${ELEMENT_META[activeUnit.lastElementCast].label}` : ''}`
@@ -9105,7 +10650,7 @@ export default function App() {
                                     : `Niv. ${activeUnit.level}`}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2.5 mt-1 text-xs font-extrabold tabular-nums">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-1 text-xs font-extrabold tabular-nums">
                       {activeUnit.isShadowClone ? (
                         <span className="inline-flex items-center gap-1 text-[#6d28d9]">
                           Sin vida · 1t
@@ -9154,6 +10699,35 @@ export default function App() {
                           title="Distancia de Viento acumulada este turno (+daño proporcional) y PM extra por esquiva"
                         >
                           ↻ {activeUnit.windDistance ?? 0}m · +{Math.min(4, activeUnit.windPmGainedThisTurn ?? 0)}/4PM
+                        </span>
+                      )}
+                      {activeUnit.archetype === 'gunslinger' && (
+                        <span
+                          className={`inline-flex items-center gap-1 tabular-nums ${
+                            (activeUnit.coltMode ?? 'diablo') === 'halcon' ? 'text-[#0369a1]' : 'text-[#b91c1c]'
+                          }`}
+                          title="Modo de Colt y cartuchos de escopeta cargados"
+                        >
+                          {(activeUnit.coltMode ?? 'diablo') === 'halcon' ? 'HALCÓN +2 Alc' : 'DIABLO +15%'}
+                          {' · '}
+                          <span className="font-black text-[#b45309]">
+                            {Math.min(4, activeUnit.shotgunAmmo ?? 0)}/4
+                          </span>
+                        </span>
+                      )}
+                      {activeUnit.archetype === 'spore_necromancer' && (
+                        <span
+                          className="inline-flex items-center gap-1 tabular-nums text-[#3f6212]"
+                          title="Hongos Malditos activos en el mapa y enemigos envenenados"
+                        >
+                          Hongos:{' '}
+                          <span className="font-black text-[#6b21a8]">
+                            {units.filter((u) => u.alive && u.isSporeMushroom && u.ownerId === activeUnit.id).length}/15
+                          </span>
+                          {' · Ven: '}
+                          <span className="font-black text-[#4d7c0f]">
+                            {units.filter((u) => u.alive && u.team === 'enemy' && u.statuses.some((s) => s.type === 'poison')).length}
+                          </span>
                         </span>
                       )}
                       {Boolean(activeUnit.pushDmg && activeUnit.pushDmg > 0) && (
@@ -9225,129 +10799,183 @@ export default function App() {
                       </p>
                     </div>
                   ) : (
-                  <div className="flex flex-col items-center gap-2 w-full max-w-[390px]">
-                    {[activeHeroDef.spells.slice(0, 3), activeHeroDef.spells.slice(3, 6)]
-                      .filter((row) => row.length > 0)
-                      .map((rowSpells, rowIdx) => (
-                      <div key={`spell-row-${rowIdx}`} className="flex items-center justify-center gap-2 w-full">
-                        {rowSpells.map((sp, colIdx) => {
-                          const idx = rowIdx === 0 ? colIdx : colIdx + 3;
-                          const el = ELEMENT_META[sp.element];
-                          const cd = activeUnit.cooldowns[sp.id] ?? 0;
-                          const hasAliveBeast = units.some(
-                            (u) => u.isSummon && u.archetype === 'beast_hound' && u.ownerId === activeUnit.id && u.alive
-                          );
-                          const isFused = Boolean(activeUnit.beastFormTurns && activeUnit.beastFormTurns > 0);
-                          const beastBlocked = Boolean(
-                            (sp.summonBeastAction && isFused) ||
-                              ((sp.buffBeastAction || sp.fuseBeastAction) && (!hasAliveBeast || isFused))
-                          );
-                          const castLimitHit = Boolean(
-                            sp.maxCastsPerTurn && (activeUnit.spellCastsThisTurn?.[sp.id] ?? 0) >= sp.maxCastsPerTurn
-                          );
-                          const smokeActiveLock = Boolean(
-                            sp.smokeBombAction && smokeZone && smokeZone.ownerId === activeUnit.id && smokeZone.turnsLeft > 0
-                          );
-                          const cantAfford =
-                            activeUnit.pa < sp.paCost || cd > 0 || smokeActiveLock || beastBlocked || castLimitHit || phase !== 'player_turn';
-                          const isSelected = selectedSpellId === sp.id;
-                          const isBonusLeap = Boolean(sp.spartanBonusLeap);
-                          return (
-                            <button
-                              key={sp.id}
-                              disabled={cantAfford}
-                              onClick={() => {
-                                sfx.selectSpell();
-                                if (sp.shurikenRecastAction || sp.katonSmokeAction) {
-                                  void handleCastSpell(activeUnit, sp, activeUnit.pos);
-                                  return;
-                                }
-                                setSelectedSpellId(sp.id);
-                                setShowSpellTooltip(true);
-                              }}
-                              className={`btn-tactile spell-btn-tactical relative flex flex-col items-center justify-center flex-1 max-w-[122px] min-w-[84px] h-[56px] px-2 rounded-xl border-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
-                                isSelected
-                                  ? 'ring-4 ring-[#fde047] -translate-y-1 scale-[1.04]'
-                                  : isBonusLeap
-                                    ? 'ring-2 ring-[#f59e0b] shadow-[0_3px_0_#92400e]'
-                                    : 'shadow-[0_3px_0_#3c2b1f]'
-                              }`}
-                              style={
-                                {
-                                  backgroundColor: isSelected ? el.color : isBonusLeap ? '#fef3c7' : el.soft,
-                                  borderColor: isBonusLeap ? '#b45309' : '#3c2b1f',
-                                  color: isSelected ? '#ffffff' : '#261a12',
-                                  '--spell-glow': el.glow,
-                                } as React.CSSProperties
-                              }
-                            >
-                              {/* Hotkey + PA cost */}
-                              <div className="absolute top-1 left-1.5 text-[10px] font-extrabold opacity-70 tabular-nums">
-                                {idx + 1}
-                              </div>
+                  <div
+                    className={`grid gap-1.5 sm:gap-2 w-full ${
+                      activeHeroDef.spells.length >= 10
+                        ? 'max-w-[440px] grid-cols-4 sm:grid-cols-5'
+                        : activeHeroDef.spells.length <= 2
+                          ? 'max-w-[396px] grid-cols-2'
+                          : 'max-w-[396px] grid-cols-3'
+                    }`}
+                  >
+                    {activeHeroDef.spells.map((sp, idx) => {
+                      const isCompact = activeHeroDef.spells.length > 6;
+                      const el = ELEMENT_META[sp.element];
+                      const cd = activeUnit.cooldowns[sp.id] ?? 0;
+                      const hasAliveBeast = units.some(
+                        (u) => u.isSummon && u.archetype === 'beast_hound' && u.ownerId === activeUnit.id && u.alive
+                      );
+                      const isFused = Boolean(activeUnit.beastFormTurns && activeUnit.beastFormTurns > 0);
+                      const beastBlocked = Boolean(
+                        (sp.summonBeastAction && isFused) ||
+                          ((sp.buffBeastAction || sp.fuseBeastAction) && (!hasAliveBeast || isFused))
+                      );
+                      const castLimitHit = Boolean(
+                        sp.maxCastsPerTurn && (activeUnit.spellCastsThisTurn?.[sp.id] ?? 0) >= sp.maxCastsPerTurn
+                      );
+                      const smokeActiveLock = Boolean(
+                        sp.smokeBombAction && smokeZone && smokeZone.ownerId === activeUnit.id && smokeZone.turnsLeft > 0
+                      );
+                      const cantAfford =
+                        activeUnit.pa < sp.paCost || cd > 0 || smokeActiveLock || beastBlocked || castLimitHit || phase !== 'player_turn';
+                      const isSelected = selectedSpellId === sp.id;
+                      const isBonusLeap = Boolean(sp.spartanBonusLeap);
+                      return (
+                        <button
+                          key={sp.id}
+                          disabled={cantAfford}
+                          onClick={() => {
+                            sfx.selectSpell();
+                            if (sp.shurikenRecastAction || sp.katonSmokeAction) {
+                              void handleCastSpell(activeUnit, sp, activeUnit.pos);
+                              return;
+                            }
+                            setSelectedSpellId(sp.id);
+                            setShowSpellTooltip(true);
+                          }}
+                          className={`btn-tactile spell-btn-tactical relative flex flex-col items-center justify-center w-full min-w-0 ${
+                            isCompact ? 'h-[48px] px-1.5' : 'h-[56px] px-2'
+                          } rounded-xl border-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
+                            isSelected
+                              ? 'ring-4 ring-[#fde047] -translate-y-1 scale-[1.04]'
+                              : isBonusLeap
+                                ? 'ring-2 ring-[#f59e0b] shadow-[0_3px_0_#92400e]'
+                                : 'shadow-[0_3px_0_#3c2b1f]'
+                          }`}
+                          style={
+                            {
+                              backgroundColor: isSelected ? el.color : isBonusLeap ? '#fef3c7' : el.soft,
+                              borderColor: isBonusLeap ? '#b45309' : '#3c2b1f',
+                              color: isSelected ? '#ffffff' : '#261a12',
+                              '--spell-glow': el.glow,
+                            } as React.CSSProperties
+                          }
+                        >
+                          {/* Hotkey + PA cost */}
+                          <div className="absolute top-0.5 left-1.5 text-[9.5px] font-extrabold opacity-70 tabular-nums">
+                            {idx + 1}
+                          </div>
+                          <div
+                            className="absolute top-0.5 right-1.5 text-[9.5px] font-extrabold tabular-nums"
+                            style={{ color: isSelected ? '#fff' : isBonusLeap ? '#b45309' : '#1d4ed8' }}
+                          >
+                            {smokeActiveLock && smokeZone ? `H${smokeZone.turnsLeft}` : sp.shurikenRecastAction ? 'TP' : cd > 0 ? `E${cd}` : isBonusLeap ? 'GRATIS' : `${sp.paCost}PA`}
+                          </div>
+                          {activeUnit.archetype === 'blood_dancer' &&
+                            (activeUnit.stylePoints ?? 0) > 0 &&
+                            Boolean(sp.styleDmgPctPerPoint || sp.styleRangePerPoint || sp.stylePushPerPoint || sp.styleSelfDmgReductionPct) && (
                               <div
-                                className="absolute top-1 right-1.5 text-[10px] font-extrabold tabular-nums"
-                                style={{ color: isSelected ? '#fff' : isBonusLeap ? '#b45309' : '#1d4ed8' }}
+                                className="absolute bottom-0.5 right-1 text-[9px] font-black leading-none"
+                                style={{ color: isSelected ? '#fef08a' : '#b45309' }}
                               >
-                                {smokeActiveLock && smokeZone ? `H${smokeZone.turnsLeft}` : sp.shurikenRecastAction ? 'TP' : cd > 0 ? `E${cd}` : isBonusLeap ? 'GRATIS' : `${sp.paCost}PA`}
+                                ★{Math.min(3, activeUnit.stylePoints ?? 0)}
                               </div>
-                              {activeUnit.archetype === 'blood_dancer' &&
-                                (activeUnit.stylePoints ?? 0) > 0 &&
-                                Boolean(sp.styleDmgPctPerPoint || sp.styleRangePerPoint || sp.stylePushPerPoint || sp.styleSelfDmgReductionPct) && (
-                                  <div
-                                    className="absolute bottom-0.5 right-1 text-[9px] font-black leading-none"
-                                    style={{ color: isSelected ? '#fef08a' : '#b45309' }}
-                                  >
-                                    ★{Math.min(3, activeUnit.stylePoints ?? 0)}
-                                  </div>
-                                )}
-                              {activeUnit.archetype === 'reaction_mage' &&
-                                sp.detonateReactionAction &&
-                                (activeUnit.reactionCombos ?? 0) > 0 && (
-                                  <div
-                                    className="absolute bottom-0.5 right-1 text-[9px] font-black leading-none tabular-nums"
-                                    style={{ color: isSelected ? '#fef08a' : '#7e22ce' }}
-                                  >
-                                    +{(activeUnit.reactionCombos ?? 0) * 20}%
-                                  </div>
-                                )}
-                              {activeUnit.archetype === 'wind_monk' &&
-                                sp.windDistanceScalePct &&
-                                (activeUnit.windDistance ?? 0) > 0 && (
-                                  <div
-                                    className="absolute bottom-0.5 right-1 text-[9px] font-black leading-none tabular-nums"
-                                    style={{ color: isSelected ? '#fef08a' : '#0f766e' }}
-                                  >
-                                    +{Math.round((activeUnit.windDistance ?? 0) * sp.windDistanceScalePct * 100)}%
-                                  </div>
-                                )}
-                              <SpellGlyph spellId={sp.id} element={sp.element} className="spell-btn-glyph w-5 h-5 mt-1" />
-                              <span className="text-[10.5px] font-bold truncate max-w-[96px] leading-tight mt-0.5">
-                                {sp.id === 'salto_falange'
-                                  ? 'Salto*'
-                                  : sp.shurikenRecastAction
-                                    ? 'Volver'
-                                    : sp.id === 'clon_eco'
-                                      ? 'Eco'
-                                      : sp.id === 'clon_permuta'
-                                        ? 'Permuta'
-                                        : sp.id === 'bomba_humo'
-                                          ? sp.katonSmokeAction
-                                            ? 'Katon'
-                                            : 'Humo'
-                                          : sp.id === 'corte_sombrio' && sp.applyStatus?.type === 'poison'
-                                            ? 'Dardo'
-                                            : sp.infiniteScalePct && (activeUnit.spellStacks?.[sp.id] ?? 0) > 0
-                                            ? `${sp.name} +${Math.round((activeUnit.spellStacks?.[sp.id] ?? 0) * sp.infiniteScalePct * 100)}%`
-                                            : sp.name.split(' ')[0] === 'Bala'
-                                              ? sp.name.replace('Bala ', '')
-                                              : sp.name.split(' ')[0]}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ))}
+                            )}
+                          {activeUnit.archetype === 'reaction_mage' &&
+                            sp.detonateReactionAction &&
+                            (activeUnit.reactionCombos ?? 0) > 0 && (
+                              <div
+                                className="absolute bottom-0.5 right-1 text-[9px] font-black leading-none tabular-nums"
+                                style={{ color: isSelected ? '#fef08a' : '#7e22ce' }}
+                              >
+                                +{(activeUnit.reactionCombos ?? 0) * 20}%
+                              </div>
+                            )}
+                          {activeUnit.archetype === 'wind_monk' &&
+                            sp.windDistanceScalePct &&
+                            (activeUnit.windDistance ?? 0) > 0 && (
+                              <div
+                                className="absolute bottom-0.5 right-1 text-[9px] font-black leading-none tabular-nums"
+                                style={{ color: isSelected ? '#fef08a' : '#0f766e' }}
+                              >
+                                +{Math.round((activeUnit.windDistance ?? 0) * sp.windDistanceScalePct * 100)}%
+                              </div>
+                            )}
+                          <SpellGlyph
+                            spellId={sp.id}
+                            element={sp.element}
+                            className={`spell-btn-glyph ${isCompact ? 'w-4.5 h-4.5 mt-1' : 'w-5 h-5 mt-1'}`}
+                          />
+                          <span className="text-[10px] sm:text-[10.5px] font-bold truncate max-w-full leading-tight mt-0.5">
+                            {sp.id === 'salto_falange'
+                              ? 'Salto*'
+                              : sp.shurikenRecastAction
+                                ? 'Volver'
+                                : sp.id === 'clon_eco'
+                                  ? 'Eco'
+                                  : sp.id === 'clon_permuta'
+                                    ? 'Permuta'
+                                    : sp.id === 'cambio_modo_colt'
+                                      ? sp.name === 'Ojo de Halcón'
+                                        ? 'Halcón'
+                                        : 'Diablo'
+                                      : sp.id === 'ataud_maldito'
+                                        ? 'Ataúd'
+                                        : sp.id === 'tiro_rebote_colt'
+                                          ? 'Rebote'
+                                          : sp.id === 'ojo_plomo_colt'
+                                            ? 'Plomo'
+                                            : sp.id === 'morwen_hongo'
+                                              ? 'Hongo'
+                                              : sp.id === 'morwen_contagio'
+                                                ? 'Contagio'
+                                                : sp.id === 'morwen_invocar_viviente'
+                                                  ? 'Espora'
+                                                  : sp.id === 'morwen_hongo_gigante'
+                                                    ? 'Ancestral'
+                                                    : sp.id === 'hongo_revivir_ultimo'
+                                                      ? 'Revivir'
+                                                      : sp.id === 'hongo_sacrificio_vida'
+                                                        ? 'Sacrificio'
+                                                        : sp.id === 'morwen_zona_infestada'
+                                                        ? 'Infestar'
+                                                        : sp.id === 'morwen_transforma_hongo'
+                                                          ? 'Fusión'
+                                                          : sp.id === 'hongo_estallar'
+                                                            ? 'Estallar'
+                                                            : sp.id === 'hongo_devorar'
+                                                              ? 'Devorar'
+                                                              : sp.id === 'hongo_replantar'
+                                                                ? 'Replantar'
+                                                                : sp.id === 'morwen_peste'
+                                                                  ? 'Peste'
+                                                                  : sp.id === 'morwen_cosecha'
+                                                                    ? 'Cosecha'
+                                                                    : sp.id === 'morwen_lluvia_esporas'
+                                                                      ? 'Esporas'
+                                                                      : sp.id === 'morwen_enredadera'
+                                                                        ? 'Raíz'
+                                                                        : sp.id === 'morwen_estallido'
+                                                                          ? 'Estallido'
+                                                                          : sp.id === 'morwen_coraza'
+                                                                            ? 'Coraza'
+                                                                            : sp.id === 'morwen_epidemia'
+                                                                              ? 'Epidemia'
+                                                                              : sp.id === 'bomba_humo'
+                                            ? sp.katonSmokeAction
+                                              ? 'Katon'
+                                              : 'Humo'
+                                            : sp.id === 'corte_sombrio' && sp.applyStatus?.type === 'poison'
+                                              ? 'Dardo'
+                                              : sp.infiniteScalePct && (activeUnit.spellStacks?.[sp.id] ?? 0) > 0
+                                                ? `${sp.name} +${Math.round((activeUnit.spellStacks?.[sp.id] ?? 0) * sp.infiniteScalePct * 100)}%`
+                                                : sp.name.split(' ')[0] === 'Bala'
+                                                  ? sp.name.replace('Bala ', '')
+                                                  : sp.name.split(' ')[0]}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                   )
                 ) : (

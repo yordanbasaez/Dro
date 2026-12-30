@@ -78,6 +78,51 @@ export function getGreatWallTiles(
   return result;
 }
 
+/**
+ * Finds the first enemy or Colt coffin along the cardinal line from casterPos toward targetPos,
+ * and returns the 1 front tile plus the 3 horizontal/perpendicular tiles behind it.
+ */
+export function getShotgunBlastTiles(
+  casterPos: GridPos,
+  targetPos: GridPos,
+  units: Unit[],
+  maxRange = 3
+): { firstHit: GridPos; spreadTiles: GridPos[]; distance: number } {
+  const dx = targetPos.x - casterPos.x;
+  const dy = targetPos.y - casterPos.y;
+  const stepX = Math.abs(dx) >= Math.abs(dy) ? (dx === 0 ? 1 : Math.sign(dx)) : 0;
+  const stepY = Math.abs(dx) >= Math.abs(dy) ? 0 : Math.sign(dy);
+
+  let firstHit: GridPos = { ...targetPos };
+  let distance = Math.max(1, manhattan(casterPos, targetPos));
+
+  for (let i = 1; i <= maxRange; i++) {
+    const p = { x: casterPos.x + stepX * i, y: casterPos.y + stepY * i };
+    if (!inBounds(p)) break;
+    const occ = unitAt(p, units);
+    if (occ && occ.alive && (occ.team === 'enemy' || occ.isColtCoffin)) {
+      firstHit = p;
+      distance = i;
+      break;
+    }
+    if (i === manhattan(casterPos, targetPos)) {
+      firstHit = p;
+      distance = i;
+    }
+  }
+
+  const perpX = stepX === 0 ? 1 : 0;
+  const perpY = stepY === 0 ? 1 : 0;
+  const backCenter = { x: firstHit.x + stepX, y: firstHit.y + stepY };
+  const backRow: GridPos[] = [];
+  for (let i = -1; i <= 1; i++) {
+    const p = { x: backCenter.x + perpX * i, y: backCenter.y + perpY * i };
+    if (inBounds(p)) backRow.push(p);
+  }
+  const spreadTiles: GridPos[] = [firstHit, ...backRow];
+  return { firstHit, spreadTiles, distance };
+}
+
 export const WIND_MAX_BONUS_PM_PER_TURN = 4;
 
 /**
@@ -280,6 +325,7 @@ export function computeBombGlyphs(
     for (let j = i + 1; j < bombs.length; j++) {
       const a = bombs[i];
       const b = bombs[j];
+      if (a.element !== b.element) continue;
       const dx = b.pos.x - a.pos.x;
       const dy = b.pos.y - a.pos.y;
       const absDx = Math.abs(dx);
@@ -309,7 +355,7 @@ export function computeBombGlyphs(
       const chargeMult = 1 + avgCharge * 0.25 + avgBonus;
       const dmg = Math.round((glyphBaseDmg + (isDiagonal ? 4 : 0)) * chargeMult);
 
-      const el: ElementType = a.element === 'fire' || b.element === 'fire' ? 'fire' : a.element;
+      const el: ElementType = a.element;
       links.push({ from: a, to: b, element: el, isDiagonal, tiles: between });
 
       for (const p of between) {
@@ -562,7 +608,9 @@ export function computeSpellTargetTiles(
   }
 
   const hasEagleEye = Boolean(caster.eagleEyeTurns && caster.eagleEyeTurns > 0);
-  const effectiveMaxRange = spell.maxRange + (hasEagleEye ? 3 : 0);
+  const hasHalconMode = caster.archetype === 'gunslinger' && caster.coltMode === 'halcon';
+  const effectiveMaxRange =
+    spell.maxRange + (hasEagleEye ? 3 : 0) + (hasHalconMode && spell.maxRange > 0 ? 2 : 0);
   const effectiveRequiresLos = spell.requiresLos && !hasEagleEye;
 
   const valid: GridPos[] = [];
@@ -599,6 +647,11 @@ export function computeSpellTargetTiles(
         continue;
       }
 
+      if (spell.sporeTransformAction) {
+        if (occ && occ.alive && occ.isSporeMushroom && occ.ownerId === caster.id) valid.push(p);
+        continue;
+      }
+
       if (spell.targetMode === 'empty') {
         if (!occ && !bm) valid.push(p);
         continue;
@@ -617,7 +670,7 @@ export function computeSpellTargetTiles(
       }
 
       if (spell.targetMode === 'enemy') {
-        if (occ && occ.team !== caster.team && (occ.invisibleTurns ?? 0) <= 0) {
+        if (occ && (occ.team !== caster.team || occ.isColtCoffin) && (occ.invisibleTurns ?? 0) <= 0) {
           if (!spell.maxCastsPerTarget || (caster.hitsByTarget?.[occ.id] ?? 0) < spell.maxCastsPerTarget) {
             valid.push(p);
           }

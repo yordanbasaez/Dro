@@ -481,6 +481,431 @@ export const SpellGlyph: React.FC<{
       </svg>
     );
   }
+  if (spellId === 'recarga_escopeta') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <rect x="6" y="7" width="6" height="15" rx="1.2" fill="#dc2626" stroke={stroke} strokeWidth="1.5" />
+        <rect x="6" y="17" width="6" height="5" fill="#f59e0b" stroke={stroke} strokeWidth="1.3" />
+        <rect x="16" y="5" width="6" height="15" rx="1.2" fill="#dc2626" stroke={stroke} strokeWidth="1.5" />
+        <rect x="16" y="15" width="6" height="5" fill="#f59e0b" stroke={stroke} strokeWidth="1.3" />
+      </svg>
+    );
+  }
+  if (spellId === 'escopeta_colt') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M3,18 L15,10 L17,13 L9,18 L6,21 Z" fill="#475569" stroke={stroke} strokeWidth="1.6" strokeLinejoin="round" />
+        <polygon points="16,11 26,4 25,11 27,16 17,14" fill="#fb923c" stroke="#9a3412" strokeWidth="1.2" strokeLinejoin="round" />
+        <circle cx="22" cy="11" r="2.2" fill="#fef08a" />
+      </svg>
+    );
+  }
+  if (spellId === 'canon_mano_colt') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="15" cy="14" r="8.5" fill="#1e293b" stroke="#fbbf24" strokeWidth="2" />
+        <circle cx="12.5" cy="11.5" r="2.5" fill="#64748b" />
+        <path d="M3,18 L7,15" stroke="#f97316" strokeWidth="2.6" strokeLinecap="round" />
+        <path d="M22,6 L25,4 M24,13 L27,13" stroke="#fde047" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'cambio_modo_colt') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="14" r="9.5" fill="#fef3c7" stroke="#b45309" strokeWidth="2" />
+        <path d="M14,6 L16.5,11.5 L22.5,12 L18,16 L19.5,22 L14,18.8 L8.5,22 L10,16 L5.5,12 L11.5,11.5 Z" fill="#dc2626" stroke="#450a0a" strokeWidth="1.1" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'ojo_plomo_colt') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <polygon points="14,2 26,14 14,26 2,14" fill="#fb923c" stroke={stroke} strokeWidth="1.8" strokeLinejoin="round" opacity="0.9" />
+        <polygon points="14,6 22,14 14,22 6,14" fill="#fde047" stroke="#9a3412" strokeWidth="1.2" strokeLinejoin="round" />
+        <circle cx="14" cy="14" r="3.4" fill="#7c2d12" />
+        <circle cx="14" cy="14" r="1.4" fill="#fef9c3" />
+      </svg>
+    );
+  }
+  if (spellId === 'tiro_rebote_colt') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M4,20 L13,9 L23,14" stroke="#f97316" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="13" cy="9" r="3" fill="#fef08a" stroke={stroke} strokeWidth="1.4" />
+        <polygon points="21,9 26,15 19,17" fill="#dc2626" stroke={stroke} strokeWidth="1.4" strokeLinejoin="round" />
+        <circle cx="4.5" cy="20" r="2.2" fill="#cbd5e1" stroke={stroke} strokeWidth="1.2" />
+      </svg>
+    );
+  }
+  if (spellId === 'ataud_maldito') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <polygon points="10,4 18,4 22,12 18,24 10,24 6,12" fill="#573122" stroke="#160c08" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M14,8 L14,19 M10.5,11.5 L17.5,11.5" stroke="#ef4444" strokeWidth="2.2" strokeLinecap="round" />
+        <circle cx="14" cy="11.5" r="1.4" fill="#fef08a" />
+      </svg>
+    );
+  }
+  if (spellId === 'morwen_hongo') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M11,16 L10,24 H18 L17,16 Z" fill="#e7e5e4" stroke={stroke} strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M4,16 C4,6 24,6 24,16 Z" fill="#9333ea" stroke="#2e1065" strokeWidth="1.8" strokeLinejoin="round" />
+        <circle cx="10" cy="11.5" r="2" fill="#a3e635" />
+        <circle cx="17.5" cy="12" r="2.2" fill="#bef264" />
+        <circle cx="14" cy="8.5" r="1.3" fill="#4ade80" />
+      </svg>
+    );
+  }
+  if (spellId === 'morwen_contagio') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="14" r="5" fill="#84cc16" stroke="#1a2e05" strokeWidth="1.6" />
+        <circle cx="5" cy="7" r="2.8" fill="#a855f7" stroke="#2e1065" strokeWidth="1.3" />
+        <circle cx="23" cy="8" r="2.8" fill="#a855f7" stroke="#2e1065" strokeWidth="1.3" />
+        <circle cx="14" cy="24" r="2.8" fill="#4ade80" stroke="#14532d" strokeWidth="1.3" />
+        <path d="M7.5,8.5 L10.5,11 M20.5,9.5 L17.5,11.5 M14,19 L14,21.5" stroke="#1a2e05" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'morwen_invocar_viviente') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M9,16 L8,24 H20 L19,16 Z" fill="#e7e5e4" stroke="#1a2e05" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M3,16 C3,5 25,5 25,16 Z" fill="#7e22ce" stroke="#a3e635" strokeWidth="2" strokeLinejoin="round" />
+        <circle cx="10" cy="11.5" r="2.2" fill="#a3e635" />
+        <circle cx="18" cy="11.5" r="2.2" fill="#bef264" />
+        <circle cx="11.5" cy="19.5" r="1.2" fill="#84cc16" />
+        <circle cx="16.5" cy="19.5" r="1.2" fill="#84cc16" />
+      </svg>
+    );
+  }
+  if (spellId === 'morwen_hongo_gigante') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M9,16 L7,25 H21 L19,16 Z" fill="#d6d3d1" stroke="#1c1917" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M1,16 C1,2 27,2 27,16 Z" fill="#581c87" stroke="#facc15" strokeWidth="2" strokeLinejoin="round" />
+        <circle cx="9" cy="10" r="2.4" fill="#a3e635" />
+        <circle cx="19" cy="10" r="2.4" fill="#bef264" />
+        <circle cx="14" cy="6.5" r="2" fill="#facc15" />
+      </svg>
+    );
+  }
+  if (spellId === 'hongo_revivir_ultimo') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="14" r="10" fill="#0e7490" stroke="#fde047" strokeWidth="2" />
+        <circle cx="14" cy="12" r="4.5" fill="#ecfeff" stroke="#164e63" strokeWidth="1.2" />
+        <path d="M14,22 V17 M11,19 L14,16 L17,19" stroke="#fde047" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'hongo_sacrificio_vida') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M14,23.5 C14,23.5 4.5,17.2 4.5,10.8 C4.5,7.3 7.1,4.8 10.2,4.8 C12.1,4.8 13.4,5.9 14,7 C14.6,5.9 15.9,4.8 17.8,4.8 C20.9,4.8 23.5,7.3 23.5,10.8 C23.5,17.2 14,23.5 14,23.5 Z" fill="#6b21a8" stroke="#a3e635" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M14,10 V17 M10.5,13.5 H17.5" stroke="#bef264" strokeWidth="2.4" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'morwen_zona_infestada') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <polygon points="14,3 26,14 14,25 2,14" fill="#3f6212" stroke="#a3e635" strokeWidth="2" strokeLinejoin="round" />
+        <circle cx="10" cy="14" r="2.6" fill="#a855f7" />
+        <circle cx="18" cy="13" r="2.4" fill="#bef264" />
+        <circle cx="14" cy="19" r="2" fill="#4ade80" />
+      </svg>
+    );
+  }
+  if (spellId === 'morwen_transforma_hongo') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M9,16 L8,24 H20 L19,16 Z" fill="#e7e5e4" stroke="#1a2e05" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M3,16 C3,5 25,5 25,16 Z" fill="#7e22ce" stroke="#a3e635" strokeWidth="2" strokeLinejoin="round" />
+        <circle cx="10" cy="11.5" r="2.2" fill="#a3e635" />
+        <circle cx="18" cy="11.5" r="2.2" fill="#bef264" />
+        <path d="M14,2 V6 M11,4 L14,6 L17,4" stroke="#4ade80" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'hongo_estallar') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <polygon points="14,1 18,9 26,7 20,14 25,22 16,19 14,27 11,19 3,22 8,14 2,7 10,9" fill="#9333ea" stroke="#fef08a" strokeWidth="1.5" strokeLinejoin="round" />
+        <circle cx="14" cy="14" r="4.8" fill="#a3e635" stroke="#1a2e05" strokeWidth="1.4" />
+      </svg>
+    );
+  }
+  if (spellId === 'hongo_devorar') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="14" r="10" fill="#3f6212" stroke="#1a2e05" strokeWidth="1.8" />
+        <path d="M7,12 L11,15 L14,11 L17,15 L21,12 L19,19 Q14,22 9,19 Z" fill="#fef9c3" stroke="#1a2e05" strokeWidth="1.2" strokeLinejoin="round" />
+        <circle cx="10.5" cy="9" r="1.5" fill="#c084fc" />
+        <circle cx="17.5" cy="9" r="1.5" fill="#c084fc" />
+      </svg>
+    );
+  }
+  if (spellId === 'hongo_replantar') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M5,9 Q14,2 23,9 Q25,12 21,13 H7 Q3,12 5,9 Z" fill="#6b21a8" stroke="#2e1065" strokeWidth="1.4" />
+        <path d="M11.5,18 L10.5,24 H17.5 L16.5,18 Z" fill="#e7e5e4" stroke={stroke} strokeWidth="1.3" />
+        <path d="M6,19 C6,13 22,13 22,19 Z" fill="#a3e635" stroke="#1a2e05" strokeWidth="1.5" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'morwen_zarza') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M4,23 Q10,10 16,14 T24,5" stroke="#4d7c0f" strokeWidth="3.2" strokeLinecap="round" fill="none" />
+        <polygon points="8,14 5,9 11,11" fill="#84cc16" stroke="#1a2e05" strokeWidth="1.1" />
+        <polygon points="16,13 18,7 20,13" fill="#84cc16" stroke="#1a2e05" strokeWidth="1.1" />
+        <polygon points="13,18 17,22 10,21" fill="#a3e635" stroke="#1a2e05" strokeWidth="1.1" />
+      </svg>
+    );
+  }
+  if (spellId === 'morwen_peste') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="11" cy="14" r="6" fill="#4ade80" stroke="#14532d" strokeWidth="1.6" />
+        <circle cx="18" cy="12" r="5" fill="#84cc16" stroke="#1a2e05" strokeWidth="1.5" />
+        <circle cx="14" cy="19" r="5" fill="#7e22ce" stroke="#2e1065" strokeWidth="1.5" />
+        <circle cx="12" cy="13" r="1.4" fill="#fef9c3" />
+        <circle cx="17" cy="11" r="1.4" fill="#fef9c3" />
+      </svg>
+    );
+  }
+  if (spellId === 'morwen_cosecha') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="13" r="7.5" fill="#e7e5e4" stroke="#292524" strokeWidth="1.8" />
+        <circle cx="11.2" cy="12.5" r="1.9" fill="#84cc16" />
+        <circle cx="16.8" cy="12.5" r="1.9" fill="#84cc16" />
+        <path d="M11,20 V23 M14,20 V23 M17,20 V23" stroke="#292524" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M21,5 L24,2 M7,5 L4,2" stroke="#4ade80" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'morwen_lluvia_esporas') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M6,10 Q14,3 22,10 Q25,13 21,15 H7 Q3,13 6,10 Z" fill="#6b21a8" stroke="#2e1065" strokeWidth="1.6" />
+        <circle cx="9" cy="19.5" r="2" fill="#a3e635" stroke="#1a2e05" strokeWidth="1" />
+        <circle cx="15" cy="22.5" r="2.2" fill="#4ade80" stroke="#14532d" strokeWidth="1" />
+        <circle cx="20" cy="18.5" r="1.8" fill="#bef264" stroke="#1a2e05" strokeWidth="1" />
+      </svg>
+    );
+  }
+  if (spellId === 'morwen_enredadera') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M24,14 H7" stroke="#4d7c0f" strokeWidth="3.6" strokeLinecap="round" />
+        <polyline points="12,8 5,14 12,20" stroke="#1a2e05" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="19" cy="10" r="2" fill="#a855f7" />
+        <circle cx="15" cy="18" r="2" fill="#84cc16" />
+      </svg>
+    );
+  }
+  if (spellId === 'morwen_estallido') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <polygon points="14,2 17,9 25,8 19,14 24,22 16,19 13,26 10,18 3,20 8,13 4,6 11,9" fill="#84cc16" stroke="#1a2e05" strokeWidth="1.6" strokeLinejoin="round" />
+        <circle cx="14" cy="14" r="4.2" fill="#a855f7" stroke="#fef08a" strokeWidth="1.4" />
+      </svg>
+    );
+  }
+  if (spellId === 'morwen_coraza') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M14,3 L24,7 V15 C24,20 19,24 14,26 C9,24 4,20 4,15 V7 Z" fill="#3f6212" stroke="#1a2e05" strokeWidth="2" strokeLinejoin="round" />
+        <path d="M8,16 Q14,8 20,16" stroke="#a3e635" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+        <circle cx="14" cy="17" r="2.6" fill="#e7e5e4" stroke="#292524" strokeWidth="1.2" />
+      </svg>
+    );
+  }
+  if (spellId === 'morwen_epidemia') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="14" r="9.5" fill="#1a2e05" stroke="#a3e635" strokeWidth="2" />
+        <path d="M14,6 V22 M6,14 H22" stroke="#4ade80" strokeWidth="2.2" strokeLinecap="round" />
+        <circle cx="14" cy="14" r="4" fill="#a855f7" stroke="#fef9c3" strokeWidth="1.4" />
+        <circle cx="8" cy="8" r="1.8" fill="#bef264" />
+        <circle cx="20" cy="8" r="1.8" fill="#bef264" />
+        <circle cx="8" cy="20" r="1.8" fill="#bef264" />
+        <circle cx="20" cy="20" r="1.8" fill="#bef264" />
+      </svg>
+    );
+  }
+  // Rax new spells
+  if (spellId === 'bomba_sismica' || spellId === 'bomba_hidrica') {
+    const isWater = spellId === 'bomba_hidrica';
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="15.5" r="8.5" fill={isWater ? '#0284c7' : '#92400e'} stroke="#1c1917" strokeWidth="2" />
+        <path d="M14,7 Q16,3 20,4" stroke={isWater ? '#7dd3fc' : '#f59e0b'} strokeWidth="2.2" strokeLinecap="round" />
+        <circle cx="20.5" cy="4.2" r="2.1" fill={isWater ? '#e0f2fe' : '#fde047'} />
+        <circle cx="11" cy="13" r="2.2" fill="#fff" fillOpacity="0.35" />
+      </svg>
+    );
+  }
+  if (spellId === 'imantacion_polvora') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M7,6 V16 A7,7 0 0,0 21,16 V6" stroke="#38bdf8" strokeWidth="3.5" strokeLinecap="round" />
+        <rect x="4.5" y="4" width="5" height="4" rx="1" fill="#ef4444" stroke="#1c1917" strokeWidth="1" />
+        <rect x="18.5" y="4" width="5" height="4" rx="1" fill="#e2e8f0" stroke="#1c1917" strokeWidth="1" />
+      </svg>
+    );
+  }
+  if (spellId === 'metralla_humo') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <polygon points="14,3 17,10 25,9 19,14 23,22 14,18 6,23 9,14 3,9 11,10" fill="#ea580c" stroke="#1c1917" strokeWidth="1.6" strokeLinejoin="round" />
+        <circle cx="14" cy="13.5" r="3" fill="#fef08a" />
+      </svg>
+    );
+  }
+  // Shield + optional fury/heal icons (shared visual family across heroes)
+  if (
+    spellId === 'coraza_hollin' ||
+    spellId === 'estasis_crono' ||
+    spellId === 'aullido_manada' ||
+    spellId === 'grito_esparta' ||
+    spellId === 'infusion_arcana' ||
+    spellId === 'velo_escarlata' ||
+    spellId === 'ginga_esquiva' ||
+    spellId === 'escudo_prisma' ||
+    spellId === 'respiro_viento'
+  ) {
+    const isHeal = spellId === 'estasis_crono' || spellId === 'infusion_arcana' || spellId === 'ginga_esquiva' || spellId === 'respiro_viento';
+    const isFury = spellId === 'aullido_manada' || spellId === 'grito_esparta' || spellId === 'velo_escarlata';
+    const shieldColor = spellId === 'coraza_hollin' ? '#57534e' : spellId === 'escudo_prisma' ? '#0891b2' : isFury ? '#b91c1c' : '#0284c7';
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M14,3 L24,7 V15 C24,20.5 19.2,24.2 14,26 C8.8,24.2 4,20.5 4,15 V7 Z" fill={shieldColor} stroke="#fef08a" strokeWidth="1.8" strokeLinejoin="round" />
+        {isHeal && <path d="M14,10 V19 M9.5,14.5 H18.5" stroke="#bbf7d0" strokeWidth="2.6" strokeLinecap="round" />}
+        {isFury && <path d="M14,8 L18,16 H14 L15,21 L10,13 H14 Z" fill="#fde047" />}
+        {!isHeal && !isFury && <circle cx="14" cy="14" r="4" fill="#e0f2fe" fillOpacity="0.85" />}
+      </svg>
+    );
+  }
+  // Teleport / Dash / Swap icons
+  if (
+    spellId === 'espejismo_temporal' ||
+    spellId === 'salto_cazador' ||
+    spellId === 'paso_viento_orin' ||
+    spellId === 'paso_sombra'
+  ) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="14" r="9.5" fill="#312e81" stroke="#38bdf8" strokeWidth="2" strokeDasharray="4 2" />
+        <path d="M8,14 H20 M15,9 L20,14 L15,19" stroke="#e0f2fe" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  // Lira new spells
+  if (spellId === 'fisura_astral' || spellId === 'paradoja_wakfu') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <ellipse cx="14" cy="14" rx="10" ry="6" transform="rotate(-25 14 14)" fill="#5b21b6" stroke="#38bdf8" strokeWidth="2" />
+        <circle cx="14" cy="14" r="3.2" fill="#fef08a" />
+      </svg>
+    );
+  }
+  if (spellId === 'reloj_arena') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M7,5 H21 L15,14 L21,23 H7 L13,14 Z" fill="#ca8a04" stroke="#1c1917" strokeWidth="1.8" strokeLinejoin="round" />
+        <line x1="6" y1="5" x2="22" y2="5" stroke="#fef08a" strokeWidth="2.4" strokeLinecap="round" />
+        <line x1="6" y1="23" x2="22" y2="23" stroke="#fef08a" strokeWidth="2.4" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  // Torin & Kairo lifesteal / blood / bite / pact icons
+  if (spellId === 'mordida_vampirica' || spellId === 'chapa_vampirica' || spellId === 'estocada_carmesi' || spellId === 'pacto_ritmo') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M14,3 C14,3 22,12 22,17 A8,8 0 0,1 6,17 C6,12 14,3 14,3 Z" fill="#dc2626" stroke="#fecaca" strokeWidth="1.6" />
+        <path d="M10,16 L13,19 L18,13" stroke="#fef08a" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'trampa_cazador' || spellId === 'lluvia_lanzas' || spellId === 'jabalina_bronce') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <line x1="5" y1="23" x2="22" y2="6" stroke="#d6d3d1" strokeWidth="3" strokeLinecap="round" />
+        <polygon points="24,4 16,6 22,12" fill="#f59e0b" stroke="#1c1917" strokeWidth="1.2" />
+      </svg>
+    );
+  }
+  // Leonidas new spells
+  if (spellId === 'muro_espartano' || spellId === 'carga_falange' || spellId === 'rompe_escudos') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <rect x="4" y="8" width="20" height="12" rx="2" fill="#991b1b" stroke="#f59e0b" strokeWidth="2" />
+        <line x1="10" y1="8" x2="10" y2="20" stroke="#fde047" strokeWidth="1.5" />
+        <line x1="18" y1="8" x2="18" y2="20" stroke="#fde047" strokeWidth="1.5" />
+        <path d="M12,11 L16,14 L12,17" stroke="#fef08a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  // Orin & Nyx elemental spells
+  if (spellId === 'rayo_ignea' || spellId === 'erupcion_ceniza') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M14,3 C18,9 23,12 22,18 A8,8 0 0,1 6,18 C5,12 10,9 14,3 Z" fill="#ea580c" stroke="#fef08a" strokeWidth="1.6" />
+        <circle cx="14" cy="18" r="3.4" fill="#fde047" />
+      </svg>
+    );
+  }
+  if (spellId === 'ventisca_glacial' || spellId === 'oleada_alquimica') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M14,3 V25 M3,14 H25 M6,6 L22,22 M22,6 L6,22" stroke="#38bdf8" strokeWidth="2.4" strokeLinecap="round" />
+        <circle cx="14" cy="14" r="3.5" fill="#e0f2fe" stroke="#0284c7" strokeWidth="1.4" />
+      </svg>
+    );
+  }
+  if (spellId === 'terremoto_runico' || spellId === 'temblor_mineral') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <polygon points="4,22 10,8 15,15 20,6 24,22" fill="#92400e" stroke="#fde047" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M2,22 H26" stroke="#451a03" strokeWidth="2.5" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'remolino_etereo' || spellId === 'rafaga_circular' || spellId === 'danza_tempestad') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M5,10 C9,5 21,5 22,12 C23,18 11,22 7,17" stroke="#2dd4bf" strokeWidth="2.6" strokeLinecap="round" fill="none" />
+        <path d="M8,14 C10,10 18,10 18,15 C18,18 12,19 10,16" stroke="#e0f2fe" strokeWidth="2" strokeLinecap="round" fill="none" />
+      </svg>
+    );
+  }
+  // Akane kunai/needle
+  if (spellId === 'lluvia_kunais' || spellId === 'dardo_venenoso_akane') {
+    const isPoison = spellId === 'dardo_venenoso_akane';
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <polygon points="24,4 11,13 15,17" fill={isPoison ? '#84cc16' : '#e2e8f0'} stroke="#1c1917" strokeWidth="1.5" strokeLinejoin="round" />
+        <line x1="6" y1="22" x2="12" y2="16" stroke="#991b1b" strokeWidth="2.6" strokeLinecap="round" />
+        <circle cx="5" cy="23" r="2.2" fill={isPoison ? '#a855f7' : '#ef4444'} />
+      </svg>
+    );
+  }
+  // Kairo & Zephir acrobatic kicks
+  if (spellId === 'headspin_carmesi' || spellId === 'armada_dupla' || spellId === 'patada_ciclonica' || spellId === 'asalto_acrobatico') {
+    const isWind = spellId === 'patada_ciclonica' || spellId === 'asalto_acrobatico';
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="14" r="9.5" stroke={isWind ? '#14b8a6' : '#e11d48'} strokeWidth="2.4" strokeDasharray="5 3" fill="none" />
+        <path d="M9,18 L19,8 M14,8 H19 V13" stroke={isWind ? '#99f6e4' : '#fde047'} strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
       <polygon points="14,3 23,14 14,25 5,14" fill={fill} stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
