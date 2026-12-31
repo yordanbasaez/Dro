@@ -1,6 +1,6 @@
 export type ElementType = 'fire' | 'water' | 'earth' | 'air';
 
-export type HeroArchetype = 'rogue' | 'portal_mage' | 'gunslinger' | 'bot' | 'beastmaster' | 'beast_hound' | 'spartan' | 'elemental_mage' | 'ninja_assassin' | 'shadow_clone' | 'blood_dancer' | 'reaction_mage' | 'wind_monk' | 'colt_coffin' | 'spore_necromancer' | 'spore_mushroom' | 'spore_living_shroom' | 'giant_mushroom';
+export type HeroArchetype = 'rogue' | 'portal_mage' | 'gunslinger' | 'bot' | 'beastmaster' | 'beast_hound' | 'spartan' | 'elemental_mage' | 'ninja_assassin' | 'shadow_clone' | 'blood_dancer' | 'reaction_mage' | 'wind_monk' | 'colt_coffin' | 'spore_necromancer' | 'spore_mushroom' | 'spore_living_shroom' | 'giant_mushroom' | 'cursed_kamikaze_shroom' | 'tide_crossbow' | 'monster_shark' | 'kraken_tentacle' | 'war_ship';
 
 export type DragonVariant =
   | 'fire_drake'
@@ -52,7 +52,7 @@ export type BattlePhase =
   | 'victory'
   | 'defeat';
 
-export type StatusType = 'vulnerable' | 'burn' | 'root' | 'frost' | 'fury' | 'pa_loss' | 'griffin_buff' | 'invulnerable' | 'pm_burn' | 'bleed_mark' | 'elem_mark' | 'poison';
+export type StatusType = 'vulnerable' | 'burn' | 'root' | 'frost' | 'fury' | 'pa_loss' | 'griffin_buff' | 'invulnerable' | 'pm_burn' | 'bleed_mark' | 'elem_mark' | 'poison' | 'shark_mark';
 
 export interface StatusEffect {
   type: StatusType;
@@ -61,6 +61,7 @@ export interface StatusEffect {
   percentCurrentHp?: number;
   pendingTurn?: boolean;
   element?: ElementType;
+  sourceId?: string;
 }
 
 export interface GridPos {
@@ -228,6 +229,29 @@ export interface Spell {
   giantReviveLastDeadAction?: boolean;
   giantVitalSacrificeAction?: boolean;
   sporeInfestZoneAction?: boolean;
+  cursedKamikazeHitAction?: boolean;
+  tidePlaceBuoy?: boolean;
+  tideSummonShark?: boolean;
+  tidePlaceAnchor?: boolean;
+  tideBeamShot?: boolean;
+  tidePrismLineShot?: boolean;
+  tideGrappleUnit?: boolean;
+  tideCrossBurst?: boolean;
+  tideBrassArmor?: boolean;
+  tideChainStrike?: boolean;
+  tideHookDash?: boolean;
+  tideDetonateBeams?: boolean;
+  tideTyphoon?: boolean;
+  tideSummonTentacle?: boolean;
+  tideSummonShip?: boolean;
+  tentacleInkBlast?: boolean;
+  tentacleWhip?: boolean;
+  shipPull6?: boolean;
+  shipCannonShot?: boolean;
+  shipGiantSelfDestruct?: boolean;
+  sharkTrackMark?: boolean;
+  sharkUnderwaterRush?: boolean;
+  sharkBite?: boolean;
   infiniteScalePct?: number;
   maxCastsPerTurn?: number;
   maxCastsPerTarget?: number;
@@ -553,7 +577,17 @@ export type VfxKind =
   | 'kick_arc'
   | 'aura_shield_dome'
   | 'cannon_rain'
-  | 'spore_rain';
+  | 'spore_rain'
+  | 'harpoon_shot'
+  | 'buoy_deploy'
+  | 'anchor_drop'
+  | 'abyss_torrent'
+  | 'shark_fin_rush'
+  | 'shark_ambush_drop'
+  | 'shark_bite'
+  | 'typhoon_vortex'
+  | 'ink_blast'
+  | 'giant_cannon_blast';
 
 export interface ActiveVfx {
   id: string;
@@ -572,6 +606,14 @@ export interface InfestedZone {
   turnsLeft: number;
   poisonValue: number;
   tickDamage: number;
+}
+
+export interface TideMarker {
+  id: string;
+  ownerId: string;
+  kind: 'buoy' | 'anchor';
+  pos: GridPos;
+  radius?: number;
 }
 
 export interface CombatLogEntry {

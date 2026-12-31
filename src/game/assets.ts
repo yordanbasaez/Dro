@@ -58,6 +58,8 @@ export const GAME_ASSETS = {
   lightUnicornPortrait: '/assets/aistudio/a4436bcbfee15a7373390905090e3abb_9f8ed90c.jpg',
   windMonkPortrait: '/src/assets/images/zephir_wind_monk_portrait_1798564595267.jpg',
   sporeNecromancerPortrait: '/src/assets/images/morwen_spore_necromancer_portrait_1798646074674.jpg',
+  tideCrossbowPortrait: '/src/assets/images/varek_tide_crossbow_portrait_1798750789824.jpg',
+  monsterSharkPortrait: '/assets/aistudio/cee4a4f911fd89c3cf9571a1309f0384_f88b2862.jpg',
 } as const;
 
 export const ELEMENT_META: Record<

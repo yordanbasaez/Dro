@@ -1432,6 +1432,65 @@ export const HeroSprite: React.FC<{
     );
   }
 
+  if (archetype === 'tide_crossbow') {
+    return (
+      <g transform={`scale(${flip}, 1)`}>
+        <g className="animate-hero-float">
+          {/* Subtle abyssal compass ground ring */}
+          <ellipse cx="0" cy="3" rx="22" ry="8" fill="#042f2e" opacity="0.6" />
+          <ellipse cx="0" cy="2" rx="18" ry="6.5" fill="none" stroke="#2dd4bf" strokeWidth="1.2" strokeDasharray="4 4" opacity="0.7" />
+
+          {/* Heavy deep-sea teal diver coat & leather rope rigging */}
+          <path
+            d="M-13,-31 Q0,-35 13,-31 L16,3 L8,-1 L0,4 L-8,-1 L-16,3 Z"
+            fill="#0f766e"
+            stroke="#042f2e"
+            strokeWidth="2"
+            strokeLinejoin="round"
+            className="animate-cape-sway"
+          />
+          {/* Aged brass breastplate + glowing compass rose */}
+          <path d="M-9,-30 Q0,-33 9,-30 L8,-11 Q0,-6 -8,-11 Z" fill="#b45309" stroke="#292524" strokeWidth="1.6" strokeLinejoin="round" />
+          <circle cx="0" cy="-21" r="5.5" fill="#1e293b" stroke="#fde68a" strokeWidth="1.5" />
+          <polygon points="0,-25.5 1.8,-21 0,-16.5 -1.8,-21" fill="#fde047" />
+          <polygon points="-4.5,-21 0,-19.4 4.5,-21 0,-22.6" fill="#22d3ee" opacity="0.85" />
+
+          {/* Crossed cabuyería rope straps */}
+          <line x1="-10" y1="-30" x2="9" y2="-10" stroke="#d6b482" strokeWidth="2.1" strokeLinecap="round" />
+          <line x1="10" y1="-30" x2="-9" y2="-10" stroke="#d6b482" strokeWidth="1.8" strokeLinecap="round" strokeDasharray="3 2" />
+
+          {/* Brass diving shoulder pauldrons */}
+          <ellipse cx="-12" cy="-28" rx="6" ry="4.5" fill="#d97706" stroke="#292524" strokeWidth="1.5" />
+          <ellipse cx="12" cy="-28" rx="6" ry="4.5" fill="#d97706" stroke="#292524" strokeWidth="1.5" />
+
+          {/* Articulated arm harpoon crossbow */}
+          <g transform="translate(10, -21)">
+            <rect x="-2" y="-3" width="18" height="6" rx="2" fill="#92400e" stroke="#292524" strokeWidth="1.5" />
+            <path d="M12,-10 Q18,0 12,10" fill="none" stroke="#fde68a" strokeWidth="2.4" strokeLinecap="round" />
+            <line x1="12" y1="-9" x2="4" y2="0" stroke="#e5e7eb" strokeWidth="1" />
+            <line x1="12" y1="9" x2="4" y2="0" stroke="#e5e7eb" strokeWidth="1" />
+            {/* Steel harpoon tip */}
+            <line x1="10" y1="0" x2="26" y2="0" stroke="#cbd5e1" strokeWidth="2.2" strokeLinecap="round" />
+            <polygon points="30,0 22,-4 24,0 22,4" fill="#e0f2fe" stroke="#0f172a" strokeWidth="1" strokeLinejoin="round" />
+            <circle cx="8" cy="0" r="2.2" fill="#22d3ee" />
+          </g>
+
+          {/* Weathered head + brass diving goggles */}
+          <circle cx="0" cy="-42" r="9" fill="#fed7aa" stroke="#292524" strokeWidth="1.7" />
+          {/* Dark beard & hair */}
+          <path d="M-8.5,-40 Q-8,-32 0,-31 Q8,-32 8.5,-40 L6,-37 Q0,-34 -6,-37 Z" fill="#475569" stroke="#1e293b" strokeWidth="1.1" />
+          {/* Diving hood & glowing amber visor goggles */}
+          <path d="M-10,-43 Q0,-56 10,-43 Z" fill="#0d9488" stroke="#042f2e" strokeWidth="1.7" strokeLinejoin="round" />
+          <rect x="-8" y="-48" width="16" height="6.2" rx="3" fill="#b45309" stroke="#292524" strokeWidth="1.5" />
+          <circle cx="-3.6" cy="-45" r="2.3" fill="#fde047" />
+          <circle cx="3.6" cy="-45" r="2.3" fill="#fde047" />
+          <circle cx="-3.6" cy="-45" r="1" fill="#ffffff" />
+          <circle cx="3.6" cy="-45" r="1" fill="#ffffff" />
+        </g>
+      </g>
+    );
+  }
+
   if (archetype === 'spore_mushroom') {
     return (
       <g>
@@ -1514,6 +1573,196 @@ export const HeroSprite: React.FC<{
             <circle cx="0" cy="-49" r="3.2" fill="#fde047" />
             <circle cx="20" cy="-42" r="2.8" fill="#67e8f9" />
           </g>
+        </g>
+      </g>
+    );
+  }
+
+  if (archetype === 'monster_shark') {
+    return (
+      <g transform={`scale(${flip}, 1)`}>
+        <g className="animate-unit-bob">
+          {/* Deep abyssal water ripple shadow */}
+          <ellipse cx="0" cy="5" rx="30" ry="11" fill="#0f172a" opacity="0.76" />
+          <ellipse cx="0" cy="3" rx="27" ry="9" fill="none" stroke="#38bdf8" strokeWidth="1.6" strokeDasharray="6 4" className="animate-portal-pulse" opacity="0.8" />
+
+          {/* Sweeping muscular crescent shark tail behind body */}
+          <path
+            d="M-12,-14 C-30,-10 -38,-28 -36,-46 C-42,-42 -43,-32 -40,-24 C-47,-26 -50,-33 -49,-38 C-50,-22 -44,-5 -24,0 Z"
+            fill="#475569"
+            stroke="#0f172a"
+            strokeWidth="2.1"
+            strokeLinejoin="round"
+          />
+          <path d="M-14,-11 C-28,-9 -34,-21 -35,-33" fill="none" stroke="#94a3b8" strokeWidth="1.5" opacity="0.55" />
+
+          {/* Back clawed arm */}
+          <path d="M12,-24 Q24,-18 26,-6 L21,-3 Q19,-10 10,-15 Z" fill="#334155" stroke="#0f172a" strokeWidth="1.9" strokeLinejoin="round" />
+          <path d="M26,-6 L32,0 M24,-4 L28,3 M21,-3 L23,4" stroke="#e2e8f0" strokeWidth="1.8" strokeLinecap="round" />
+
+          {/* Powerful dark hind legs */}
+          <path d="M-15,-8 Q-20,3 -18,7 L-7,7 Q-6,1 -4,-6 Z" fill="#334155" stroke="#0f172a" strokeWidth="1.9" strokeLinejoin="round" />
+          <path d="M1,-6 Q5,2 9,6 L19,6 Q17,-1 11,-8 Z" fill="#334155" stroke="#0f172a" strokeWidth="1.9" strokeLinejoin="round" />
+
+          {/* Huge towering jagged dorsal fin */}
+          <path
+            d="M-10,-36 L-12,-62 L4,-40 L-10,-36 Z"
+            fill="#3f5563"
+            stroke="#0f172a"
+            strokeWidth="2.1"
+            strokeLinejoin="round"
+          />
+          <path d="M-11,-58 L-8,-42" stroke="#cbd5e1" strokeWidth="1.4" opacity="0.5" />
+
+          {/* Hulking slate-blue muscular torso & pale scarred belly */}
+          <path
+            d="M-20,-12 C-24,-34 -10,-46 10,-42 C24,-39 30,-28 24,-14 C18,-2 0,1 -16,-3 Z"
+            fill="#4b6473"
+            stroke="#0f172a"
+            strokeWidth="2.3"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M-8,-6 C-6,-22 4,-32 16,-30 C20,-24 19,-13 11,-4 C4,-1 -4,-2 -8,-6 Z"
+            fill="#cbd5e1"
+            opacity="0.72"
+          />
+
+          {/* Shark head snout with gill slits */}
+          <path
+            d="M2,-39 C14,-44 29,-38 35,-30 C29,-24 18,-20 6,-22 Z"
+            fill="#4b6473"
+            stroke="#0f172a"
+            strokeWidth="2.1"
+            strokeLinejoin="round"
+          />
+          {/* Scarred white jaw under-snout */}
+          <path d="M10,-25 C18,-21 27,-21 31,-26 C26,-16 14,-15 8,-21 Z" fill="#e2e8f0" stroke="#0f172a" strokeWidth="1.7" />
+          {/* Dark gaping maw & serrated fangs */}
+          <path d="M13,-27 L31,-28 C29,-20 20,-17 12,-22 Z" fill="#1e1b24" />
+          <path d="M16,-27 L17.5,-23 L19,-27 L21,-23 L22.5,-27 L24.5,-23 L26,-27 L27.5,-24 L29,-27" fill="none" stroke="#f8fafc" strokeWidth="1.4" strokeLinejoin="round" />
+          <path d="M16,-21 L18,-24 L20,-20.5 L22,-23.5 L24,-20.5 L26,-23" fill="none" stroke="#f8fafc" strokeWidth="1.2" strokeLinejoin="round" />
+          {/* Fiery cold predator eye */}
+          <circle cx="23" cy="-32" r="2.2" fill="#0f172a" />
+          <circle cx="23.5" cy="-32.3" r="0.9" fill="#38bdf8" />
+          {/* Gill slits */}
+          <path d="M5,-35 L3,-27 M8.5,-35 L6.5,-27 M12,-34 L10,-27" stroke="#1e293b" strokeWidth="1.6" strokeLinecap="round" />
+          <path d="M5.6,-34.5 L3.8,-27.5" stroke="#d97706" strokeWidth="0.8" opacity="0.65" />
+
+          {/* Battle scars on shoulder */}
+          <path d="M-8,-28 L-2,-23 M-5,-31 L0,-26" stroke="#f1f5f9" strokeWidth="1.2" opacity="0.7" />
+
+          {/* Massive foreground muscular arm with triple razor claws */}
+          <path
+            d="M-6,-28 C-17,-24 -20,-10 -11,-1 L0,-2 C-2,-9 4,-16 8,-22 Z"
+            fill="#4b6473"
+            stroke="#0f172a"
+            strokeWidth="2.1"
+            strokeLinejoin="round"
+          />
+          <path d="M-11,-3 C-15,-9 -13,-16 -8,-20" fill="none" stroke="#cbd5e1" strokeWidth="1.5" opacity="0.45" />
+          <path d="M-12,-1 L-2,7 M-7,-1 L4,6 M-2,-2 L8,4" stroke="#e2e8f0" strokeWidth="2.3" strokeLinecap="round" />
+          <path d="M-12,-1 L-2,7 M-7,-1 L4,6 M-2,-2 L8,4" stroke="#64748b" strokeWidth="0.8" strokeLinecap="round" />
+
+          {/* Water droplets dripping from jaws */}
+          <line x1="25" y1="-22" x2="25" y2="-16" stroke="#bae6fd" strokeWidth="1.3" strokeLinecap="round" opacity="0.8" />
+          <line x1="28" y1="-23" x2="28" y2="-17" stroke="#e0f2fe" strokeWidth="1.1" strokeLinecap="round" opacity="0.7" />
+        </g>
+      </g>
+    );
+  }
+
+  if (archetype === 'kraken_tentacle') {
+    return (
+      <g transform={`scale(${flip}, 1)`}>
+        <g className="animate-unit-bob">
+          {/* Dark swirling abyssal ink pool */}
+          <ellipse cx="0" cy="4" rx="28" ry="11" fill="#0f172a" opacity="0.88" />
+          <ellipse cx="0" cy="3" rx="24" ry="8.5" fill="#3b0764" opacity="0.65" stroke="#22d3ee" strokeWidth="1.5" strokeDasharray="5 3" className="animate-portal-pulse" />
+          {/* Secondary whipping mini tentacle */}
+          <path
+            d="M-10,2 C-22,-8 -25,-26 -14,-36 C-19,-26 -15,-14 -4,-4 Z"
+            fill="#581c87"
+            stroke="#0f172a"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          {/* Towering curled Kraken Tentacle */}
+          <path
+            d="M-12,4 C-16,-16 -10,-42 12,-58 C24,-66 32,-54 22,-42 C16,-35 8,-36 10,-46 C14,-49 18,-47 16,-43 C11,-42 14,-53 20,-52 C24,-51 22,-45 17,-41 C4,-32 6,-12 10,4 Z"
+            fill="#6b21a8"
+            stroke="#0f172a"
+            strokeWidth="2.3"
+            strokeLinejoin="round"
+          />
+          {/* Teal-violet ridge highlight */}
+          <path
+            d="M-7,-2 C-9,-18 -4,-38 14,-52 C20,-56 24,-52 21,-47"
+            fill="none"
+            stroke="#2dd4bf"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            opacity="0.7"
+          />
+          {/* Glowing bioluminescent cyan suckers along the tentacle */}
+          <circle cx="-1" cy="-8" r="3.1" fill="#e0f2fe" stroke="#0e7490" strokeWidth="1.2" />
+          <circle cx="0" cy="-18" r="2.8" fill="#a5f3fc" stroke="#0e7490" strokeWidth="1.2" />
+          <circle cx="4" cy="-28" r="2.6" fill="#67e8f9" stroke="#0e7490" strokeWidth="1.1" />
+          <circle cx="11" cy="-37" r="2.4" fill="#a5f3fc" stroke="#0e7490" strokeWidth="1.1" />
+          <circle cx="17" cy="-47" r="2.1" fill="#e0f2fe" stroke="#0e7490" strokeWidth="1" />
+          {/* Dark ink vapor droplets floating around */}
+          <g className="animate-portal-pulse">
+            <circle cx="-18" cy="-40" r="2.8" fill="#1e1b4b" stroke="#a855f7" strokeWidth="1" />
+            <circle cx="24" cy="-30" r="2.4" fill="#0f172a" stroke="#22d3ee" strokeWidth="1" />
+            <circle cx="10" cy="-64" r="2.6" fill="#3b0764" stroke="#c084fc" strokeWidth="1" />
+          </g>
+        </g>
+      </g>
+    );
+  }
+
+  if (archetype === 'war_ship') {
+    return (
+      <g transform={`scale(${flip}, 1)`}>
+        <g className="animate-unit-bob">
+          {/* Foaming ocean wake beneath hull */}
+          <ellipse cx="0" cy="6" rx="34" ry="11" fill="#0369a1" opacity="0.58" />
+          <ellipse cx="0" cy="5" rx="30" ry="9" fill="none" stroke="#bae6fd" strokeWidth="1.8" strokeDasharray="6 4" className="animate-portal-pulse" />
+          {/* Rear mast & tall timber flagpole */}
+          <line x1="-2" y1="-8" x2="-2" y2="-64" stroke="#451a03" strokeWidth="4.2" strokeLinecap="round" />
+          <line x1="12" y1="-6" x2="12" y2="-46" stroke="#451a03" strokeWidth="3.2" strokeLinecap="round" />
+          {/* Brass compass pennant at peak */}
+          <polygon points="-2,-64 12,-59 -2,-54" fill="#f59e0b" stroke="#451a03" strokeWidth="1.3" strokeLinejoin="round" />
+          {/* Billowing teal main sail with gold compass emblem */}
+          <path
+            d="M-2,-52 Q20,-42 18,-20 Q0,-22 -14,-20 Q-12,-40 -2,-52 Z"
+            fill="#0d9488"
+            stroke="#042f2e"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          <circle cx="2" cy="-35" r="5.2" fill="#1e293b" stroke="#fde68a" strokeWidth="1.5" />
+          <polygon points="2,-39.5 3.6,-35 2,-30.5 0.4,-35" fill="#fde047" />
+          {/* Front jib sail */}
+          <path d="M12,-42 Q26,-32 24,-18 L12,-18 Z" fill="#14b8a6" stroke="#042f2e" strokeWidth="1.6" strokeLinejoin="round" />
+          {/* Sturdy wooden hull with brass ramming prow */}
+          <path
+            d="M-28,-10 L-22,-18 L-10,-16 L24,-14 L34,-20 L26,-4 C16,8 -14,8 -26,-2 Z"
+            fill="#78350f"
+            stroke="#292524"
+            strokeWidth="2.3"
+            strokeLinejoin="round"
+          />
+          {/* Aged brass armor trim & gun ports */}
+          <path d="M-24,-10 L26,-10" stroke="#f59e0b" strokeWidth="2.8" strokeLinecap="round" />
+          <rect x="-15" y="-12" width="6.5" height="4.5" rx="1" fill="#1c1917" stroke="#fde68a" strokeWidth="1" />
+          <rect x="-3" y="-12" width="6.5" height="4.5" rx="1" fill="#1c1917" stroke="#fde68a" strokeWidth="1" />
+          <rect x="9" y="-12" width="6.5" height="4.5" rx="1" fill="#1c1917" stroke="#fde68a" strokeWidth="1" />
+          {/* Big front brass cannon barrel */}
+          <path d="M22,-15 L36,-19 L37,-13 L23,-9 Z" fill="#44403c" stroke="#fde68a" strokeWidth="1.4" strokeLinejoin="round" />
+          <circle cx="36.5" cy="-16" r="2.2" fill="#f97316" opacity="0.85" />
+          {/* Stern lantern glow */}
+          <circle cx="-22" cy="-21" r="3.2" fill="#fef08a" stroke="#78350f" strokeWidth="1.2" className="animate-portal-pulse" />
         </g>
       </g>
     );

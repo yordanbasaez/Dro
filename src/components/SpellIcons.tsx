@@ -638,13 +638,21 @@ export const SpellGlyph: React.FC<{
       </svg>
     );
   }
-  if (spellId === 'hongo_devorar') {
+  if (spellId === 'hongo_devorar' || spellId === 'hongo_maldito_devorar') {
     return (
       <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
-        <circle cx="14" cy="14" r="10" fill="#3f6212" stroke="#1a2e05" strokeWidth="1.8" />
+        <circle cx="14" cy="14" r="10" fill={spellId === 'hongo_maldito_devorar' ? '#881337' : '#3f6212'} stroke="#1a2e05" strokeWidth="1.8" />
         <path d="M7,12 L11,15 L14,11 L17,15 L21,12 L19,19 Q14,22 9,19 Z" fill="#fef9c3" stroke="#1a2e05" strokeWidth="1.2" strokeLinejoin="round" />
-        <circle cx="10.5" cy="9" r="1.5" fill="#c084fc" />
-        <circle cx="17.5" cy="9" r="1.5" fill="#c084fc" />
+        <circle cx="10.5" cy="9" r="1.5" fill={spellId === 'hongo_maldito_devorar' ? '#fb7185' : '#c084fc'} />
+        <circle cx="17.5" cy="9" r="1.5" fill={spellId === 'hongo_maldito_devorar' ? '#fb7185' : '#c084fc'} />
+      </svg>
+    );
+  }
+  if (spellId === 'hongo_maldito_impacto') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <polygon points="14,1 18,9 26,6 21,14 27,21 17,19 14,27 10,19 2,21 7,14 2,6 10,9" fill="#e11d48" stroke="#fef08a" strokeWidth="1.6" strokeLinejoin="round" />
+        <circle cx="14" cy="14" r="5" fill="#fef08a" stroke="#7f1d1d" strokeWidth="1.3" />
       </svg>
     );
   }
@@ -736,6 +744,171 @@ export const SpellGlyph: React.FC<{
         <circle cx="20" cy="8" r="1.8" fill="#bef264" />
         <circle cx="8" cy="20" r="1.8" fill="#bef264" />
         <circle cx="20" cy="20" r="1.8" fill="#bef264" />
+      </svg>
+    );
+  }
+  if (spellId === 'varek_invocar_tiburon') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <ellipse cx="14" cy="21" rx="10" ry="3.6" fill="#0e7490" stroke="#67e8f9" strokeWidth="1.5" />
+        <path d="M7,20 C8,10 13,5 19,5 C16,10 17,15 21,20 Z" fill="#475569" stroke="#e0f2fe" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M11,14 L15,12" stroke="#bae6fd" strokeWidth="1.3" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'tiburon_rastreo') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="14" r="9.5" stroke="#f87171" strokeWidth="2" strokeDasharray="3 2" />
+        <path d="M8,18 C9,10 13,6 18,6 C15.5,11 16.5,14.5 20,18 Z" fill="#334155" stroke="#fecaca" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M14,2 V6 M14,22 V26 M2,14 H6 M22,14 H26" stroke="#fbbf24" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'tiburon_submarino') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M2,18 Q7,14 12,18 T22,18 T26,18" stroke="#38bdf8" strokeWidth="2.4" strokeLinecap="round" />
+        <path d="M9,16 C11,9 15,6 19,6 C17,11 18,13 21,16 Z" fill="#475569" stroke="#e0f2fe" strokeWidth="1.7" strokeLinejoin="round" />
+        <path d="M3,13 H8 M2,16 H6" stroke="#bae6fd" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'tiburon_mordisco') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M4,11 Q14,3 24,11" stroke="#38bdf8" strokeWidth="2.4" strokeLinecap="round" />
+        <path d="M4,17 Q14,25 24,17" stroke="#38bdf8" strokeWidth="2.4" strokeLinecap="round" />
+        <path d="M6,11 L9,15 L12,10 L14,15 L17,10 L19.5,15 L22,11" fill="#f8fafc" stroke="#0f172a" strokeWidth="1.2" strokeLinejoin="round" />
+        <path d="M7,17 L10,13.5 L14,18 L18,13.5 L21,17" fill="#e2e8f0" stroke="#0f172a" strokeWidth="1.1" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'varek_ancla') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="6.5" r="3" stroke="#f59e0b" strokeWidth="2" />
+        <line x1="14" y1="9.5" x2="14" y2="23" stroke="#fde68a" strokeWidth="2.8" strokeLinecap="round" />
+        <line x1="8" y1="12.5" x2="20" y2="12.5" stroke="#d97706" strokeWidth="2.4" strokeLinecap="round" />
+        <path d="M6,17 Q8,24 14,24 Q20,24 22,17" fill="none" stroke="#fde68a" strokeWidth="2.6" strokeLinecap="round" />
+        <path d="M4,18 L6,15 L8.5,17.5 M24,18 L22,15 L19.5,17.5" stroke="#fef08a" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'varek_arpon') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <line x1="4" y1="24" x2="20" y2="8" stroke="#d6b482" strokeWidth="2.6" strokeLinecap="round" />
+        <polygon points="25,3 14,6 19,9 22,14" fill="#e0f2fe" stroke="#0c4a6e" strokeWidth="1.6" strokeLinejoin="round" />
+        <circle cx="9" cy="19" r="3" fill="#22d3ee" stroke="#164e63" strokeWidth="1.2" />
+      </svg>
+    );
+  }
+  if (spellId === 'varek_invocar_tentaculo') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <ellipse cx="14" cy="23" rx="10" ry="3.2" fill="#3b0764" stroke="#22d3ee" strokeWidth="1.4" />
+        <path d="M9,22 C7,12 12,4 20,4 C24,4 24,10 19,11 C15,12 14,17 17,22 Z" fill="#7e22ce" stroke="#e0f2fe" strokeWidth="1.6" strokeLinejoin="round" />
+        <circle cx="13" cy="14" r="1.6" fill="#a5f3fc" />
+        <circle cx="16" cy="9" r="1.4" fill="#a5f3fc" />
+      </svg>
+    );
+  }
+  if (spellId === 'tentaculo_tinta') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="14" r="8" fill="#1e1b4b" stroke="#c084fc" strokeWidth="1.8" />
+        <circle cx="6" cy="9" r="2.6" fill="#3b0764" stroke="#67e8f9" strokeWidth="1.2" />
+        <circle cx="22" cy="8" r="2.2" fill="#0f172a" stroke="#a855f7" strokeWidth="1.2" />
+        <circle cx="21" cy="21" r="2.8" fill="#1e1b4b" stroke="#67e8f9" strokeWidth="1.2" />
+        <circle cx="7" cy="20" r="2" fill="#3b0764" />
+      </svg>
+    );
+  }
+  if (spellId === 'tentaculo_azote') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M4,22 Q10,6 24,6 Q17,12 18,18" stroke="#a855f7" strokeWidth="4" strokeLinecap="round" fill="none" />
+        <path d="M4,22 Q10,6 24,6" stroke="#67e8f9" strokeWidth="1.6" strokeLinecap="round" strokeDasharray="3 3" fill="none" />
+      </svg>
+    );
+  }
+  if (spellId === 'varek_invocar_barco') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <line x1="13" y1="4" x2="13" y2="18" stroke="#fde68a" strokeWidth="2.2" strokeLinecap="round" />
+        <path d="M13,5 Q22,10 20,16 L8,16 Q9,10 13,5 Z" fill="#0d9488" stroke="#e0f2fe" strokeWidth="1.5" strokeLinejoin="round" />
+        <path d="M3,18 L25,18 L21,24 L7,24 Z" fill="#b45309" stroke="#292524" strokeWidth="1.6" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'barco_atraccion') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M23,6 C17,6 17,22 10,22 H5" stroke="#d6b482" strokeWidth="2.8" strokeLinecap="round" fill="none" />
+        <polygon points="3,22 9,17 9,27" fill="#fbbf24" stroke="#451a03" strokeWidth="1.3" strokeLinejoin="round" />
+        <circle cx="22" cy="6" r="3.5" fill="#0d9488" stroke="#fef08a" strokeWidth="1.4" />
+      </svg>
+    );
+  }
+  if (spellId === 'barco_canonazo') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="11" cy="17" r="6.5" fill="#334155" stroke="#fde68a" strokeWidth="1.7" />
+        <path d="M17,11 L24,5 M19,15 L26,12 M13,9 L17,3" stroke="#f97316" strokeWidth="2.2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'barco_bala_gigante') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="14" r="10.5" fill="#991b1b" stroke="#fde047" strokeWidth="2" />
+        <circle cx="14" cy="14" r="6.8" fill="#1c1917" stroke="#f97316" strokeWidth="1.6" />
+        <path d="M14,2 L16,7 L21,4 M24,14 L20,16 M14,26 L12,21" stroke="#fef08a" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'varek_cruce_mareal') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M14,2 L17,11 L26,14 L17,17 L14,26 L11,17 L2,14 L11,11 Z" fill="#06b6d4" stroke="#e0f2fe" strokeWidth="1.7" strokeLinejoin="round" />
+        <circle cx="14" cy="14" r="3.5" fill="#fef08a" />
+      </svg>
+    );
+  }
+  if (spellId === 'varek_coraza_laton') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="14" r="10.5" fill="#b45309" stroke="#292524" strokeWidth="2" />
+        <circle cx="14" cy="14" r="6.8" fill="#0e7490" stroke="#fde68a" strokeWidth="1.8" />
+        <path d="M14,8 V20 M8,14 H20" stroke="#a5f3fc" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (spellId === 'varek_cadena_ancla') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <ellipse cx="9" cy="19" rx="5.5" ry="3.5" transform="rotate(-45 9 19)" stroke="#fde68a" strokeWidth="2.8" />
+        <ellipse cx="14" cy="14" rx="5.5" ry="3.5" transform="rotate(-45 14 14)" stroke="#22d3ee" strokeWidth="2.8" />
+        <ellipse cx="19" cy="9" rx="5.5" ry="3.5" transform="rotate(-45 19 9)" stroke="#fde68a" strokeWidth="2.8" />
+      </svg>
+    );
+  }
+  if (spellId === 'varek_traslacion') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M4,23 Q10,8 22,6" stroke="#67e8f9" strokeWidth="2.6" strokeLinecap="round" strokeDasharray="3 2" />
+        <polygon points="26,5 17,2 20,7 19,12" fill="#fde047" stroke="#78350f" strokeWidth="1.2" strokeLinejoin="round" />
+        <circle cx="5" cy="22" r="3" fill="#0d9488" stroke="#fef08a" strokeWidth="1.3" />
+      </svg>
+    );
+  }
+  if (spellId === 'varek_torrente_abismal') {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="14" cy="14" r="11" fill="#042f2e" stroke="#22d3ee" strokeWidth="2" />
+        <path d="M14,4 A10,10 0 0,1 24,14 A6,6 0 0,1 14,20 A4,4 0 0,1 10,14" fill="none" stroke="#67e8f9" strokeWidth="2.5" strokeLinecap="round" />
+        <circle cx="14" cy="14" r="2.8" fill="#fde047" />
       </svg>
     );
   }

@@ -28,6 +28,7 @@ export const DEFAULT_PROGRESSION: ProgressionState = {
     nyx: defaultHero(),
     zephir: defaultHero(),
     morwen: defaultHero(),
+    varek: defaultHero(),
   },
   ownedRelics: [],
   clearedDungeons: {},
@@ -98,7 +99,7 @@ export function loadProgression(): ProgressionState {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_PROGRESSION;
     const parsed = JSON.parse(raw) as Partial<ProgressionState>;
-    const validIds = ['rax', 'lira', 'vex', 'torin', 'leonidas', 'orin', 'akane', 'kairo', 'nyx', 'zephir', 'morwen'];
+    const validIds = ['rax', 'lira', 'vex', 'torin', 'leonidas', 'orin', 'akane', 'kairo', 'nyx', 'zephir', 'morwen', 'varek'];
     const rawSelected = parsed.selectedHeroId === 'kael' ? 'rax' : parsed.selectedHeroId;
     return {
       gold: typeof parsed.gold === 'number' ? parsed.gold : DEFAULT_PROGRESSION.gold,
@@ -124,6 +125,7 @@ export function loadProgression(): ProgressionState {
         nyx: normalizeHeroProg(parsed.heroes?.nyx),
         zephir: normalizeHeroProg(parsed.heroes?.zephir),
         morwen: normalizeHeroProg(parsed.heroes?.morwen),
+        varek: normalizeHeroProg(parsed.heroes?.varek),
       },
       ownedRelics: Array.isArray(parsed.ownedRelics) ? parsed.ownedRelics : [],
       clearedDungeons: parsed.clearedDungeons ?? {},

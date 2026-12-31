@@ -22,7 +22,7 @@ import { ElementIcon } from './components/UnitSprites';
 import { VictoryCelebration } from './components/VictoryCelebration';
 import { WorldEncounter, WorldMapView, WorldZoneId } from './components/WorldMapView';
 import { ELEMENT_META, GAME_ASSETS, UNICORN_BOSS_PHASES } from './game/assets';
-import { BEAST_HOUND_DEF, DARKNESS_BOSS_DROP_IDS, DARKNESS_GEAR_DROP_IDS, DRAGON_BOSS_DROP_IDS, DRAGON_GEAR_DROP_IDS, DUNGEONS, getDungeonById, getHeroDef, getRelicById, GIANT_MUSHROOM_DEF, GRID_COLS, GRID_ROWS, HEROES, LIGHT_BOSS_DROP_IDS, LIGHT_GEAR_DROP_IDS, LIVING_SHROOM_DEF, MORWEN_MUSHROOM_FORM_SPELLS, RELICS, REVIVED_ENEMY_SPELLS, SHADOW_CLONE_DEF, SPARTAN_BONUS_LEAP_SPELL, sumEquipmentStats, TORIN_BEAST_FORM_SPELLS, TYMABOT_DEF, UNICORN_BOSS_DROP_IDS, UNICORN_GEAR_DROP_IDS } from './game/data';
+import { BEAST_HOUND_DEF, CURSED_SHROOM_DEF, DARKNESS_BOSS_DROP_IDS, DARKNESS_GEAR_DROP_IDS, DRAGON_BOSS_DROP_IDS, DRAGON_GEAR_DROP_IDS, DUNGEONS, getDungeonById, getHeroDef, getRelicById, GIANT_MUSHROOM_DEF, GRID_COLS, GRID_ROWS, HEROES, KRAKEN_TENTACLE_DEF, LIGHT_BOSS_DROP_IDS, LIGHT_GEAR_DROP_IDS, LIVING_SHROOM_DEF, MONSTER_SHARK_DEF, MORWEN_MUSHROOM_FORM_SPELLS, RELICS, REVIVED_ENEMY_SPELLS, SHADOW_CLONE_DEF, SPARTAN_BONUS_LEAP_SPELL, sumEquipmentStats, TORIN_BEAST_FORM_SPELLS, TYMABOT_DEF, UNICORN_BOSS_DROP_IDS, UNICORN_GEAR_DROP_IDS, WAR_SHIP_DEF } from './game/data';
 import { setSoundMuted, sfx } from './game/sound';
 import { DUO_REQUIRED_LEVEL, getActivePartyHeroIds, goldCostForNextLevel, isDuoActive, loadProgression, saveProgression, xpForNextLevel } from './game/storage';
 import {
@@ -80,6 +80,7 @@ import {
   SpartanWall,
   Spell,
   StatusEffect,
+  TideMarker,
   TimingShotState,
   TimingZone,
   Unit,
@@ -408,6 +409,7 @@ export default function App() {
   const [spartanWalls, setSpartanWalls] = useState<SpartanWall[]>([]);
   const [smokeZone, setSmokeZone] = useState<SmokeZone | null>(null);
   const [infestedZones, setInfestedZones] = useState<InfestedZone[]>([]);
+  const [tideMarkers, setTideMarkers] = useState<TideMarker[]>([]);
   const [shurikenMark, setShurikenMark] = useState<ShurikenMark | null>(null);
   const [carrots, setCarrots] = useState<GridPos[]>([]);
   const [phase, setPhase] = useState<BattlePhase>('player_turn');
@@ -504,6 +506,7 @@ export default function App() {
   const spartanWallsRef = useRef<SpartanWall[]>(spartanWalls);
   const smokeZoneRef = useRef<SmokeZone | null>(smokeZone);
   const infestedZonesRef = useRef<InfestedZone[]>(infestedZones);
+  const tideMarkersRef = useRef<TideMarker[]>(tideMarkers);
   const lastDeadUnitRef = useRef<Unit | null>(null);
   const prevAliveUnitsRef = useRef<Map<string, Unit>>(new Map());
   const carrotsRef = useRef<GridPos[]>(carrots);
@@ -530,6 +533,7 @@ export default function App() {
   useEffect(() => { spartanWallsRef.current = spartanWalls; }, [spartanWalls]);
   useEffect(() => { smokeZoneRef.current = smokeZone; }, [smokeZone]);
   useEffect(() => { infestedZonesRef.current = infestedZones; }, [infestedZones]);
+  useEffect(() => { tideMarkersRef.current = tideMarkers; }, [tideMarkers]);
   useEffect(() => {
     const prev = prevAliveUnitsRef.current;
     const currentAlive = new Map<string, Unit>();
@@ -635,6 +639,23 @@ export default function App() {
           ),
         };
       }
+      if (activeUnit.archetype === 'cursed_kamikaze_shroom') {
+        const growth = activeUnit.fungalGrowth ?? 0;
+        const dmg = 150 + growth * 100;
+        const psn = 24 + growth * 15;
+        return {
+          ...CURSED_SHROOM_DEF,
+          spells: CURSED_SHROOM_DEF.spells.map((sp) =>
+            sp.cursedKamikazeHitAction
+              ? {
+                  ...sp,
+                  shortTag: `${dmg} daño · Muere`,
+                  description: `Golpea a un enemigo causando ${dmg} de daño masivo y veneno (${psn}/t, 3t) en radio 2 gracias a +${growth} hongos devorados. Luego explota y muere.`,
+                }
+              : sp
+          ),
+        };
+      }
       if (activeUnit.archetype === 'giant_mushroom') {
         const deadName = lastDeadUnitRef.current?.name;
         return {
@@ -660,6 +681,57 @@ export default function App() {
             return sp;
           }),
         };
+      }
+      if (activeUnit.archetype === 'monster_shark') {
+        const sharkInGlyph = tideMarkers.some(
+          (m) => m.kind === 'anchor' && (!activeUnit.ownerId || m.ownerId === activeUnit.ownerId) && manhattan(activeUnit.pos, m.pos) <= (m.radius ?? 3)
+        );
+        if (sharkInGlyph) {
+          return {
+            ...MONSTER_SHARK_DEF,
+            spells: MONSTER_SHARK_DEF.spells.map((sp) =>
+              sp.id === 'tiburon_mordisco'
+                ? {
+                    ...sp,
+                    maxRange: 3,
+                    shortTag: '2 PA · Alc. 3 (Glifo)',
+                    description: 'Mordisco brutal de mandíbulas abisales mejorado por el Glifo Acuático: ¡alcance 3, +20% daño y -1 PM por 1 turno!',
+                  }
+                : sp
+            ),
+          };
+        }
+        return MONSTER_SHARK_DEF;
+      }
+      if (activeUnit.archetype === 'kraken_tentacle') {
+        const tentInGlyph = tideMarkers.some(
+          (m) => m.kind === 'anchor' && (!activeUnit.ownerId || m.ownerId === activeUnit.ownerId) && manhattan(activeUnit.pos, m.pos) <= (m.radius ?? 3)
+        );
+        if (tentInGlyph) {
+          return {
+            ...KRAKEN_TENTACLE_DEF,
+            spells: KRAKEN_TENTACLE_DEF.spells.map((sp) =>
+              sp.id === 'tentaculo_tinta'
+                ? {
+                    ...sp,
+                    aoe: 'diamond2' as const,
+                    shortTag: 'Glifo · r2 -1 PA -2 PM',
+                    description: 'Potenciado por el Glifo Acuático: tinta en radio 2, +20% daño, quita -1 PA y -2 PM y atrae 1 casilla al centro.',
+                  }
+                : sp.id === 'tentaculo_azote'
+                  ? {
+                      ...sp,
+                      shortTag: 'Glifo · +20% Atrae 2',
+                      description: 'Potenciado por el Glifo Acuático: +20% de daño y atrae 2 casillas hacia el centro.',
+                    }
+                  : sp
+            ),
+          };
+        }
+        return KRAKEN_TENTACLE_DEF;
+      }
+      if (activeUnit.archetype === 'war_ship') {
+        return WAR_SHIP_DEF;
       }
       return activeUnit.archetype === 'beast_hound' ? BEAST_HOUND_DEF : TYMABOT_DEF;
     }
@@ -904,8 +976,32 @@ export default function App() {
         };
       }
     }
+    if (activeUnit.archetype === 'tide_crossbow') {
+      const inAnchorGlyph = tideMarkers.some(
+        (m) => m.kind === 'anchor' && m.ownerId === activeUnit.id && manhattan(activeUnit.pos, m.pos) <= (m.radius ?? 3)
+      );
+      if (inAnchorGlyph) {
+        return {
+          ...baseDef,
+          spells: baseDef.spells.map((sp) =>
+            sp.id === 'varek_torrente_abismal'
+              ? {
+                  ...sp,
+                  name: 'Tifón Abismal',
+                  aoe: 'diamond3' as const,
+                  baseDamage: 94,
+                  tideTyphoon: true,
+                  shortTag: 'TIFÓN · Activa Rastreo',
+                  description:
+                    'Desde tu Glifo Acuático desata un gigantesco TIFÓN ABISMAL (94 daño en radio 3 y -1 PM) que ACTIVA AL INSTANTE el Rastreo Abisal de tu Tiburón Monstruo.',
+                }
+              : sp
+          ),
+        };
+      }
+    }
     return baseDef;
-  }, [activeUnit, units, shurikenMark, smokeZone]);
+  }, [activeUnit, units, shurikenMark, smokeZone, tideMarkers]);
 
   const selectedSpell = useMemo(() => {
     if (!activeHeroDef || !selectedSpellId) return null;
@@ -991,9 +1087,11 @@ export default function App() {
                                                     ? 980
                                                     : kind === 'bone_trap' || kind === 'shield_shatter' || kind === 'magnet_pull' || kind === 'shrapnel_burst' || kind === 'aura_shield_dome'
                                                       ? 900
-                                                      : kind === 'poison_needle' || kind === 'crimson_thrust' || kind === 'fang_bite' || kind === 'bronze_javelin' || kind === 'kick_arc'
+                                                      : kind === 'poison_needle' || kind === 'crimson_thrust' || kind === 'fang_bite' || kind === 'bronze_javelin' || kind === 'kick_arc' || kind === 'harpoon_shot' || kind === 'shark_bite'
                                                         ? 760
-                                                        : kind === 'bleed_dagger_burst'
+                                                        : kind === 'buoy_deploy' || kind === 'anchor_drop' || kind === 'abyss_torrent' || kind === 'shark_fin_rush' || kind === 'shark_ambush_drop' || kind === 'typhoon_vortex' || kind === 'ink_blast' || kind === 'giant_cannon_blast'
+                                                          ? 1120
+                                                          : kind === 'bleed_dagger_burst'
                                   ? 1050
                                   : kind === 'poison_dart'
                                     ? 780
@@ -1383,6 +1481,8 @@ export default function App() {
       smokeZoneRef.current = null;
       setInfestedZones([]);
       infestedZonesRef.current = [];
+      setTideMarkers([]);
+      tideMarkersRef.current = [];
       lastDeadUnitRef.current = null;
       prevAliveUnitsRef.current = new Map();
       defeatRewardGrantedRef.current = false;
@@ -4586,7 +4686,7 @@ export default function App() {
           griffinBuffPm += 1;
         }
         if (st.type === 'poison' && nextUnit!.team === 'enemy') return st;
-        if (st.type === 'invulnerable' || st.type === 'bleed_mark' || st.type === 'elem_mark') return st;
+        if (st.type === 'invulnerable' || st.type === 'bleed_mark' || st.type === 'elem_mark' || st.type === 'shark_mark') return st;
         return { ...st, turns: st.turns - 1 };
       })
       .filter((st) => st.turns > 0);
@@ -4820,6 +4920,115 @@ export default function App() {
             'player',
             'earth'
           );
+        }
+      }
+    }
+
+    // Varek's Glifo Acuático del Ancla: grants +10% shield and +2 PM at start of Varek's turn while inside!
+    if (nextUnit.archetype === 'tide_crossbow' && nextUnit.team === 'player') {
+      const inGlyph = tideMarkersRef.current.some(
+        (m) => m.kind === 'anchor' && m.ownerId === nextUnit!.id && manhattan(nextUnit!.pos, m.pos) <= (m.radius ?? 3)
+      );
+      if (inGlyph) {
+        const shieldGain = Math.round(nextUnit.maxHp * 0.1);
+        localUnits = localUnits.map((u) =>
+          u.id === nextUnit!.id
+            ? { ...u, shield: u.shield + shieldGain, pm: u.pm + 2 }
+            : u
+        );
+        setUnits(localUnits);
+        sfx.shield();
+        spawnPopup(nextUnit.pos, `+${shieldGain} ESC · +2 PM`, 'shield');
+        addLog(
+          `${nextUnit.name} está dentro de su Glifo Acuático del Ancla: +${shieldGain} escudo (10%), +2 PM y Torrente listo como Tifón.`,
+          'player',
+          'water'
+        );
+      }
+    }
+
+    // Monster Shark's Rastreo Abisal delayed ambush drop triggers at the start of the shark's next turn!
+    if (nextUnit.archetype === 'monster_shark' && nextUnit.team === 'player') {
+      const markedEnemies = localUnits.filter(
+        (u) =>
+          u.alive &&
+          u.team === 'enemy' &&
+          u.statuses.some((s) => s.type === 'shark_mark' && (!s.sourceId || s.sourceId === nextUnit!.id))
+      );
+      if (markedEnemies.length > 0) {
+        const prey = markedEnemies[0];
+        const markSt = prey.statuses.find(
+          (s) => s.type === 'shark_mark' && (!s.sourceId || s.sourceId === nextUnit!.id)
+        );
+        const sharkNow = localUnits.find((u) => u.id === nextUnit!.id) ?? nextUnit;
+        const sharkGlyphBoost = tideMarkersRef.current.some(
+          (m) => m.kind === 'anchor' && (!sharkNow.ownerId || m.ownerId === sharkNow.ownerId) && manhattan(sharkNow.pos, m.pos) <= (m.radius ?? 3)
+        );
+        const dropCandidates: GridPos[] = [
+          { x: prey.pos.x + 1, y: prey.pos.y },
+          { x: prey.pos.x - 1, y: prey.pos.y },
+          { x: prey.pos.x, y: prey.pos.y + 1 },
+          { x: prey.pos.x, y: prey.pos.y - 1 },
+          { x: prey.pos.x + 1, y: prey.pos.y + 1 },
+          { x: prey.pos.x - 1, y: prey.pos.y - 1 },
+          { x: prey.pos.x + 1, y: prey.pos.y - 1 },
+          { x: prey.pos.x - 1, y: prey.pos.y + 1 },
+        ];
+        const landingPos =
+          dropCandidates.find(
+            (pt) =>
+              inBounds(pt) &&
+              !isObstacle(pt, activeObstaclesRef.current) &&
+              !localUnits.some((u) => u.alive && u.id !== sharkNow.id && u.pos.x === pt.x && u.pos.y === pt.y) &&
+              !bombAt(pt, bombsRef.current)
+          ) ?? sharkNow.pos;
+        const ambushDmg = computeDamage({
+          baseDamage: Math.round((markSt?.value ?? 118) * (sharkGlyphBoost ? 1.2 : 1)),
+          attacker: sharkNow,
+          defender: prey,
+          element: 'water',
+          distance: 1,
+        }).amount;
+        const sAbs = Math.min(prey.shield, ambushDmg);
+        const nHp = Math.max(0, prey.hp - (ambushDmg - sAbs));
+        const clearMark = (sts: StatusEffect[]) =>
+          sts.filter((s) => !(s.type === 'shark_mark' && (!s.sourceId || s.sourceId === nextUnit!.id)));
+        localUnits = localUnits.map((u) => {
+          if (u.id === sharkNow.id) {
+            return { ...u, pos: { ...landingPos }, facing: prey.pos.x >= landingPos.x ? 'right' : 'left' };
+          }
+          if (u.id === prey.id) {
+            return {
+              ...u,
+              hp: nHp,
+              shield: prey.shield - sAbs,
+              alive: nHp > 0,
+              statuses: nHp > 0 ? clearMark(u.statuses) : [],
+            };
+          }
+          return u;
+        });
+        setUnits(localUnits);
+        sfx.water();
+        triggerHeavyShake();
+        spawnVfx('shark_ambush_drop', 'water', sharkNow.pos, prey.pos);
+        spawnPopup(prey.pos, `¡EMBOSCADA! -${ambushDmg}`, 'crit');
+        addLog(
+          `¡${sharkNow.name} cae desde las profundidades sobre ${prey.name} gracias a Rastreo Abisal (-${ambushDmg})!`,
+          'player',
+          'water'
+        );
+        const ambushOut = checkBattleOutcome(localUnits, dungeon, stageIdx);
+        if (ambushOut === 'stage_clear') {
+          sfx.victory();
+          setPhase('stage_clear');
+          return;
+        }
+        if (ambushOut === 'victory') {
+          sfx.victory();
+          applyVictoryRewards(dungeon);
+          setPhase('victory');
+          return;
         }
       }
     }
@@ -6956,6 +7165,1066 @@ export default function App() {
         );
         await sleep(260);
         setPhase('player_turn');
+        return;
+      }
+
+      // 3j-tide. Varek (Marea-Ballesta): Invocar Tiburón Monstruo, Anclas de Fosa & Haces Alineados
+      if (
+        spell.tideSummonShark ||
+        spell.tideSummonTentacle ||
+        spell.tideSummonShip ||
+        spell.tidePlaceAnchor ||
+        spell.tideBeamShot ||
+        spell.tideCrossBurst ||
+        spell.tideBrassArmor ||
+        spell.tideChainStrike ||
+        spell.tideHookDash ||
+        spell.tideDetonateBeams
+      ) {
+        const myMarkers = tideMarkersRef.current.filter((m) => m.ownerId === caster.id);
+        const getBeamHits = (fromPos: GridPos, toPos: GridPos, list: TideMarker[]) => {
+          const sampledKeys = new Set<string>();
+          const steps = Math.max(1, Math.abs(toPos.x - fromPos.x), Math.abs(toPos.y - fromPos.y));
+          for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            const sx = Math.round(fromPos.x + (toPos.x - fromPos.x) * t);
+            const sy = Math.round(fromPos.y + (toPos.y - fromPos.y) * t);
+            sampledKeys.add(posKey({ x: sx, y: sy }));
+          }
+          let buoyCount = 0;
+          let anchorCount = 0;
+          let nearestAnchor: TideMarker | null = null;
+          let bestDist = Infinity;
+          for (const m of list) {
+            let aligned = false;
+            for (const key of sampledKeys) {
+              const [kx, ky] = key.split(',').map(Number);
+              if (kx === m.pos.x || ky === m.pos.y) {
+                aligned = true;
+                break;
+              }
+            }
+            if (!aligned) continue;
+            if (m.kind === 'buoy') {
+              buoyCount += 1;
+            } else {
+              anchorCount += 1;
+              const d = manhattan(toPos, m.pos);
+              if (d < bestDist) {
+                bestDist = d;
+                nearestAnchor = m;
+              }
+            }
+          }
+          return {
+            buoyCount,
+            anchorCount,
+            hasBuoy: buoyCount > 0,
+            hasAnchor: anchorCount > 0,
+            both: buoyCount > 0 && anchorCount > 0,
+            nearestAnchor,
+          };
+        };
+
+        const addRootMinusPm = (statuses: StatusEffect[]) => [
+          ...statuses,
+          { type: 'root' as const, turns: 2, value: 1 },
+        ];
+
+        const isTileOnAnyBeam = (pos: GridPos, list: TideMarker[]) =>
+          list.some((m) => m.pos.x === pos.x || m.pos.y === pos.y);
+
+        // Invocar Tiburón Monstruo (replaces previous shark owned by Varek, gets its own turn!)
+        if (spell.tideSummonShark) {
+          const sharkId = nextId('tiburon');
+          const prevOrder = [...turnOrderRef.current].filter((id) => {
+            const u = localUnits.find((x) => x.id === id);
+            return !(u && u.isSummon && u.archetype === 'monster_shark' && u.ownerId === caster.id);
+          });
+          localUnits = localUnits.filter(
+            (u) => !(u.isSummon && u.archetype === 'monster_shark' && u.ownerId === caster.id)
+          );
+          const sharkHp = MONSTER_SHARK_DEF.baseHp + caster.level * MONSTER_SHARK_DEF.hpPerLevel;
+          const sharkUnit: Unit = {
+            id: sharkId,
+            name: MONSTER_SHARK_DEF.name,
+            title: MONSTER_SHARK_DEF.title,
+            team: 'player',
+            archetype: 'monster_shark',
+            isSummon: true,
+            ownerId: caster.id,
+            element: 'water',
+            pos: { ...finalPos },
+            facing: finalPos.x >= caster.pos.x ? 'right' : 'left',
+            hp: sharkHp,
+            maxHp: sharkHp,
+            shield: 0,
+            pa: MONSTER_SHARK_DEF.basePa,
+            maxPa: MONSTER_SHARK_DEF.basePa,
+            pm: MONSTER_SHARK_DEF.basePm,
+            maxPm: MONSTER_SHARK_DEF.basePm,
+            atk: MONSTER_SHARK_DEF.baseAtk + caster.level * MONSTER_SHARK_DEF.atkPerLevel,
+            level: caster.level,
+            portrait: MONSTER_SHARK_DEF.portrait,
+            statuses: [],
+            cooldowns: {},
+            alive: true,
+          };
+          localUnits.push(sharkUnit);
+          const casterIdxInOrder = prevOrder.indexOf(caster.id);
+          const nextOrder = [...prevOrder];
+          if (casterIdxInOrder >= 0) nextOrder.splice(casterIdxInOrder + 1, 0, sharkId);
+          else nextOrder.push(sharkId);
+          setUnits(localUnits);
+          setTurnOrder(nextOrder);
+          sfx.water();
+          triggerHeavyShake();
+          spawnVfx('shark_ambush_drop', 'water', caster.pos, finalPos);
+          spawnPopup(finalPos, '¡TIBURÓN MONSTRUO!', 'portal');
+          addLog(
+            `¡${caster.name} invoca un Tiburón Monstruo (${sharkHp} PV · 6 PA · 4 PM)! Tiene Rastreo Abisal, Surco Submarino y Mordisco Feroz.`,
+            'player',
+            'water'
+          );
+          await sleep(300);
+          setPhase('player_turn');
+          return;
+        }
+
+        // Place Glifo Acuático del Ancla (4 PA, big diamond3 aquatic zone with central anchor; max 1)
+        if (spell.tidePlaceAnchor) {
+          const id = nextId('ancla');
+          const radius = 3;
+          const others = tideMarkersRef.current.filter((m) => !(m.ownerId === caster.id && m.kind === 'anchor'));
+          const next = [...others, { id, ownerId: caster.id, kind: 'anchor' as const, pos: { ...finalPos }, radius }];
+          tideMarkersRef.current = next;
+          setTideMarkers(next);
+          const casterInside = manhattan(caster.pos, finalPos) <= radius;
+          if (casterInside) {
+            const shieldGain = Math.round(caster.maxHp * 0.1);
+            localUnits = localUnits.map((u) =>
+              u.id === caster.id ? { ...u, shield: u.shield + shieldGain, pm: u.pm + 2 } : u
+            );
+            setUnits(localUnits);
+            spawnPopup(caster.pos, `+${shieldGain} ESC · +2 PM`, 'shield');
+          }
+          sfx.water();
+          triggerHeavyShake();
+          spawnVfx('anchor_drop', 'water', caster.pos, finalPos);
+          spawnVfx('abyss_torrent', 'water', finalPos, finalPos, getAoeTiles(finalPos, 'diamond3'));
+          spawnPopup(finalPos, '¡GLIFO DE ANCLA r3!', 'portal');
+          addLog(
+            `${caster.name} crea un gran Glifo Acuático (radio 3) con Ancla en el centro: dentro otorga +10% escudo, +2 PM, +20% daño a tus invocaciones y transforma Torrente en Tifón${casterInside ? ' (¡bonificación aplicada al instante!).' : '.'}`,
+            'player',
+            'water'
+          );
+          await sleep(300);
+          setPhase('player_turn');
+          return;
+        }
+
+        // Escafandra de Latón (+30% max HP shield + +10% per active buoy/anchor)
+        if (spell.tideBrassArmor) {
+          const pct = 0.3 + myMarkers.length * 0.1;
+          const shieldGain = Math.round(caster.maxHp * pct);
+          localUnits = localUnits.map((u) =>
+            u.id === caster.id ? { ...u, shield: u.shield + shieldGain } : u
+          );
+          setUnits(localUnits);
+          sfx.shield();
+          spawnVfx('aura_shield_dome', 'water', caster.pos, caster.pos);
+          spawnPopup(caster.pos, `+${shieldGain} ESC. (${Math.round(pct * 100)}%)`, 'shield');
+          addLog(`${caster.name} activa Escafandra de Latón: +${shieldGain} de escudo (${myMarkers.length} ancla(s) activa(s)).`, 'player', 'water');
+          await sleep(240);
+          setPhase('player_turn');
+          return;
+        }
+
+        // Cable de Escape (hook dash; +1 PM & +15% shield if landing on a beam!)
+        if (spell.tideHookDash) {
+          const onBeam = isTileOnAnyBeam(finalPos, myMarkers);
+          const shieldGain = onBeam ? Math.round(caster.maxHp * 0.15) : 0;
+          localUnits = localUnits.map((u) =>
+            u.id === caster.id
+              ? {
+                  ...u,
+                  pos: { ...finalPos },
+                  pm: u.pm + (onBeam ? 1 : 0),
+                  shield: u.shield + shieldGain,
+                  facing: finalPos.x >= caster.pos.x ? 'right' : 'left',
+                }
+              : u
+          );
+          setUnits(localUnits);
+          sfx.air();
+          spawnVfx('harpoon_shot', onBeam ? 'air' : 'water', caster.pos, finalPos);
+          spawnPopup(finalPos, onBeam ? '¡EN HAZ! +1 PM +ESC' : '¡DESLIZAMIENTO!', onBeam ? 'crit' : 'portal');
+          addLog(
+            `${caster.name} se desliza con su Cable de Escape${onBeam ? ` hacia un haz alineado (+1 PM y +${shieldGain} escudo)` : ''}.`,
+            'player',
+            'air'
+          );
+          await sleep(240);
+          setPhase('player_turn');
+          return;
+        }
+
+        // Invocar Barco de Guerra (5 PA, own turn with 5 PA & 2 PM!)
+        if (spell.tideSummonShip) {
+          const shipId = nextId('barco');
+          const prevOrder = [...turnOrderRef.current].filter((id) => {
+            const u = localUnits.find((x) => x.id === id);
+            return !(u && u.isSummon && u.archetype === 'war_ship' && u.ownerId === caster.id);
+          });
+          localUnits = localUnits.filter(
+            (u) => !(u.isSummon && u.archetype === 'war_ship' && u.ownerId === caster.id)
+          );
+          const shipHp = WAR_SHIP_DEF.baseHp + caster.level * WAR_SHIP_DEF.hpPerLevel;
+          const shipUnit: Unit = {
+            id: shipId,
+            name: WAR_SHIP_DEF.name,
+            title: WAR_SHIP_DEF.title,
+            team: 'player',
+            archetype: 'war_ship',
+            isSummon: true,
+            ownerId: caster.id,
+            element: 'water',
+            pos: { ...finalPos },
+            facing: finalPos.x >= caster.pos.x ? 'right' : 'left',
+            hp: shipHp,
+            maxHp: shipHp,
+            shield: 0,
+            pa: WAR_SHIP_DEF.basePa,
+            maxPa: WAR_SHIP_DEF.basePa,
+            pm: WAR_SHIP_DEF.basePm,
+            maxPm: WAR_SHIP_DEF.basePm,
+            atk: WAR_SHIP_DEF.baseAtk + caster.level * WAR_SHIP_DEF.atkPerLevel,
+            level: caster.level,
+            portrait: WAR_SHIP_DEF.portrait,
+            statuses: [],
+            cooldowns: {},
+            alive: true,
+          };
+          localUnits.push(shipUnit);
+          const casterIdxInOrder = prevOrder.indexOf(caster.id);
+          const nextOrder = [...prevOrder];
+          if (casterIdxInOrder >= 0) nextOrder.splice(casterIdxInOrder + 1, 0, shipId);
+          else nextOrder.push(shipId);
+          setUnits(localUnits);
+          setTurnOrder(nextOrder);
+          sfx.water();
+          triggerHeavyShake();
+          spawnVfx('anchor_drop', 'water', caster.pos, finalPos);
+          spawnPopup(finalPos, '¡BARCO DE GUERRA!', 'portal');
+          addLog(
+            `¡${caster.name} invoca un Barco de Guerra (${shipHp} PV · 5 PA · 2 PM) con Arrastre (6 casillas), Cañonazo y Descarga del Coloso!`,
+            'player',
+            'water'
+          );
+          await sleep(300);
+          setPhase('player_turn');
+          return;
+        }
+
+        // Arpón Articulado (beam-reactive signature shot!)
+        if (spell.tideBeamShot) {
+          const target = localUnits.find((u) => u.alive && u.team === 'enemy' && u.pos.x === finalPos.x && u.pos.y === finalPos.y);
+          if (!target) { setPhase('player_turn'); return; }
+          const beams = getBeamHits(caster.pos, target.pos, myMarkers);
+          const mult = beams.both ? 1.85 : beams.hasBuoy ? 1.45 : beams.hasAnchor ? 1.35 : 1;
+          const base = Math.round((spell.baseDamage ?? 52) * mult);
+          const calc = computeDamage({ baseDamage: base, attacker: caster, defender: target, element: 'water', distance: manhattan(caster.pos, target.pos) });
+          const sAbs = Math.min(target.shield, calc.amount);
+          const nHp = Math.max(0, target.hp - (calc.amount - sAbs));
+          let nextTargetPos = target.pos;
+          if (beams.hasAnchor && beams.nearestAnchor && nHp > 0) {
+            const pr = resolvePushPull(beams.nearestAnchor.pos, target, -2, localUnits, activeObstaclesRef.current, bombsRef.current, spartanWallsRef.current);
+            nextTargetPos = pr.finalPos;
+          }
+          const casterBonusShield = beams.both ? Math.round(caster.maxHp * 0.15) : 0;
+          localUnits = localUnits.map((u) => {
+            if (u.id === target.id) {
+              return {
+                ...u,
+                pos: nextTargetPos,
+                hp: nHp,
+                shield: target.shield - sAbs,
+                alive: nHp > 0,
+                statuses: beams.hasBuoy || beams.hasAnchor ? addRootMinusPm(u.statuses) : u.statuses,
+              };
+            }
+            if (u.id === caster.id && casterBonusShield > 0) {
+              return { ...u, shield: u.shield + casterBonusShield };
+            }
+            return u;
+          });
+          spawnVfx('harpoon_shot', beams.both ? 'air' : beams.hasAnchor ? 'earth' : 'water', caster.pos, target.pos);
+          spawnPopup(
+            target.pos,
+            beams.both
+              ? `¡CONVERGENCIA! -${calc.amount}`
+              : beams.hasBuoy
+                ? `¡BOYA! -${calc.amount} · -1 PM`
+                : beams.hasAnchor
+                  ? `¡ANCLA! -${calc.amount} · ATRAE`
+                  : `-${calc.amount}`,
+            beams.both || beams.hasBuoy || beams.hasAnchor ? 'crit' : 'damage'
+          );
+          if (beams.hasBuoy) {
+            const bounceTarget = localUnits
+              .filter((u) => u.alive && u.team === 'enemy' && u.id !== target.id && manhattan(u.pos, target.pos) <= 4)
+              .sort((a, b) => manhattan(a.pos, target.pos) - manhattan(b.pos, target.pos))[0];
+            if (bounceTarget) {
+              const bDmg = Math.max(1, Math.round(calc.amount * 0.6));
+              const bs = Math.min(bounceTarget.shield, bDmg);
+              const bh = Math.max(0, bounceTarget.hp - (bDmg - bs));
+              localUnits = localUnits.map((u) =>
+                u.id === bounceTarget.id ? { ...u, hp: bh, shield: bounceTarget.shield - bs, alive: bh > 0, statuses: addRootMinusPm(u.statuses) } : u
+              );
+              spawnVfx('harpoon_shot', 'air', target.pos, bounceTarget.pos);
+              spawnPopup(bounceTarget.pos, `REBOTE -${bDmg} · -1 PM`, 'crit');
+            }
+          }
+          setUnits(localUnits);
+          sfx.water();
+          if (beams.both || beams.hasBuoy || beams.hasAnchor) triggerHeavyShake();
+          else triggerShake();
+          addLog(
+            `${caster.name} dispara Arpón Articulado a ${target.name} (-${calc.amount})${beams.both ? ' ¡DOBLE CONVERGENCIA Boya+Ancla (+85%, rebote, atrae y escudo)!' : beams.hasBuoy ? ' atravesando Boya (+45%, rebote y -1 PM)!' : beams.hasAnchor ? ' atravesando Ancla (+35%, atrae 2 y -1 PM)!' : '.'}`,
+            'player',
+            beams.hasAnchor && !beams.hasBuoy ? 'earth' : 'water'
+          );
+          await sleep(300);
+          const out = checkBattleOutcome(localUnits, dungeon, stageIdx);
+          if (out === 'stage_clear') { sfx.victory(); setPhase('stage_clear'); return; }
+          if (out === 'victory') { sfx.victory(); applyVictoryRewards(dungeon); setPhase('victory'); return; }
+          setPhase('player_turn');
+          return;
+        }
+
+        // Invocar Tentáculo de Kraken (3 PA, immobile giant ink tentacle with own turn!)
+        if (spell.tideSummonTentacle) {
+          const tentId = nextId('tentaculo');
+          const prevOrder = [...turnOrderRef.current].filter((id) => {
+            const u = localUnits.find((x) => x.id === id);
+            return !(u && u.isSummon && u.archetype === 'kraken_tentacle' && u.ownerId === caster.id);
+          });
+          localUnits = localUnits.filter(
+            (u) => !(u.isSummon && u.archetype === 'kraken_tentacle' && u.ownerId === caster.id)
+          );
+          const tentHp = KRAKEN_TENTACLE_DEF.baseHp + caster.level * KRAKEN_TENTACLE_DEF.hpPerLevel;
+          const tentUnit: Unit = {
+            id: tentId,
+            name: KRAKEN_TENTACLE_DEF.name,
+            title: KRAKEN_TENTACLE_DEF.title,
+            team: 'player',
+            archetype: 'kraken_tentacle',
+            isSummon: true,
+            ownerId: caster.id,
+            element: 'water',
+            pos: { ...finalPos },
+            facing: finalPos.x >= caster.pos.x ? 'right' : 'left',
+            hp: tentHp,
+            maxHp: tentHp,
+            shield: 0,
+            pa: KRAKEN_TENTACLE_DEF.basePa,
+            maxPa: KRAKEN_TENTACLE_DEF.basePa,
+            pm: 0,
+            maxPm: 0,
+            atk: KRAKEN_TENTACLE_DEF.baseAtk + caster.level * KRAKEN_TENTACLE_DEF.atkPerLevel,
+            level: caster.level,
+            portrait: KRAKEN_TENTACLE_DEF.portrait,
+            statuses: [],
+            cooldowns: {},
+            alive: true,
+          };
+          localUnits.push(tentUnit);
+          const casterIdxInOrder = prevOrder.indexOf(caster.id);
+          const nextOrder = [...prevOrder];
+          if (casterIdxInOrder >= 0) nextOrder.splice(casterIdxInOrder + 1, 0, tentId);
+          else nextOrder.push(tentId);
+          setUnits(localUnits);
+          setTurnOrder(nextOrder);
+          sfx.water();
+          triggerHeavyShake();
+          spawnVfx('ink_blast', 'water', caster.pos, finalPos, getAoeTiles(finalPos, 'diamond1'));
+          spawnPopup(finalPos, '¡TENTÁCULO DE KRAKEN!', 'portal');
+          addLog(
+            `¡${caster.name} invoca un Tentáculo de Kraken (${tentHp} PV · 4 PA · 0 PM) que lanza tinta oscura!`,
+            'player',
+            'water'
+          );
+          await sleep(280);
+          setPhase('player_turn');
+          return;
+        }
+
+        // Cruce de Marea (corridor cross3 burst + push!)
+        if (spell.tideCrossBurst) {
+          const onBeam = isTileOnAnyBeam(finalPos, myMarkers);
+          const crossTiles = getAoeTiles(finalPos, 'cross3');
+          const pushDist = onBeam ? 2 : 1;
+          const hitEnemies = localUnits.filter((u) => u.alive && u.team === 'enemy' && crossTiles.some((ct) => ct.x === u.pos.x && ct.y === u.pos.y));
+          hitEnemies.forEach((en) => {
+            const calc = computeDamage({ baseDamage: spell.baseDamage ?? 46, attacker: caster, defender: en, element: 'water', distance: manhattan(caster.pos, en.pos) });
+            const pr = resolvePushPull(finalPos, en, pushDist, localUnits, activeObstaclesRef.current, bombsRef.current, spartanWallsRef.current);
+            const sAbs = Math.min(en.shield, calc.amount);
+            const nHp = Math.max(0, en.hp - (calc.amount - sAbs));
+            localUnits = localUnits.map((u) =>
+              u.id === en.id
+                ? { ...u, pos: pr.finalPos, hp: nHp, shield: en.shield - sAbs, alive: nHp > 0, statuses: onBeam ? addRootMinusPm(u.statuses) : u.statuses }
+                : u
+            );
+            spawnPopup(pr.finalPos, `-${calc.amount} · EMP ${pushDist}`, onBeam ? 'crit' : 'damage');
+          });
+          setUnits(localUnits);
+          sfx.water();
+          triggerHeavyShake();
+          spawnVfx('abyss_torrent', 'water', caster.pos, finalPos, crossTiles);
+          addLog(`${caster.name} lanza Cruce de Marea en cruz (${hitEnemies.length} objetivo(s), empuja ${pushDist}${onBeam ? ' + -1 PM por haz' : ''}).`, 'player', 'water');
+          await sleep(300);
+          const out = checkBattleOutcome(localUnits, dungeon, stageIdx);
+          if (out === 'stage_clear') { sfx.victory(); setPhase('stage_clear'); return; }
+          if (out === 'victory') { sfx.victory(); applyVictoryRewards(dungeon); setPhase('victory'); return; }
+          setPhase('player_turn');
+          return;
+        }
+
+        // Cadena de Fosa (+28% damage per deployed buoy/anchor + -1 PM)
+        if (spell.tideChainStrike) {
+          const target = localUnits.find((u) => u.alive && u.team === 'enemy' && u.pos.x === finalPos.x && u.pos.y === finalPos.y);
+          if (!target) { setPhase('player_turn'); return; }
+          const mult = 1 + myMarkers.length * 0.28;
+          const base = Math.round((spell.baseDamage ?? 50) * mult);
+          const calc = computeDamage({ baseDamage: base, attacker: caster, defender: target, element: 'air', distance: manhattan(caster.pos, target.pos) });
+          const sAbs = Math.min(target.shield, calc.amount);
+          const nHp = Math.max(0, target.hp - (calc.amount - sAbs));
+          localUnits = localUnits.map((u) =>
+            u.id === target.id ? { ...u, hp: nHp, shield: target.shield - sAbs, alive: nHp > 0, statuses: addRootMinusPm(u.statuses) } : u
+          );
+          myMarkers.forEach((m) => spawnVfx('harpoon_shot', m.kind === 'buoy' ? 'air' : 'earth', m.pos, target.pos));
+          spawnVfx('harpoon_shot', 'air', caster.pos, target.pos);
+          setUnits(localUnits);
+          sfx.air();
+          triggerHeavyShake();
+          spawnPopup(target.pos, `CADENA (${myMarkers.length}) -${calc.amount} · -1 PM`, 'crit');
+          addLog(`${caster.name} descarga Cadena de Fosa sobre ${target.name} (-${calc.amount}, +${myMarkers.length * 28}% por ${myMarkers.length} ancla(s)).`, 'player', 'air');
+          await sleep(300);
+          const out = checkBattleOutcome(localUnits, dungeon, stageIdx);
+          if (out === 'stage_clear') { sfx.victory(); setPhase('stage_clear'); return; }
+          if (out === 'victory') { sfx.victory(); applyVictoryRewards(dungeon); setPhase('victory'); return; }
+          setPhase('player_turn');
+          return;
+        }
+
+        // Torrente de Fosa / TIFÓN ABISMAL (when inside anchor glyph: diamond3 + immediately triggers Monster Shark's Rastreo Abisal!)
+        if (spell.tideDetonateBeams) {
+          const isTyphoon = Boolean(spell.tideTyphoon);
+          const rad = isTyphoon ? 3 : 2;
+          const areaTiles = getAoeTiles(finalPos, isTyphoon ? 'diamond3' : 'diamond2');
+          const mult = 1 + myMarkers.length * 0.3;
+          const base = Math.round((spell.baseDamage ?? (isTyphoon ? 94 : 74)) * mult);
+          const hitEnemies = localUnits.filter((u) => u.alive && u.team === 'enemy' && manhattan(u.pos, finalPos) <= rad);
+          hitEnemies.forEach((en) => {
+            const calc = computeDamage({ baseDamage: base, attacker: caster, defender: en, element: 'water', distance: manhattan(caster.pos, en.pos) });
+            const sAbs = Math.min(en.shield, calc.amount);
+            const nHp = Math.max(0, en.hp - (calc.amount - sAbs));
+            localUnits = localUnits.map((u) =>
+              u.id === en.id ? { ...u, hp: nHp, shield: en.shield - sAbs, alive: nHp > 0, statuses: addRootMinusPm(u.statuses) } : u
+            );
+            spawnPopup(en.pos, `${isTyphoon ? 'TIFÓN' : 'TORRENTE'} -${calc.amount} · -1 PM`, 'crit');
+          });
+          spawnVfx(isTyphoon ? 'typhoon_vortex' : 'abyss_torrent', 'water', caster.pos, finalPos, areaTiles);
+          sfx.water();
+          sfx.dimensionalTornado();
+          triggerHeavyShake();
+
+          // If cast as TIFÓN, immediately activate Monster Shark's Rastreo Abisal ambush drop!
+          if (isTyphoon) {
+            const sharkUnit = localUnits.find((u) => u.alive && u.archetype === 'monster_shark' && u.ownerId === caster.id);
+            if (sharkUnit) {
+              const markedPrey = localUnits.find(
+                (u) => u.alive && u.team === 'enemy' && u.statuses.some((s) => s.type === 'shark_mark' && (!s.sourceId || s.sourceId === sharkUnit.id))
+              );
+              const fallbackPrey =
+                markedPrey ??
+                localUnits
+                  .filter((u) => u.alive && u.team === 'enemy')
+                  .sort((a, b) => manhattan(a.pos, finalPos) - manhattan(b.pos, finalPos))[0];
+              if (fallbackPrey) {
+                const markSt = fallbackPrey.statuses.find((s) => s.type === 'shark_mark' && (!s.sourceId || s.sourceId === sharkUnit.id));
+                const sharkInGlyph = tideMarkersRef.current.some(
+                  (m) => m.kind === 'anchor' && m.ownerId === caster.id && manhattan(sharkUnit.pos, m.pos) <= (m.radius ?? 3)
+                );
+                const dropCandidates: GridPos[] = [
+                  { x: fallbackPrey.pos.x + 1, y: fallbackPrey.pos.y },
+                  { x: fallbackPrey.pos.x - 1, y: fallbackPrey.pos.y },
+                  { x: fallbackPrey.pos.x, y: fallbackPrey.pos.y + 1 },
+                  { x: fallbackPrey.pos.x, y: fallbackPrey.pos.y - 1 },
+                  { x: fallbackPrey.pos.x + 1, y: fallbackPrey.pos.y + 1 },
+                  { x: fallbackPrey.pos.x - 1, y: fallbackPrey.pos.y - 1 },
+                ];
+                const landPos =
+                  dropCandidates.find(
+                    (pt) =>
+                      inBounds(pt) &&
+                      !isObstacle(pt, activeObstaclesRef.current) &&
+                      !localUnits.some((u) => u.alive && u.id !== sharkUnit.id && u.pos.x === pt.x && u.pos.y === pt.y) &&
+                      !bombAt(pt, bombsRef.current)
+                  ) ?? sharkUnit.pos;
+                const ambushCalc = computeDamage({
+                  baseDamage: Math.round((markSt?.value ?? 118) * (sharkInGlyph ? 1.2 : 1)),
+                  attacker: sharkUnit,
+                  defender: fallbackPrey,
+                  element: 'water',
+                  distance: 1,
+                }).amount;
+                const ps = Math.min(fallbackPrey.shield, ambushCalc);
+                const ph = Math.max(0, fallbackPrey.hp - (ambushCalc - ps));
+                localUnits = localUnits.map((u) => {
+                  if (u.id === sharkUnit.id) return { ...u, pos: { ...landPos }, facing: fallbackPrey.pos.x >= landPos.x ? 'right' : 'left' };
+                  if (u.id === fallbackPrey.id) {
+                    return {
+                      ...u,
+                      hp: ph,
+                      shield: fallbackPrey.shield - ps,
+                      alive: ph > 0,
+                      statuses: ph > 0 ? u.statuses.filter((s) => !(s.type === 'shark_mark' && (!s.sourceId || s.sourceId === sharkUnit.id))) : [],
+                    };
+                  }
+                  return u;
+                });
+                spawnVfx('shark_ambush_drop', 'water', sharkUnit.pos, fallbackPrey.pos);
+                spawnPopup(fallbackPrey.pos, `¡RASTREO TIFÓN! -${ambushCalc}`, 'crit');
+                addLog(
+                  `¡TIFÓN ABISMAL activa al instante el Rastreo de ${sharkUnit.name} sobre ${fallbackPrey.name} (-${ambushCalc}${sharkInGlyph ? ' · +20% Glifo' : ''})!`,
+                  'player',
+                  'water'
+                );
+              }
+            }
+          }
+
+          setUnits(localUnits);
+          addLog(
+            isTyphoon
+              ? `${caster.name} desata TIFÓN ABISMAL en radio 3 sobre ${hitEnemies.length} enemigo(s) y dispara el rastreo del Tiburón!`
+              : `${caster.name} desata Torrente de Fosa en radio 2 (+${myMarkers.length * 30}% por ${myMarkers.length} ancla(s)) sobre ${hitEnemies.length} enemigo(s)!`,
+            'player',
+            'water'
+          );
+          await sleep(380);
+          const out = checkBattleOutcome(localUnits, dungeon, stageIdx);
+          if (out === 'stage_clear') { sfx.victory(); setPhase('stage_clear'); return; }
+          if (out === 'victory') { sfx.victory(); applyVictoryRewards(dungeon); setPhase('victory'); return; }
+          setPhase('player_turn');
+          return;
+        }
+      }
+
+      // 3j-shark. Tiburón Monstruo: Rastreo Abisal (5 PA), Surco Submarino (4 PA, línea punta a punta), Mordisco Feroz (2 PA)
+      if (spell.sharkTrackMark || spell.sharkUnderwaterRush || spell.sharkBite) {
+        if (spell.sharkTrackMark) {
+          const target = localUnits.find(
+            (u) => u.alive && u.team === 'enemy' && u.pos.x === finalPos.x && u.pos.y === finalPos.y
+          );
+          if (!target) {
+            setPhase('player_turn');
+            return;
+          }
+          localUnits = localUnits.map((u) =>
+            u.id === target.id
+              ? {
+                  ...u,
+                  statuses: [
+                    ...u.statuses.filter((s) => !(s.type === 'shark_mark' && s.sourceId === caster.id)),
+                    { type: 'shark_mark' as const, turns: 1, value: spell.baseDamage ?? 118, sourceId: caster.id },
+                  ],
+                }
+              : u
+          );
+          setUnits(localUnits);
+          sfx.water();
+          triggerShake();
+          spawnVfx('shark_fin_rush', 'water', caster.pos, target.pos, [caster.pos, target.pos]);
+          spawnPopup(target.pos, '¡MARCA TIBURÓN · 1t!', 'portal');
+          addLog(
+            `${caster.name} marca a ${target.name} con Rastreo Abisal: ¡caerá sobre él tras 1 turno desde cualquier parte del mapa!`,
+            'player',
+            'water'
+          );
+          await sleep(280);
+          setPhase('player_turn');
+          return;
+        }
+
+        if (spell.sharkUnderwaterRush) {
+          const dxRaw = finalPos.x - caster.pos.x;
+          const dyRaw = finalPos.y - caster.pos.y;
+          const dir: GridPos =
+            Math.abs(dxRaw) >= Math.abs(dyRaw)
+              ? { x: dxRaw >= 0 ? 1 : -1, y: 0 }
+              : { x: 0, y: dyRaw >= 0 ? 1 : -1 };
+          const line: GridPos[] = [];
+          let cx = caster.pos.x + dir.x;
+          let cy = caster.pos.y + dir.y;
+          while (inBounds({ x: cx, y: cy })) {
+            if (isObstacle({ x: cx, y: cy }, activeObstaclesRef.current)) break;
+            line.push({ x: cx, y: cy });
+            cx += dir.x;
+            cy += dir.y;
+          }
+          let stopIndex = -1;
+          for (let i = line.length - 1; i >= 0; i--) {
+            const tile = line[i];
+            const blockedByUnit = localUnits.some(
+              (u) => u.alive && u.id !== caster.id && u.pos.x === tile.x && u.pos.y === tile.y
+            );
+            const blockedByBomb = Boolean(bombAt(tile, bombsRef.current));
+            if (!blockedByUnit && !blockedByBomb) {
+              stopIndex = i;
+              break;
+            }
+          }
+          const destPos = stopIndex >= 0 ? line[stopIndex] : caster.pos;
+          const endOfLine = line.length > 0 ? line[line.length - 1] : destPos;
+          const sharkInGlyph = tideMarkersRef.current.some(
+            (m) => m.kind === 'anchor' && (!caster.ownerId || m.ownerId === caster.ownerId) && manhattan(caster.pos, m.pos) <= (m.radius ?? 3)
+          );
+          const rushBase = Math.round((spell.baseDamage ?? 74) * (sharkInGlyph ? 1.2 : 1));
+          // Hit EVERYTHING it crosses: every alive enemy along the entire line + bombs!
+          const hitEnemies = localUnits.filter(
+            (u) => u.alive && u.team === 'enemy' && line.some((pt) => pt.x === u.pos.x && pt.y === u.pos.y)
+          );
+          const hitBombs = bombsRef.current.filter((bm) =>
+            line.some((pt) => pt.x === bm.pos.x && pt.y === bm.pos.y)
+          );
+          if (hitBombs.length > 0) {
+            const remainingBombs = bombsRef.current.filter(
+              (bm) => !hitBombs.some((hb) => hb.id === bm.id)
+            );
+            bombsRef.current = remainingBombs;
+            setBombs(remainingBombs);
+            hitBombs.forEach((bm) => spawnPopup(bm.pos, '¡ARRASADA!', 'damage'));
+          }
+          const dmgMap = new Map<string, number>();
+          hitEnemies.forEach((en) => {
+            const calc = computeDamage({
+              baseDamage: rushBase,
+              attacker: caster,
+              defender: en,
+              element: 'water',
+              distance: manhattan(caster.pos, en.pos),
+            });
+            dmgMap.set(en.id, calc.amount);
+          });
+          localUnits = localUnits.map((u) => {
+            if (u.id === caster.id) {
+              return { ...u, pos: { ...destPos }, facing: dir.x >= 0 ? 'right' : 'left' };
+            }
+            const dmg = dmgMap.get(u.id);
+            if (dmg !== undefined) {
+              const sAbs = Math.min(u.shield, dmg);
+              const nHp = Math.max(0, u.hp - (dmg - sAbs));
+              return { ...u, hp: nHp, shield: u.shield - sAbs, alive: nHp > 0 };
+            }
+            return u;
+          });
+          setUnits(localUnits);
+          sfx.water();
+          triggerHeavyShake();
+          spawnVfx('shark_fin_rush', 'water', caster.pos, endOfLine, line.length > 0 ? line : [destPos]);
+          hitEnemies.forEach((en) => {
+            const dmg = dmgMap.get(en.id) ?? 0;
+            spawnVfx('shark_bite', 'water', caster.pos, en.pos);
+            spawnPopup(en.pos, `SURCO -${dmg}${sharkInGlyph ? ' (+20%)' : ''}`, 'crit');
+          });
+          if (hitEnemies.length === 0 && hitBombs.length === 0) {
+            spawnPopup(destPos, '¡BAJO EL AGUA!', 'portal');
+          }
+          addLog(
+            `${caster.name} se sumerge y arrasa todo a su paso con Surco Submarino (${hitEnemies.length} enemigo(s)${hitBombs.length > 0 ? ` y ${hitBombs.length} bomba(s)` : ''}${sharkInGlyph ? ' · +20% Glifo' : ''}).`,
+            'player',
+            'water'
+          );
+          await sleep(340);
+          const out = checkBattleOutcome(localUnits, dungeon, stageIdx);
+          if (out === 'stage_clear') { sfx.victory(); setPhase('stage_clear'); return; }
+          if (out === 'victory') { sfx.victory(); applyVictoryRewards(dungeon); setPhase('victory'); return; }
+          setPhase('player_turn');
+          return;
+        }
+
+        if (spell.sharkBite) {
+          const target = localUnits.find(
+            (u) => u.alive && u.team === 'enemy' && u.pos.x === finalPos.x && u.pos.y === finalPos.y
+          );
+          if (!target) {
+            setPhase('player_turn');
+            return;
+          }
+          const sharkInGlyph = tideMarkersRef.current.some(
+            (m) => m.kind === 'anchor' && (!caster.ownerId || m.ownerId === caster.ownerId) && manhattan(caster.pos, m.pos) <= (m.radius ?? 3)
+          );
+          const calc = computeDamage({
+            baseDamage: Math.round((spell.baseDamage ?? 46) * (sharkInGlyph ? 1.2 : 1)),
+            attacker: caster,
+            defender: target,
+            element: 'water',
+            distance: manhattan(caster.pos, target.pos),
+          });
+          const sAbs = Math.min(target.shield, calc.amount);
+          const nHp = Math.max(0, target.hp - (calc.amount - sAbs));
+          localUnits = localUnits.map((u) => {
+            if (u.id === caster.id) return { ...u, facing: target.pos.x >= caster.pos.x ? 'right' : 'left' };
+            if (u.id === target.id) {
+              return {
+                ...u,
+                hp: nHp,
+                shield: target.shield - sAbs,
+                alive: nHp > 0,
+                statuses: nHp > 0 ? [...u.statuses, { type: 'root' as const, turns: 1, value: 1 }] : [],
+              };
+            }
+            return u;
+          });
+          setUnits(localUnits);
+          sfx.water();
+          triggerShake();
+          spawnVfx('shark_bite', 'water', caster.pos, target.pos);
+          spawnPopup(target.pos, `MORDISCO -${calc.amount}${sharkInGlyph ? ' (+20%)' : ''} · -1 PM`, 'damage');
+          addLog(`${caster.name} desgarra a ${target.name} con Mordisco Feroz (-${calc.amount} y -1 PM${sharkInGlyph ? ' · +20% Glifo' : ''}).`, 'player', 'water');
+          await sleep(240);
+          const out = checkBattleOutcome(localUnits, dungeon, stageIdx);
+          if (out === 'stage_clear') { sfx.victory(); setPhase('stage_clear'); return; }
+          if (out === 'victory') { sfx.victory(); applyVictoryRewards(dungeon); setPhase('victory'); return; }
+          setPhase('player_turn');
+          return;
+        }
+      }
+
+      // 3j-kraken. Tentáculo de Kraken: Chorro de Tinta & Azote Abisal
+      if (spell.tentacleInkBlast || spell.tentacleWhip) {
+        const tentInGlyph = tideMarkersRef.current.some(
+          (m) => m.kind === 'anchor' && (!caster.ownerId || m.ownerId === caster.ownerId) && manhattan(caster.pos, m.pos) <= (m.radius ?? 3)
+        );
+        if (spell.tentacleInkBlast) {
+          const rad = tentInGlyph ? 2 : 1;
+          const areaTiles = getAoeTiles(finalPos, tentInGlyph ? 'diamond2' : 'diamond1');
+          const base = Math.round((spell.baseDamage ?? 44) * (tentInGlyph ? 1.2 : 1));
+          const hitEnemies = localUnits.filter((u) => u.alive && u.team === 'enemy' && manhattan(u.pos, finalPos) <= rad);
+          hitEnemies.forEach((en) => {
+            const calc = computeDamage({ baseDamage: base, attacker: caster, defender: en, element: 'water', distance: manhattan(caster.pos, en.pos) });
+            const pr = tentInGlyph
+              ? resolvePushPull(finalPos, en, -1, localUnits, activeObstaclesRef.current, bombsRef.current, spartanWallsRef.current)
+              : null;
+            const sAbs = Math.min(en.shield, calc.amount);
+            const nHp = Math.max(0, en.hp - (calc.amount - sAbs));
+            const nextSt = nHp > 0
+              ? [
+                  ...en.statuses,
+                  { type: 'root' as const, turns: 2, value: 2 },
+                  ...(tentInGlyph ? [{ type: 'pa_loss' as const, turns: 1, value: 1 }] : []),
+                ]
+              : [];
+            localUnits = localUnits.map((u) =>
+              u.id === en.id
+                ? { ...u, pos: pr ? pr.finalPos : u.pos, hp: nHp, shield: en.shield - sAbs, alive: nHp > 0, statuses: nextSt }
+                : u
+            );
+            spawnPopup(
+              pr ? pr.finalPos : en.pos,
+              tentInGlyph ? `TINTA -${calc.amount} · -1 PA -2 PM` : `TINTA -${calc.amount} · -2 PM`,
+              tentInGlyph ? 'crit' : 'damage'
+            );
+          });
+          setUnits(localUnits);
+          sfx.water();
+          triggerHeavyShake();
+          spawnVfx('ink_blast', 'water', caster.pos, finalPos, areaTiles);
+          addLog(
+            `${caster.name} lanza Chorro de Tinta sobre ${hitEnemies.length} enemigo(s) (-2 PM${tentInGlyph ? ', ¡GLIFO: radio 2, +20% daño, -1 PA y atrae!' : ''}).`,
+            'player',
+            'water'
+          );
+          await sleep(300);
+          const out = checkBattleOutcome(localUnits, dungeon, stageIdx);
+          if (out === 'stage_clear') { sfx.victory(); setPhase('stage_clear'); return; }
+          if (out === 'victory') { sfx.victory(); applyVictoryRewards(dungeon); setPhase('victory'); return; }
+          setPhase('player_turn');
+          return;
+        }
+
+        if (spell.tentacleWhip) {
+          const target = localUnits.find((u) => u.alive && u.team === 'enemy' && u.pos.x === finalPos.x && u.pos.y === finalPos.y);
+          if (!target) { setPhase('player_turn'); return; }
+          const base = Math.round((spell.baseDamage ?? 54) * (tentInGlyph ? 1.2 : 1));
+          const calc = computeDamage({ baseDamage: base, attacker: caster, defender: target, element: 'water', distance: manhattan(caster.pos, target.pos) });
+          const pullDist = tentInGlyph ? -2 : -1;
+          const pr = resolvePushPull(caster.pos, target, pullDist, localUnits, activeObstaclesRef.current, bombsRef.current, spartanWallsRef.current);
+          const sAbs = Math.min(target.shield, calc.amount);
+          const nHp = Math.max(0, target.hp - (calc.amount - sAbs));
+          localUnits = localUnits.map((u) =>
+            u.id === target.id ? { ...u, pos: pr.finalPos, hp: nHp, shield: target.shield - sAbs, alive: nHp > 0 } : u
+          );
+          setUnits(localUnits);
+          sfx.water();
+          triggerShake();
+          spawnVfx('ink_blast', 'water', caster.pos, target.pos, [target.pos]);
+          spawnPopup(pr.finalPos, `AZOTE -${calc.amount}${tentInGlyph ? ' (+20% · ATRAE 2)' : ''}`, tentInGlyph ? 'crit' : 'damage');
+          addLog(`${caster.name} golpea a ${target.name} con Azote Abisal (-${calc.amount}${tentInGlyph ? ' · +20% Glifo y atrae 2' : ''}).`, 'player', 'water');
+          await sleep(260);
+          const out = checkBattleOutcome(localUnits, dungeon, stageIdx);
+          if (out === 'stage_clear') { sfx.victory(); setPhase('stage_clear'); return; }
+          if (out === 'victory') { sfx.victory(); applyVictoryRewards(dungeon); setPhase('victory'); return; }
+          setPhase('player_turn');
+          return;
+        }
+      }
+
+      // 3j-ship. Barco de Guerra: Anclaje de Arrastre (6 casillas), Cañonazo & Descarga del Coloso (5 PA, autodestruye!)
+      if (spell.shipPull6 || spell.shipCannonShot || spell.shipGiantSelfDestruct) {
+        const shipInGlyph = tideMarkersRef.current.some(
+          (m) => m.kind === 'anchor' && (!caster.ownerId || m.ownerId === caster.ownerId) && manhattan(caster.pos, m.pos) <= (m.radius ?? 3)
+        );
+        if (spell.shipPull6) {
+          const target = unitAt(finalPos, localUnits);
+          if (!target) { setPhase('player_turn'); return; }
+          const pullRes = resolvePushPull(caster.pos, target, -6, localUnits, activeObstaclesRef.current, bombsRef.current, spartanWallsRef.current);
+          if (target.team === 'enemy') {
+            const dmg = computeDamage({
+              baseDamage: Math.round(36 * (shipInGlyph ? 1.2 : 1)),
+              attacker: caster,
+              defender: target,
+              element: 'earth',
+              distance: manhattan(caster.pos, target.pos),
+            }).amount;
+            const sAbs = Math.min(target.shield, dmg);
+            const nHp = Math.max(0, target.hp - (dmg - sAbs));
+            localUnits = localUnits.map((u) =>
+              u.id === target.id
+                ? {
+                    ...u,
+                    pos: pullRes.finalPos,
+                    hp: nHp,
+                    shield: target.shield - sAbs,
+                    alive: nHp > 0,
+                    statuses: nHp > 0 ? [...u.statuses, { type: 'root' as const, turns: 1, value: 1 }] : [],
+                  }
+                : u
+            );
+            spawnPopup(pullRes.finalPos, `ARRASTRA 6 · -${dmg}`, 'crit');
+            addLog(`${caster.name} atrae a ${target.name} hasta 6 casillas con Anclaje de Arrastre (-${dmg} y -1 PM).`, 'player', 'earth');
+          } else {
+            const allyShield = Math.round(target.maxHp * 0.15);
+            localUnits = localUnits.map((u) =>
+              u.id === target.id ? { ...u, pos: pullRes.finalPos, shield: u.shield + allyShield } : u
+            );
+            spawnPopup(pullRes.finalPos, `ARRASTRA 6 · +${allyShield} ESC`, 'shield');
+            addLog(`${caster.name} acerca a su aliado ${target.name} hasta 6 casillas y le da +${allyShield} escudo.`, 'player', 'water');
+          }
+          setUnits(localUnits);
+          sfx.earth();
+          triggerShake();
+          spawnVfx('harpoon_shot', 'earth', caster.pos, target.pos);
+          await sleep(280);
+          const out = checkBattleOutcome(localUnits, dungeon, stageIdx);
+          if (out === 'stage_clear') { sfx.victory(); setPhase('stage_clear'); return; }
+          if (out === 'victory') { sfx.victory(); applyVictoryRewards(dungeon); setPhase('victory'); return; }
+          setPhase('player_turn');
+          return;
+        }
+
+        if (spell.shipCannonShot) {
+          const target = localUnits.find((u) => u.alive && u.team === 'enemy' && u.pos.x === finalPos.x && u.pos.y === finalPos.y);
+          if (!target) { setPhase('player_turn'); return; }
+          const calc = computeDamage({
+            baseDamage: Math.round((spell.baseDamage ?? 56) * (shipInGlyph ? 1.2 : 1)),
+            attacker: caster,
+            defender: target,
+            element: 'fire',
+            distance: manhattan(caster.pos, target.pos),
+          });
+          const sAbs = Math.min(target.shield, calc.amount);
+          const nHp = Math.max(0, target.hp - (calc.amount - sAbs));
+          localUnits = localUnits.map((u) =>
+            u.id === target.id ? { ...u, hp: nHp, shield: target.shield - sAbs, alive: nHp > 0 } : u
+          );
+          setUnits(localUnits);
+          sfx.fire();
+          triggerShake();
+          spawnVfx('cannon_rain', 'fire', caster.pos, target.pos, [target.pos]);
+          spawnPopup(target.pos, `CAÑONAZO -${calc.amount}${shipInGlyph ? ' (+20%)' : ''}`, 'damage');
+          addLog(`${caster.name} dispara un Cañonazo a ${target.name} (-${calc.amount}${shipInGlyph ? ' · +20% Glifo' : ''}).`, 'player', 'fire');
+          await sleep(260);
+          const out = checkBattleOutcome(localUnits, dungeon, stageIdx);
+          if (out === 'stage_clear') { sfx.victory(); setPhase('stage_clear'); return; }
+          if (out === 'victory') { sfx.victory(); applyVictoryRewards(dungeon); setPhase('victory'); return; }
+          setPhase('player_turn');
+          return;
+        }
+
+        if (spell.shipGiantSelfDestruct) {
+          const areaTiles = getAoeTiles(finalPos, 'diamond3');
+          const base = Math.round((spell.baseDamage ?? 145) * (shipInGlyph ? 1.2 : 1));
+          const hitEnemies = localUnits.filter((u) => u.alive && u.team === 'enemy' && manhattan(u.pos, finalPos) <= 3);
+          hitEnemies.forEach((en) => {
+            const calc = computeDamage({ baseDamage: base, attacker: caster, defender: en, element: 'fire', distance: manhattan(caster.pos, en.pos) });
+            const pr = resolvePushPull(finalPos, en, 2, localUnits, activeObstaclesRef.current, bombsRef.current, spartanWallsRef.current);
+            const sAbs = Math.min(en.shield, calc.amount);
+            const nHp = Math.max(0, en.hp - (calc.amount - sAbs));
+            localUnits = localUnits.map((u) =>
+              u.id === en.id ? { ...u, pos: pr.finalPos, hp: nHp, shield: en.shield - sAbs, alive: nHp > 0 } : u
+            );
+            spawnPopup(pr.finalPos, `¡COLOSO! -${calc.amount}`, 'crit');
+          });
+          // Destroy the Ship after firing its giant cannonball!
+          localUnits = localUnits.map((u) =>
+            u.id === caster.id ? { ...u, hp: 0, pa: 0, alive: false } : u
+          );
+          setUnits(localUnits);
+          sfx.fire();
+          triggerHeavyShake();
+          spawnVfx('giant_cannon_blast', 'fire', caster.pos, finalPos, areaTiles);
+          spawnPopup(caster.pos, '¡BARCO DESTRUIDO!', 'collision');
+          addLog(
+            `¡${caster.name} gasta sus 5 PA, SE DESTRUYE y dispara una BALA DE CAÑÓN GIGANTE en radio 3 sobre ${hitEnemies.length} enemigo(s)${shipInGlyph ? ' (+20% Glifo)' : ''}!`,
+            'player',
+            'fire'
+          );
+          await sleep(420);
+          const out = checkBattleOutcome(localUnits, dungeon, stageIdx);
+          if (out === 'stage_clear') { sfx.victory(); setPhase('stage_clear'); return; }
+          if (out === 'victory') { sfx.victory(); applyVictoryRewards(dungeon); setPhase('victory'); return; }
+          advanceTurnRef.current();
+          return;
+        }
+      }
+
+      // 3j-bis. Morwen: Coraza de Raíces (4 PA) — transforms a planted mushroom into playable kamikaze Hongo Maldito!
+      if (spell.sporeTransformAction) {
+        const targetMush = localUnits.find(
+          (u) => u.alive && u.isSporeMushroom && u.ownerId === caster.id && u.pos.x === finalPos.x && u.pos.y === finalPos.y
+        );
+        if (!targetMush) {
+          localUnits = localUnits.map((u) =>
+            u.id === caster.id ? { ...u, pa: u.pa + spell.paCost } : u
+          );
+          setUnits(localUnits);
+          spawnPopup(finalPos, '¡ELIGE UN HONGO!', 'status');
+          addLog('Coraza de Raíces debe lanzarse sobre un Hongo Maldito tuyo plantado en el mapa.', 'player', 'earth');
+          await sleep(180);
+          setPhase('player_turn');
+          return;
+        }
+        const cursedId = nextId('maldito');
+        const shieldGain = Math.round(caster.maxHp * 0.2);
+        const cursedHp = CURSED_SHROOM_DEF.baseHp + caster.level * CURSED_SHROOM_DEF.hpPerLevel;
+        const cursedShroom: Unit = {
+          id: cursedId,
+          name: CURSED_SHROOM_DEF.name,
+          title: CURSED_SHROOM_DEF.title,
+          team: 'player',
+          archetype: 'cursed_kamikaze_shroom',
+          isSummon: true,
+          isSporeMushroom: false,
+          ownerId: caster.id,
+          element: 'fire',
+          pos: { ...targetMush.pos },
+          facing: targetMush.pos.x >= caster.pos.x ? 'right' : 'left',
+          hp: cursedHp,
+          maxHp: cursedHp,
+          shield: 0,
+          pa: CURSED_SHROOM_DEF.basePa,
+          maxPa: CURSED_SHROOM_DEF.basePa,
+          pm: CURSED_SHROOM_DEF.basePm,
+          maxPm: CURSED_SHROOM_DEF.basePm,
+          atk: CURSED_SHROOM_DEF.baseAtk + caster.level * CURSED_SHROOM_DEF.atkPerLevel,
+          level: caster.level,
+          fungalGrowth: 0,
+          portrait: CURSED_SHROOM_DEF.portrait,
+          statuses: [],
+          cooldowns: {},
+          alive: true,
+        };
+        const prevOrder = [...turnOrderRef.current].filter((id) => id !== targetMush.id);
+        const casterIdxInOrder = prevOrder.indexOf(caster.id);
+        const nextOrder = [...prevOrder];
+        if (casterIdxInOrder >= 0) nextOrder.splice(casterIdxInOrder + 1, 0, cursedId);
+        else nextOrder.push(cursedId);
+
+        localUnits = localUnits
+          .filter((u) => u.id !== targetMush.id)
+          .map((u) => (u.id === caster.id ? { ...u, shield: u.shield + shieldGain } : u));
+        localUnits.push(cursedShroom);
+
+        setUnits(localUnits);
+        setTurnOrder(nextOrder);
+        sfx.portalWarp();
+        sfx.shield();
+        triggerHeavyShake();
+        spawnVfx('aura_shield_dome', 'earth', caster.pos, caster.pos);
+        spawnVfx('spore_cloud', 'fire', targetMush.pos, targetMush.pos, getAoeTiles(targetMush.pos, 'diamond2'));
+        spawnPopup(caster.pos, `+${shieldGain} ESC.`, 'shield');
+        spawnPopup(targetMush.pos, '¡HONGO MALDITO!', 'crit');
+        addLog(
+          `¡${caster.name} transforma un hongo en Hongo Maldito Devorador (${cursedHp} PV · 6 PA · 4 PM) y gana +${shieldGain} de escudo! Come otros hongos para multiplicar su explosión kamikaze.`,
+          'player',
+          'fire'
+        );
+        await sleep(300);
+        setPhase('player_turn');
+        return;
+      }
+
+      // 3j-ter. Hongo Maldito Devorador: Impacto Explosivo (massive damage scaled by eaten mushrooms, then EXPLODES & DIES!)
+      if (spell.cursedKamikazeHitAction) {
+        const growth = caster.fungalGrowth ?? 0;
+        const blastDmg = 150 + growth * 100;
+        const poisonVal = 24 + growth * 15;
+        const blastTiles = getAoeTiles(finalPos, 'diamond2');
+        const hitEnemies = localUnits.filter(
+          (u) => u.alive && u.team === 'enemy' && manhattan(u.pos, finalPos) <= 2
+        );
+        const hitIds = new Set(hitEnemies.map((e) => e.id));
+        spawnVfx('solar_flare', 'fire', caster.pos, finalPos, blastTiles);
+        spawnVfx('spore_cloud', 'fire', finalPos, finalPos, blastTiles);
+        spawnVfx('explosion', 'fire', caster.pos, finalPos);
+        sfx.fire();
+        sfx.dimensionalTornado();
+        triggerHeavyShake();
+        localUnits = localUnits.map((u) => {
+          if (u.id === caster.id) {
+            return { ...u, hp: 0, alive: false, fungalGrowth: 0 };
+          }
+          if (!hitIds.has(u.id)) return u;
+          const sAbs = Math.min(u.shield, blastDmg);
+          const hDmg = blastDmg - sAbs;
+          const nHp = Math.max(0, u.hp - hDmg);
+          const filtered = u.statuses.filter((s) => s.type !== 'poison');
+          return {
+            ...u,
+            hp: nHp,
+            shield: u.shield - sAbs,
+            alive: nHp > 0,
+            statuses: [...filtered, { type: 'poison', turns: 3, value: poisonVal }],
+          };
+        });
+        setUnits(localUnits);
+        spawnPopup(caster.pos, '¡EXPLOTA Y MUERE!', 'crit');
+        hitEnemies.forEach((en) => {
+          spawnPopup(en.pos, `-${blastDmg} · VEN ${poisonVal}/t`, 'crit');
+        });
+        addLog(
+          `¡El Hongo Maldito (+${growth} devorados) golpea y EXPLOTA infligiendo ${blastDmg} de daño y Veneno (${poisonVal}/t, 3t) a ${hitEnemies.length} enemigo(s), y muere en el estallido!`,
+          'player',
+          'fire'
+        );
+        await sleep(380);
+        const out = checkBattleOutcome(localUnits, dungeon, stageIdx);
+        if (out === 'stage_clear') { sfx.victory(); setPhase('stage_clear'); return; }
+        if (out === 'victory') { sfx.victory(); applyVictoryRewards(dungeon); setPhase('victory'); return; }
+        advanceTurnRef.current();
         return;
       }
 
@@ -10193,6 +11462,7 @@ export default function App() {
               spartanWalls={spartanWalls}
               smokeZone={smokeZone}
               infestedZones={infestedZones}
+              tideMarkers={tideMarkers}
               shurikenMark={shurikenMark}
               carrots={carrots}
               activeUnitId={activeUnitId}
@@ -10730,6 +12000,21 @@ export default function App() {
                           </span>
                         </span>
                       )}
+                      {activeUnit.archetype === 'tide_crossbow' && (
+                        <span
+                          className="inline-flex items-center gap-1 tabular-nums text-[#0f766e]"
+                          title="Glifo Acuático del Ancla y Tiburón Monstruo activos en el tablero"
+                        >
+                          Glifo:{' '}
+                          <span className="font-black text-[#0891b2]">
+                            {tideMarkers.some((m) => m.ownerId === activeUnit.id && m.kind === 'anchor') ? 'Activo' : '—'}
+                          </span>
+                          {' · Tiburón: '}
+                          <span className="font-black text-[#0369a1]">
+                            {units.some((u) => u.alive && u.archetype === 'monster_shark' && u.ownerId === activeUnit.id) ? 'Activo' : '—'}
+                          </span>
+                        </span>
+                      )}
                       {Boolean(activeUnit.pushDmg && activeUnit.pushDmg > 0) && (
                         <span className="inline-flex items-center gap-0.5 text-[#92400e]" title="Daño por empuje fijo">
                           Emp. +{activeUnit.pushDmg}
@@ -10943,9 +12228,11 @@ export default function App() {
                                                           ? 'Fusión'
                                                           : sp.id === 'hongo_estallar'
                                                             ? 'Estallar'
-                                                            : sp.id === 'hongo_devorar'
+                                                            : sp.id === 'hongo_devorar' || sp.id === 'hongo_maldito_devorar'
                                                               ? 'Devorar'
-                                                              : sp.id === 'hongo_replantar'
+                                                              : sp.id === 'hongo_maldito_impacto'
+                                                                ? 'Explotar'
+                                                                : sp.id === 'hongo_replantar'
                                                                 ? 'Replantar'
                                                                 : sp.id === 'morwen_peste'
                                                                   ? 'Peste'
@@ -10961,6 +12248,44 @@ export default function App() {
                                                                             ? 'Coraza'
                                                                             : sp.id === 'morwen_epidemia'
                                                                               ? 'Epidemia'
+                                                                              : sp.id === 'varek_invocar_tiburon'
+                                                                                ? 'Tiburón'
+                                                                                : sp.id === 'tiburon_rastreo'
+                                                                                  ? 'Rastreo'
+                                                                                  : sp.id === 'tiburon_submarino'
+                                                                                    ? 'Submarino'
+                                                                                    : sp.id === 'tiburon_mordisco'
+                                                                                      ? 'Mordisco'
+                                                                                      : sp.id === 'varek_ancla'
+                                                                                        ? 'Ancla'
+                                                                                  : sp.id === 'varek_arpon'
+                                                                                    ? 'Arpón'
+                                                                                    : sp.id === 'varek_invocar_tentaculo'
+                                                                                      ? 'Tentáculo'
+                                                                                      : sp.id === 'tentaculo_tinta'
+                                                                                        ? 'Tinta'
+                                                                                        : sp.id === 'tentaculo_azote'
+                                                                                          ? 'Azote'
+                                                                                          : sp.id === 'varek_invocar_barco'
+                                                                                            ? 'Barco'
+                                                                                            : sp.id === 'barco_atraccion'
+                                                                                              ? 'Arrastre'
+                                                                                              : sp.id === 'barco_canonazo'
+                                                                                                ? 'Cañón'
+                                                                                                : sp.id === 'barco_bala_gigante'
+                                                                                                  ? 'Coloso'
+                                                                                        : sp.id === 'varek_cruce_mareal'
+                                                                                          ? 'Marea'
+                                                                                          : sp.id === 'varek_coraza_laton'
+                                                                                            ? 'Latón'
+                                                                                            : sp.id === 'varek_cadena_ancla'
+                                                                                              ? 'Cadena'
+                                                                                              : sp.id === 'varek_traslacion'
+                                                                                                ? 'Cable'
+                                                                                                : sp.id === 'varek_torrente_abismal'
+                                                                                                  ? sp.tideTyphoon
+                                                                                                    ? 'Tifón'
+                                                                                                    : 'Torrente'
                                                                               : sp.id === 'bomba_humo'
                                             ? sp.katonSmokeAction
                                               ? 'Katon'

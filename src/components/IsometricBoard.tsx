@@ -15,6 +15,7 @@ import {
   SmokeZone,
   SpartanWall,
   Spell,
+  TideMarker,
   TimingShotState,
   Unit,
 } from '../game/types';
@@ -157,6 +158,7 @@ interface IsometricBoardProps {
   spartanWalls?: SpartanWall[];
   smokeZone?: SmokeZone | null;
   infestedZones?: InfestedZone[];
+  tideMarkers?: TideMarker[];
   shurikenMark?: ShurikenMark | null;
   carrots?: GridPos[];
   activeUnitId: string | null;
@@ -357,6 +359,7 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
   spartanWalls = [],
   smokeZone = null,
   infestedZones = [],
+  tideMarkers = [],
   shurikenMark = null,
   carrots = [],
   activeUnitId,
@@ -1511,6 +1514,97 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
               </g>
             );
           })}
+
+        {/* Varek's Glifo Acuático del Ancla: large translucent water glyph (diamond3) with towering brass anchor in center */}
+        {tideMarkers.length > 0 && (() => {
+          const hw = TILE_W / 2;
+          const hh = TILE_H / 2;
+          return (
+            <g pointerEvents="none">
+              {tideMarkers
+                .filter((m) => m.kind === 'anchor')
+                .map((m) => {
+                  const rad = m.radius ?? 3;
+                  const glyphTiles: Array<{ x: number; y: number; dist: number }> = [];
+                  for (let x = 0; x < GRID_COLS; x++) {
+                    for (let y = 0; y < GRID_ROWS; y++) {
+                      const d = Math.abs(x - m.pos.x) + Math.abs(y - m.pos.y);
+                      if (d <= rad) glyphTiles.push({ x, y, dist: d });
+                    }
+                  }
+                  const cp = isoToScreen(m.pos.x, m.pos.y);
+                  return (
+                    <g key={`tide-glyph-${m.id}`}>
+                      {/* Translucent aquatic water zone tiles */}
+                      {glyphTiles.map(({ x, y, dist }) => {
+                        const p = isoToScreen(x, y);
+                        const isEdge = dist === rad;
+                        const isCenter = dist === 0;
+                        return (
+                          <g key={`tg-${m.id}-${x}-${y}`}>
+                            <polygon
+                              points={`${p.sx},${p.sy - hh + 1} ${p.sx + hw - 2},${p.sy} ${p.sx},${p.sy + hh - 1} ${p.sx - hw + 2},${p.sy}`}
+                              fill={isCenter ? '#0369a1' : isEdge ? '#0891b2' : '#0ea5e9'}
+                              fillOpacity={isCenter ? '0.42' : isEdge ? '0.28' : '0.21'}
+                              stroke={isCenter ? '#fef08a' : isEdge ? '#67e8f9' : '#38bdf8'}
+                              strokeWidth={isCenter ? '2.2' : isEdge ? '1.8' : '1'}
+                              strokeOpacity={isCenter ? '0.95' : isEdge ? '0.88' : '0.45'}
+                              strokeDasharray={isEdge ? '5 3' : undefined}
+                            />
+                            {dist === 1 && (
+                              <circle cx={p.sx} cy={p.sy} r="2.2" fill="#bae6fd" opacity="0.65" className="animate-portal-pulse" />
+                            )}
+                          </g>
+                        );
+                      })}
+                      {/* Concentric shimmering water compass rings around the anchor center */}
+                      <ellipse
+                        cx={cp.sx}
+                        cy={cp.sy + 2}
+                        rx="68"
+                        ry="28"
+                        fill="none"
+                        stroke="#67e8f9"
+                        strokeWidth="1.8"
+                        strokeDasharray="10 6"
+                        opacity="0.72"
+                        className="animate-portal-pulse"
+                      />
+                      <ellipse
+                        cx={cp.sx}
+                        cy={cp.sy + 2}
+                        rx="116"
+                        ry="48"
+                        fill="none"
+                        stroke="#fde68a"
+                        strokeWidth="1.4"
+                        strokeDasharray="8 8"
+                        opacity="0.48"
+                      />
+                      {/* Towering heavy brass Anchor rising from the exact center of the aquatic glyph */}
+                      <g transform={`translate(${cp.sx}, ${cp.sy - 8})`}>
+                        <ellipse cx="0" cy="10" rx="28" ry="11" fill="rgba(2,132,199,0.52)" stroke="#fef08a" strokeWidth="2" />
+                        <ellipse cx="0" cy="10" rx="38" ry="15" fill="none" stroke="#67e8f9" strokeWidth="1.6" className="animate-portal-pulse" />
+                        {/* Cabuyería rope coil at base */}
+                        <path d="M-20,8 Q-8,16 0,14 Q10,16 20,7" fill="none" stroke="#d6b482" strokeWidth="3.2" strokeLinecap="round" />
+                        <path d="M-20,8 Q-8,16 0,14 Q10,16 20,7" fill="none" stroke="#78350f" strokeWidth="1" strokeDasharray="3 3" />
+                        {/* Giant Anchor shaft, crossbar, ring & flukes */}
+                        <circle cx="0" cy="-38" r="5.5" fill="none" stroke="#fde68a" strokeWidth="3.2" />
+                        <line x1="0" y1="-32" x2="0" y2="8" stroke="#78350f" strokeWidth="7" strokeLinecap="round" />
+                        <line x1="0" y1="-32" x2="0" y2="8" stroke="#fde68a" strokeWidth="3" strokeLinecap="round" />
+                        <line x1="-16" y1="-22" x2="16" y2="-22" stroke="#d97706" strokeWidth="5.2" strokeLinecap="round" />
+                        <line x1="-14" y1="-22" x2="14" y2="-22" stroke="#fef08a" strokeWidth="1.6" strokeLinecap="round" />
+                        <path d="M-21,-5 Q-14,13 0,11 Q14,13 21,-5" fill="none" stroke="#78350f" strokeWidth="6.4" strokeLinecap="round" />
+                        <path d="M-21,-5 Q-14,13 0,11 Q14,13 21,-5" fill="none" stroke="#fde68a" strokeWidth="3" strokeLinecap="round" />
+                        <polygon points="-24,-10 -15,-2 -23,0" fill="#fef08a" stroke="#78350f" strokeWidth="1.2" strokeLinejoin="round" />
+                        <polygon points="24,-10 15,-2 23,0" fill="#fef08a" stroke="#78350f" strokeWidth="1.2" strokeLinejoin="round" />
+                      </g>
+                    </g>
+                  );
+                })}
+            </g>
+          );
+        })()}
 
         {/* Morwen's Zonas Infestadas: bubbling toxic emerald-violet ground hazard */}
         {infestedZones
@@ -2789,6 +2883,41 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                             isActive={isAct}
                           />
                         </g>
+                      ) : u.archetype === 'cursed_kamikaze_shroom' ? (
+                        <g
+                          transform={`scale(${1.12 + Math.min(5, u.fungalGrowth ?? 0) * 0.2})`}
+                          style={{ filter: 'drop-shadow(0 0 9px rgba(225,29,72,0.92)) hue-rotate(305deg) saturate(1.5)' }}
+                        >
+                          <HeroSprite
+                            archetype="spore_living_shroom"
+                            facing={u.facing}
+                            isActive={isAct}
+                          />
+                        </g>
+                      ) : u.archetype === 'monster_shark' ? (
+                        <g transform="scale(1.18)" style={{ filter: 'drop-shadow(0 0 8px rgba(56,189,248,0.65))' }}>
+                          <HeroSprite
+                            archetype="monster_shark"
+                            facing={u.facing}
+                            isActive={isAct}
+                          />
+                        </g>
+                      ) : u.archetype === 'kraken_tentacle' ? (
+                        <g transform="scale(1.2)" style={{ filter: 'drop-shadow(0 0 8px rgba(168,85,247,0.7))' }}>
+                          <HeroSprite
+                            archetype="kraken_tentacle"
+                            facing={u.facing}
+                            isActive={isAct}
+                          />
+                        </g>
+                      ) : u.archetype === 'war_ship' ? (
+                        <g transform="scale(1.16)" style={{ filter: 'drop-shadow(0 0 8px rgba(245,158,11,0.58))' }}>
+                          <HeroSprite
+                            archetype="war_ship"
+                            facing={u.facing}
+                            isActive={isAct}
+                          />
+                        </g>
                       ) : u.isRevivedUnit ? (
                         <g style={{ filter: 'drop-shadow(0 0 7px rgba(34,211,238,0.85))' }}>
                           <HeroSprite
@@ -2965,6 +3094,35 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                       </text>
                     </g>
                   )}
+                  {!isInvis && u.statuses.some((s) => s.type === 'shark_mark') && (
+                    <g transform="translate(0, -68)" className="animate-unit-bob">
+                      {/* Overhead Shark Tracking Mark (Rastreo Abisal) */}
+                      <ellipse cx="0" cy="4" rx="18" ry="8" fill="rgba(14,116,144,0.45)" stroke="#f87171" strokeWidth="2" strokeDasharray="4 2" className="animate-portal-pulse" />
+                      <circle cx="0" cy="-6" r="11" fill="rgba(15,23,42,0.82)" stroke="#38bdf8" strokeWidth="1.8" />
+                      {/* Dorsal fin silhouette inside crosshair */}
+                      <path d="M-7,1 C-6,-7 -1,-13 5,-14 C2,-8 3,-3 7,1 Z" fill="#64748b" stroke="#f8fafc" strokeWidth="1.3" strokeLinejoin="round" />
+                      {/* Crosshair ticks */}
+                      <path d="M0,-20 V-15 M0,3 V8 M-14,-6 H-9 M9,-6 H14" stroke="#f87171" strokeWidth="2" strokeLinecap="round" />
+                      <text x="0" y="-23" textAnchor="middle" fontSize="9.2" fontWeight="900" fill="#fef08a" stroke="#0c4a6e" strokeWidth="3.2" paintOrder="stroke">
+                        TIBURÓN · 1t
+                      </text>
+                    </g>
+                  )}
+                  {u.team === 'player' && tideMarkers.some((m) => m.kind === 'anchor' && Math.abs(u.pos.x - m.pos.x) + Math.abs(u.pos.y - m.pos.y) <= (m.radius ?? 3)) && (
+                    <text
+                      x="0"
+                      y={u.archetype === 'monster_shark' ? -80 : -64}
+                      textAnchor="middle"
+                      fontSize="8.6"
+                      fontWeight="900"
+                      fill={u.isSummon ? '#fef08a' : '#bae6fd'}
+                      stroke="#0c4a6e"
+                      strokeWidth="3"
+                      paintOrder="stroke"
+                    >
+                      {u.isSummon ? 'GLIFO +20% DAÑO' : u.archetype === 'tide_crossbow' ? 'TIFÓN · +2 PM' : ''}
+                    </text>
+                  )}
                   {u.team === 'player' && isTileInSmoke(u.pos, smokeZone, shurikenMark) && (
                     <text
                       x="0"
@@ -3102,6 +3260,21 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                       paintOrder="stroke"
                     >
                       VIVIENTE · +{u.fungalGrowth ?? 0}
+                    </text>
+                  )}
+                  {u.archetype === 'cursed_kamikaze_shroom' && (
+                    <text
+                      x="0"
+                      y={-30 - Math.min(5, u.fungalGrowth ?? 0) * 9}
+                      textAnchor="middle"
+                      fontSize="9.5"
+                      fontWeight="900"
+                      fill="#fecdd3"
+                      stroke="#881337"
+                      strokeWidth="3.4"
+                      paintOrder="stroke"
+                    >
+                      MALDITO · +{u.fungalGrowth ?? 0}
                     </text>
                   )}
                   {u.isGiantMushroom && (
@@ -6571,6 +6744,264 @@ export const IsometricBoard: React.FC<IsometricBoardProps> = ({
                           <circle cx="8" cy="-22" r="3.8" fill="#bef264" />
                         </g>
                       </g>
+                    );
+                  })}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'harpoon_shot') {
+              const ang = (Math.atan2(pTo.sy - pFrom.sy, pTo.sx - pFrom.sx) * 180) / Math.PI;
+              const beamColor =
+                fx.element === 'air'
+                  ? '#22d3ee'
+                  : fx.element === 'earth'
+                    ? '#f59e0b'
+                    : '#5eead4';
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  {/* Taut rope cable + energy wake */}
+                  <line x1={pFrom.sx} y1={pFrom.sy - 24} x2={pTo.sx} y2={pTo.sy - 22} stroke={beamColor} strokeWidth="7" strokeLinecap="round" opacity="0.4" strokeDasharray="180" className="animate-needle-zip" />
+                  <line x1={pFrom.sx} y1={pFrom.sy - 24} x2={pTo.sx} y2={pTo.sy - 22} stroke="#fef08a" strokeWidth="2.4" strokeLinecap="round" strokeDasharray="180" className="animate-needle-zip" />
+                  {/* Articulated brass harpoon spearhead */}
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 22}) rotate(${ang})`}>
+                    <g className="animate-kick-stamp">
+                      <line x1="-26" y1="0" x2="8" y2="0" stroke="#92400e" strokeWidth="3.8" strokeLinecap="round" />
+                      <polygon points="20,0 4,-7 8,0 4,7" fill="#e0f2fe" stroke="#0c4a6e" strokeWidth="1.4" strokeLinejoin="round" />
+                    </g>
+                  </g>
+                  <ellipse cx={pTo.sx} cy={pTo.sy - 4} rx="28" ry="12" fill="none" stroke={beamColor} strokeWidth="2.6" className="animate-ring-expand" />
+                </g>
+              );
+            }
+
+            if (fx.kind === 'buoy_deploy') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 6})`} pointerEvents="none">
+                  <ellipse cx="0" cy="6" rx="44" ry="18" fill="rgba(34,211,238,0.22)" stroke="#67e8f9" strokeWidth="2.8" className="animate-howl-wave" />
+                  <ellipse cx="0" cy="6" rx="32" ry="13" fill="none" stroke="#fef08a" strokeWidth="2" className="animate-ring-expand" />
+                  <g className="animate-spear-drop">
+                    <circle cx="0" cy="-16" r="10" fill="#d97706" stroke="#292524" strokeWidth="1.8" />
+                    <circle cx="0" cy="-16" r="5.5" fill="#22d3ee" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'anchor_drop') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 4})`} pointerEvents="none">
+                  <ellipse cx="0" cy="6" rx="46" ry="19" fill="rgba(245,158,11,0.26)" stroke="#fcd34d" strokeWidth="3" className="animate-ring-expand" />
+                  <g className="animate-spear-drop">
+                    <line x1="0" y1="-44" x2="0" y2="2" stroke="#92400e" strokeWidth="5.5" strokeLinecap="round" />
+                    <line x1="-14" y1="-34" x2="14" y2="-34" stroke="#d97706" strokeWidth="4" strokeLinecap="round" />
+                    <path d="M-18,-8 Q-12,10 0,8 Q12,10 18,-8" fill="none" stroke="#fef08a" strokeWidth="4" strokeLinecap="round" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'abyss_torrent') {
+              const tiles = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  {tiles.map((t, idx) => {
+                    const tp = isoToScreen(t.x, t.y);
+                    const delay = (idx % 5) * 45;
+                    return (
+                      <g key={`${fx.id}-at-${idx}`} transform={`translate(${tp.sx}, ${tp.sy - 10})`}>
+                        <ellipse cx="0" cy="10" rx="34" ry="14" fill="rgba(13,148,136,0.34)" stroke="#67e8f9" strokeWidth="2.4" className="animate-molino-ring" style={{ animationDelay: `${delay}ms` }} />
+                        <g className="animate-blizzard-swirl" style={{ animationDelay: `${delay}ms` }}>
+                          <path d="M-22,0 A22,22 0 0,1 22,0" fill="none" stroke="#22d3ee" strokeWidth="4.2" strokeLinecap="round" />
+                          <path d="M22,4 A20,20 0 0,1 -20,4" fill="none" stroke="#fef08a" strokeWidth="2.6" strokeLinecap="round" />
+                        </g>
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'shark_fin_rush') {
+              const tiles = fx.via && fx.via.length > 0 ? fx.via : [fx.from, fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  <line
+                    x1={pFrom.sx}
+                    y1={pFrom.sy}
+                    x2={pTo.sx}
+                    y2={pTo.sy}
+                    stroke="#0284c7"
+                    strokeWidth="22"
+                    strokeLinecap="round"
+                    opacity="0.38"
+                    className="animate-portal-pulse"
+                  />
+                  <line
+                    x1={pFrom.sx}
+                    y1={pFrom.sy}
+                    x2={pTo.sx}
+                    y2={pTo.sy}
+                    stroke="#bae6fd"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    strokeDasharray="16 10"
+                    className="animate-needle-zip"
+                  />
+                  {tiles.map((t, idx) => {
+                    const tp = isoToScreen(t.x, t.y);
+                    const delay = idx * 45;
+                    return (
+                      <g key={`${fx.id}-sf-${idx}`} transform={`translate(${tp.sx}, ${tp.sy})`}>
+                        <ellipse cx="0" cy="4" rx="26" ry="10" fill="rgba(14,165,233,0.34)" stroke="#e0f2fe" strokeWidth="2" className="animate-ring-expand" style={{ animationDelay: `${delay}ms` }} />
+                        <g className="animate-spear-drop" style={{ animationDelay: `${delay}ms` }}>
+                          <path d="M-12,4 C-10,-14 -2,-26 8,-28 C4,-16 6,-6 14,4 Z" fill="#334155" stroke="#bae6fd" strokeWidth="1.9" strokeLinejoin="round" />
+                        </g>
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'shark_ambush_drop') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 6})`} pointerEvents="none">
+                  <ellipse cx="0" cy="8" rx="54" ry="22" fill="rgba(14,116,144,0.42)" stroke="#38bdf8" strokeWidth="3.2" className="animate-howl-wave" />
+                  <ellipse cx="0" cy="8" rx="38" ry="15" fill="none" stroke="#e0f2fe" strokeWidth="2.8" className="animate-ring-expand" />
+                  <g className="animate-glacial-slam">
+                    {/* Crashing water pillar */}
+                    <path d="M-28,8 L-18,-58 L0,-76 L18,-58 L28,8 Z" fill="#0ea5e9" fillOpacity="0.48" stroke="#e0f2fe" strokeWidth="2.2" />
+                    {/* Giant descending shark jaws */}
+                    <path d="M-26,-42 Q0,-10 26,-42" fill="none" stroke="#475569" strokeWidth="7" strokeLinecap="round" />
+                    <path d="M-22,-38 L-15,-22 L-8,-35 L0,-18 L8,-35 L15,-22 L22,-38" fill="#f8fafc" stroke="#0f172a" strokeWidth="1.8" strokeLinejoin="round" />
+                    <path d="M-24,4 Q0,-22 24,4" fill="none" stroke="#475569" strokeWidth="6" strokeLinecap="round" />
+                    <path d="M-20,0 L-13,-14 L-6,-2 L0,-17 L6,-2 L13,-14 L20,0" fill="#e2e8f0" stroke="#0f172a" strokeWidth="1.6" strokeLinejoin="round" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'shark_bite') {
+              return (
+                <g key={fx.id} transform={`translate(${pTo.sx}, ${pTo.sy - 20})`} pointerEvents="none">
+                  <ellipse cx="0" cy="14" rx="30" ry="12" fill="rgba(56,189,248,0.28)" stroke="#38bdf8" strokeWidth="2.4" className="animate-ring-expand" />
+                  <g className="animate-kick-stamp">
+                    <path d="M-24,-18 Q0,-36 24,-18" fill="none" stroke="#334155" strokeWidth="5.5" strokeLinecap="round" />
+                    <path d="M-20,-18 L-13,-4 L-6,-17 L0,-2 L6,-17 L13,-4 L20,-18" fill="#f8fafc" stroke="#0f172a" strokeWidth="1.6" strokeLinejoin="round" />
+                    <path d="M-24,14 Q0,30 24,14" fill="none" stroke="#334155" strokeWidth="5.5" strokeLinecap="round" />
+                    <path d="M-20,14 L-13,0 L-6,13 L0,-2 L6,13 L13,0 L20,14" fill="#e2e8f0" stroke="#0f172a" strokeWidth="1.6" strokeLinejoin="round" />
+                  </g>
+                </g>
+              );
+            }
+
+            if (fx.kind === 'typhoon_vortex') {
+              const tiles = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  {/* Giant central swirling ocean typhoon cyclone */}
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 10})`}>
+                    <ellipse cx="0" cy="12" rx="112" ry="46" fill="rgba(14,116,144,0.34)" stroke="#67e8f9" strokeWidth="3.2" className="animate-molino-ring" />
+                    <ellipse cx="0" cy="12" rx="76" ry="30" fill="rgba(56,189,248,0.28)" stroke="#fef08a" strokeWidth="2.6" className="animate-ring-expand" />
+                    <g className="animate-blizzard-swirl">
+                      <path d="M-78,0 A78,34 0 0,1 78,0" fill="none" stroke="#38bdf8" strokeWidth="6.5" strokeLinecap="round" />
+                      <path d="M72,10 A64,26 0 0,1 -72,10" fill="none" stroke="#e0f2fe" strokeWidth="4.5" strokeLinecap="round" />
+                      <path d="M-46,-26 A46,20 0 0,1 46,-26" fill="none" stroke="#67e8f9" strokeWidth="5.2" strokeLinecap="round" />
+                      <path d="M-24,-52 A24,10 0 0,1 24,-52" fill="none" stroke="#fef08a" strokeWidth="3.4" strokeLinecap="round" />
+                    </g>
+                  </g>
+                  {tiles.filter((_, idx) => idx % 2 === 0).map((t, idx) => {
+                    const tp = isoToScreen(t.x, t.y);
+                    return (
+                      <ellipse
+                        key={`${fx.id}-tv-${idx}`}
+                        cx={tp.sx}
+                        cy={tp.sy + 2}
+                        rx="26"
+                        ry="10"
+                        fill="none"
+                        stroke="#bae6fd"
+                        strokeWidth="2"
+                        className="animate-ring-expand"
+                        style={{ animationDelay: `${(idx % 5) * 40}ms` }}
+                      />
+                    );
+                  })}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'ink_blast') {
+              const tiles = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  <line
+                    x1={pFrom.sx}
+                    y1={pFrom.sy - 28}
+                    x2={pTo.sx}
+                    y2={pTo.sy - 12}
+                    stroke="#3b0764"
+                    strokeWidth="9"
+                    strokeLinecap="round"
+                    opacity="0.7"
+                    className="animate-needle-zip"
+                  />
+                  {tiles.map((t, idx) => {
+                    const tp = isoToScreen(t.x, t.y);
+                    return (
+                      <g key={`${fx.id}-ink-${idx}`} transform={`translate(${tp.sx}, ${tp.sy})`}>
+                        <ellipse cx="0" cy="2" rx="30" ry="13" fill="#1e1b4b" fillOpacity="0.65" stroke="#a855f7" strokeWidth="2.2" className="animate-ring-expand" style={{ animationDelay: `${(idx % 5) * 40}ms` }} />
+                        <circle cx="-10" cy="-6" r="5" fill="#0f172a" stroke="#67e8f9" strokeWidth="1" className="animate-portal-pulse" />
+                        <circle cx="12" cy="-2" r="4" fill="#3b0764" stroke="#c084fc" strokeWidth="1" className="animate-portal-pulse" />
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            }
+
+            if (fx.kind === 'giant_cannon_blast') {
+              const tiles = fx.via && fx.via.length > 0 ? fx.via : [fx.to];
+              return (
+                <g key={fx.id} pointerEvents="none">
+                  {/* Giant arcing iron cannonball streak */}
+                  <line
+                    x1={pFrom.sx}
+                    y1={pFrom.sy - 24}
+                    x2={pTo.sx}
+                    y2={pTo.sy - 10}
+                    stroke="#f97316"
+                    strokeWidth="14"
+                    strokeLinecap="round"
+                    opacity="0.48"
+                    className="animate-needle-zip"
+                  />
+                  {/* Massive explosion crater across diamond3 */}
+                  <g transform={`translate(${pTo.sx}, ${pTo.sy - 4})`}>
+                    <ellipse cx="0" cy="8" rx="116" ry="48" fill="rgba(234,88,12,0.34)" stroke="#fde047" strokeWidth="3.6" className="animate-molino-ring" />
+                    <ellipse cx="0" cy="8" rx="76" ry="30" fill="rgba(251,146,60,0.45)" stroke="#fef08a" strokeWidth="2.8" className="animate-ring-expand" />
+                    <g className="animate-glacial-slam">
+                      <circle cx="0" cy="-24" r="32" fill="#1c1917" stroke="#f97316" strokeWidth="4.2" />
+                      <circle cx="-10" cy="-34" r="9" fill="#57534e" opacity="0.65" />
+                      <circle cx="8" cy="-14" r="7" fill="#ef4444" opacity="0.8" />
+                    </g>
+                  </g>
+                  {tiles.filter((_, idx) => idx % 2 === 0).map((t, idx) => {
+                    const tp = isoToScreen(t.x, t.y);
+                    return (
+                      <ellipse
+                        key={`${fx.id}-gcb-${idx}`}
+                        cx={tp.sx}
+                        cy={tp.sy + 2}
+                        rx="24"
+                        ry="10"
+                        fill="rgba(249,115,22,0.28)"
+                        stroke="#fde047"
+                        strokeWidth="1.8"
+                        className="animate-ring-expand"
+                        style={{ animationDelay: `${(idx % 5) * 35}ms` }}
+                      />
                     );
                   })}
                 </g>
